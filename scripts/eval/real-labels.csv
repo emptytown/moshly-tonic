@@ -6,4 +6,6 @@
 file,title,key,chords,start_seconds,bpm
 nash-i-can-see-clearly-now.wav,Johnny Nash - I Can See Clearly Now,D major,D A C G Em G5 D5,3,
 espadinha-bala-perdida.wav,Joana Espadinha & Salvador Sobral - Bala Perdida,D major,D F#m G A Edim Gm E Em Bm,3,
-blur-song-2-cover.wav,Blur - Song 2 (guitar cover tutorial),,,2,130
+# Blur row: key and chords INFERRED from a tab whose strings are Eb Ab Db Gb Bb eb (half step down). Shapes F#m E A B C#m therefore sound Fm Eb Ab Bb Cm.
+# C minor and Eb major share these notes; which one is home still needs the user's confirmation.
+blur-song-2-cover.wav,Blur - Song 2 (guitar cover tutorial),C minor,Fm Eb Ab Bb Cm,2,130
