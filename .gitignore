@@ -5,3 +5,5 @@ dist
 .wrangler
 scripts/eval/data
 scripts/eval/*.local.csv
+
+scripts/eval/.cache

@@ -1,6 +1,8 @@
 import { classifyMaterial } from './classify';
 import { estimateChords, progressionOf } from './chords';
-import { ANALYSIS_SAMPLE_RATE, FRAME_SIZE, HOP_SIZE, MAX_ANALYSIS_SECONDS } from './constants';
+import { ANALYSIS_SAMPLE_RATE, HOP_SIZE, MAX_ANALYSIS_SECONDS } from './constants';
+import { meanChroma, normalise, windowChromas } from './chroma';
+import { extractChromaFeatures } from './features';
 import { estimateKey } from './key';
 import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
 import {
@@ -23,7 +25,6 @@ export interface EssentiaLike {
 /** Disposes an Emscripten vector or result bag; essentia.js leaks WASM memory otherwise. */
 const dispose = (...xs: any[]) => { for (const x of xs) { try { x?.delete?.(); } catch { /* already freed */ } } };
 
-const C4 = 261.6255653005986; // HPCP bin 0 = C
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 
 export function analyse(E: EssentiaLike, input: AnalysisInput, progress: ProgressFn = () => {}): AnalysisResult {
@@ -54,52 +55,34 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
   const rmsDbfs = db(Math.sqrt(sumSq / n));
   if (peak < 1e-4) warnings.push('The selection is almost silent; results are unreliable.');
 
-  /* ---- Spectrum, chroma, centroid, energy envelope ---- */
+  /* ---- Spectrum, tuning, chroma (full and bass), centroid, energy envelope ---- */
   progress('spectrum', 0);
-  const bins = FRAME_SIZE / 2 + 1;
-  const chromaSum = new Float64Array(12);
-  const chromaFrames: Float32Array[] = [];
-  const energy: number[] = [];
-  let centroidNum = 0, centroidDen = 0;
-  const frames = Math.max(1, Math.floor((n - FRAME_SIZE) / HOP_SIZE) + 1);
-  const frame = new Float32Array(FRAME_SIZE);
-  for (let f = 0; f < frames; f++) {
-    const off = f * HOP_SIZE;
-    if (off + FRAME_SIZE <= n) frame.set(mono.subarray(off, off + FRAME_SIZE));
-    else { frame.fill(0); frame.set(mono.subarray(off)); }
-    let e = 0;
-    for (let i = 0; i < FRAME_SIZE; i++) e += frame[i] * frame[i];
-    const rms = Math.sqrt(e / FRAME_SIZE);
-    energy.push(rms);
-    if (rms < 1e-4) { chromaFrames.push(new Float32Array(12)); continue; }
-
-    const v = E.arrayToVector(frame);
-    const w = E.Windowing(v, true, FRAME_SIZE, 'blackmanharris62');
-    const s = E.Spectrum(w.frame);
-    const spec = E.vectorToArray(s.spectrum);
-    for (let k = 1; k < bins && k < spec.length; k++) { centroidNum += ((k * sr) / FRAME_SIZE) * spec[k] * rms; centroidDen += spec[k] * rms; }
-    const p = E.SpectralPeaks(s.spectrum, 0.001, 5000, 60, 100, 'magnitude', sr);
-    const h = E.HPCP(p.frequencies, p.magnitudes, true, 500, 0, 5000, false, 100, false, 'unitMax', C4, sr, 12);
-    const pcp = E.vectorToArray(h.hpcp);
-    const row = new Float32Array(12);
-    for (let k = 0; k < 12; k++) { row[k] = pcp[k]; chromaSum[k] += pcp[k] * rms; }
-    chromaFrames.push(row);
-    dispose(v, w.frame, w, s.spectrum, s, p.frequencies, p.magnitudes, p, h.hpcp, h);
-    if (f % 64 === 0) progress('spectrum', f / frames);
-  }
+  const feats = extractChromaFeatures(E, mono, sr, (f) => progress('spectrum', f));
+  const energy = feats.energy;
+  const chromaFrames = feats.chroma;
+  const centroidHz = feats.centroidHz;
+  const weights = energy;
+  const meanC = meanChroma(feats.chroma, weights);
+  const chromaNorm = normalise(meanC);
   progress('spectrum', 1);
-  const chroma = Array.from(chromaSum);
-  const chromaTotal = chroma.reduce((a, b) => a + b, 0) || 1;
-  const chromaNorm = chroma.map((x) => x / chromaTotal);
-  const centroidHz = centroidDen > 0 ? centroidNum / centroidDen : 0;
 
   /* ---- Key, scales, paths ---- */
-  const key = estimateKey(chromaNorm, 5);
+  const winFrames = Math.max(1, Math.round(5 / feats.frameSeconds));
+  const key = estimateKey(meanC, 5, {
+    bass: meanChroma(feats.bass, weights),
+    windows: windowChromas(feats.chroma, weights, winFrames),
+    bassWindows: windowChromas(feats.bass, weights, winFrames),
+    tuningCents: feats.tuningCents,
+  });
   const top = key.candidates[0];
   const topId = { tonic: top.tonic, mode: top.mode };
   const baseScale = scaleById(top.mode === 'major' ? 'major' : 'natural-minor');
   const compatible = compatibleScales(top.tonic, chromaNorm, 0.9);
-  if (key.verdict === 'ambiguous') warnings.push('The top two keys are too close to call. Treat the key as a short list, not an answer.');
+  if (key.verdict === 'ambiguous') {
+    warnings.push(key.family.confidence >= 0.8
+      ? `The notes are clear (${key.family.keys[0]} / ${key.family.keys[1]} share them), but which of the two is the home key is a close call.`
+      : 'The top candidates are too close to call. Treat the key as a short list, not an answer.');
+  }
 
   /* ---- Tempo ---- */
   progress('tempo', 0);

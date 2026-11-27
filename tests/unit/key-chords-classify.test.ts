@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateChords, progressionOf } from '../../src/analysis/chords';
 import { barFit, classifyMaterial } from '../../src/analysis/classify';
-import { AMBIGUOUS_MARGIN, estimateKey } from '../../src/analysis/key';
+import { CLEAR_CONFIDENCE, estimateKey } from '../../src/analysis/key';
 
 const chroma = (pcs: number[]) => { const c = new Array(12).fill(0.02); pcs.forEach((p) => (c[p] = 1)); return c; };
 
@@ -24,7 +24,42 @@ describe('key estimation', () => {
   it('calls a flat profile ambiguous and never "clear"', () => {
     const r = estimateKey(new Array(12).fill(1));
     expect(r.verdict).toBe('ambiguous');
-    expect(r.margin).toBeLessThan(AMBIGUOUS_MARGIN);
+    expect(r.confidence).toBeLessThan(CLEAR_CONFIDENCE);
+    expect(r.margin).toBeLessThan(0.05);
+    expect(r.family.confidence).toBeLessThan(0.4); // no information: not even the notes are known
+  });
+  it('confidence rises with the margin and with window agreement', () => {
+    const decisive = estimateKey(chroma([0, 2, 4, 5, 7, 9, 11]));
+    const muddy = estimateKey(chroma([0, 2, 4, 5, 7, 9, 11].concat([1, 6, 8, 10]).slice(0, 11)));
+    expect(decisive.confidence).toBeGreaterThan(muddy.confidence);
+    const w = chroma([0, 2, 4, 5, 7, 9, 11]), other = chroma([2, 4, 6, 7, 9, 11, 1]);
+    const agree = estimateKey(w, 5, { windows: [w, w, w, w] });
+    const split = estimateKey(w, 5, { windows: [w, other, other, other] });
+    expect(agree.agreement).toBe(1);
+    expect(split.agreement).toBeCloseTo(0.25, 5);
+    expect(agree.confidence).toBeGreaterThan(split.confidence);
+  });
+  it('never claims more than ~50 % when two keys are nearly tied, even if every window agrees', () => {
+    const tone = new Array(12).fill(0); tone[9] = 1; // one pitch class: A
+    const r = estimateKey(tone, 5, { windows: [tone, tone, tone, tone] });
+    expect(r.agreement).toBe(1);
+    expect(r.margin).toBeLessThan(0.05);
+    expect(r.confidence).toBeLessThan(CLEAR_CONFIDENCE);
+    expect(r.verdict).toBe('ambiguous');
+  });
+  it('reports the key family (winner + relative) with at least the exact confidence', () => {
+    const r = estimateKey(chroma([0, 2, 4, 5, 7, 9, 11]));
+    expect(r.family.keys).toHaveLength(2);
+    expect(['C major', 'A minor']).toContain(r.family.keys[0]);
+    expect(r.family.keys.slice().sort()).toEqual(['A minor', 'C major']);
+    expect(r.family.confidence).toBeGreaterThanOrEqual(r.confidence);
+  });
+  it('a bass-heavy tonic breaks a relative-key tie', () => {
+    const notes = chroma([0, 2, 4, 5, 7, 9, 11]); // C major / A minor share these
+    const bassOnA = new Array(12).fill(0); bassOnA[9] = 1;
+    const bassOnC = new Array(12).fill(0); bassOnC[0] = 1;
+    expect(estimateKey(notes, 5, { bass: bassOnA }).candidates[0].key).toBe('A minor');
+    expect(estimateKey(notes, 5, { bass: bassOnC }).candidates[0].key).toBe('C major');
   });
   it('reports the margin as the gap between the first two candidates', () => {
     const r = estimateKey(chroma([0, 2, 4, 5, 7, 9, 11]));

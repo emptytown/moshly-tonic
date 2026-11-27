@@ -20,6 +20,21 @@ describe('synthetic fixtures', () => {
     expect(r.key.candidates.slice(0, 2).map((c) => c.key)).toContain('C major');
   });
 
+  it('finds the key of a recording that is 35 cents sharp, and measures the tuning', () => {
+    const k = 2 ** (35 / 1200);
+    const r = analyse(E, asInput(chord([261.63 * k, 329.63 * k, 392.0 * k], 10)));
+    expect(r.key.candidates.slice(0, 2).map((c) => c.key)).toContain('C major');
+    expect(r.key.tuningCents).not.toBeNull();
+    expect(Math.abs(r.key.tuningCents! - 35)).toBeLessThan(10);
+  });
+
+  it('reports the family (key + relative) and never a family confidence below the exact one', () => {
+    const r = analyse(E, asInput(chord([261.63, 329.63, 392.0], 10)));
+    expect(r.key.family.keys).toHaveLength(2);
+    expect(r.key.family.confidence).toBeGreaterThanOrEqual(r.key.confidence);
+    expect(r.key.agreement === null || (r.key.agreement >= 0 && r.key.agreement <= 1)).toBe(true);
+  });
+
   it('a 120 BPM click train gives 120 BPM (±1)', () => {
     const r = analyse(E, asInput(clicks(120, 20)));
     expect(r.tempo.bpm).not.toBeNull();

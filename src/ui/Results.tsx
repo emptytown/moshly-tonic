@@ -32,9 +32,12 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
 
       <div class="cols">
         <div class="card">
-          <div class="row between"><h3>KEY</h3><span class={`badge ${ambiguous ? 'warning' : 'success'}`}>{ambiguous ? 'Ambiguous' : 'Clear'} · margin {r.key.margin.toFixed(2)}</span></div>
-          <div class="big">{top.key}<small>score {top.score.toFixed(2)} · confidence {pct(r.key.confidence)}</small></div>
-          {ambiguous && <p class="muted">The top candidates are too close to call. Treat this as a short list, not a verdict.</p>}
+          <div class="row between"><h3>KEY</h3><span class={`badge ${ambiguous ? 'warning' : 'success'}`} title="Estimated chance that the top key is exactly right. Calibrated on synthetic test audio.">{ambiguous ? 'Ambiguous' : 'Clear'} · {pct(r.key.confidence)} sure</span></div>
+          <div class="big">{top.key}<small>score {top.score.toFixed(2)}</small></div>
+          <p class="family" title="The winner and its relative key use exactly the same notes. Telling them apart depends on which chord feels like home.">
+            Same notes: <b>{r.key.family.keys[0]}</b> / <b>{r.key.family.keys[1]}</b> · <b>{pct(r.key.family.confidence)}</b> sure
+          </p>
+          {ambiguous && <p class="muted">{r.key.family.confidence >= 0.8 ? 'The notes are clear, but which of the two is home is a close call.' : 'The top candidates are too close to call. Treat this as a short list, not a verdict.'}</p>}
           <ol class="cands">
             {r.key.candidates.map((c) => (
               <li key={c.key}>
@@ -59,6 +62,7 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
             <div><dt>Peak</dt><dd>{num(r.levels.peakDbfs, 'dBFS')}</dd></div>
             <div><dt>RMS</dt><dd>{num(r.levels.rmsDbfs, 'dB')}</dd></div>
             <div><dt>Spectral centroid</dt><dd>{(r.levels.spectralCentroidHz / 1000).toFixed(2)} kHz</dd></div>
+            <div><dt>Tuning</dt><dd>{r.key.tuningCents === null ? '—' : `${r.key.tuningCents >= 0 ? '+' : ''}${r.key.tuningCents.toFixed(0)} cents`}</dd></div>
           </dl>
           {r.tempo.note && <p class="muted">{r.tempo.note}</p>}
           {r.tempo.bpm && <p class="muted">Half and double time: {r.tempo.alternatives.join(' / ')} BPM. {r.material.reason}</p>}

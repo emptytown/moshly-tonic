@@ -55,7 +55,7 @@ Node 22 and pnpm 10.
 
 ```bash
 pnpm install
-pnpm test          # 40 unit + integration tests (synthetic audio, no network)
+pnpm test          # 53 unit + integration tests (synthetic audio, no network)
 pnpm build         # type-check + production build into dist/, no warnings
 pnpm size          # bundle budget report
 pnpm preview       # serve dist/ locally on :4173
@@ -77,7 +77,12 @@ node scripts/e2e.mjs path/to/fixtures path/to/screenshots
 pnpm eval -- labels.csv --root /path/to/audio
 ```
 
-**There is no accuracy figure for real music yet.** The tests only prove the plumbing on synthetic signals. Run the evaluation on a labelled set before quoting a number.
+**There is no accuracy figure for real music yet.** The tests and `pnpm eval:synth` only prove the plumbing and compare algorithm versions on synthetic audio. Run the evaluation on a labelled set before quoting a number.
+
+```bash
+pnpm eval:synth                 # synthetic corpus, with a calibration table; --seed N for a corpus the model never saw
+pnpm eval:calibrate             # refit the confidence model (cross-validated) and rewrite src/analysis/calibration.ts
+```
 
 ## Measured numbers
 
@@ -96,14 +101,49 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 
 ## Heuristics you should know about
 
-- **Key:** average 12-bin chroma (HPCP) correlated with the Temperley (2005) major and minor profiles for all 24 keys.
-  `score` is a softmax share (sums to 1), `correlation` is Pearson r, `margin` is r(1st) minus r(2nd).
-  A margin under **0.08** is shown as **Ambiguous**. A pure single tone, for example, ties its major and minor and is reported as ambiguous on purpose.
+- **Key:** per-frame spectral peaks give the recording's **tuning** (in cents, from how far peaks sit from the nearest semitone), then HPCP chroma
+  against a tuning-corrected reference, with sub-harmonic voting (`harmonics = 2`) and a separate **bass chroma** (< 250 Hz, where chord roots live) added at weight 0.25.
+  The 24 keys are ranked by the mean Pearson correlation with the **Temperley (2005) and Krumhansl-Kessler (1982)** profiles; using both is as accurate as the best one alone and depends less on a single model.
+  `score` is a softmax share (sums to 1), `correlation` is Pearson r, `margin` is r(1st) minus r(2nd). See [Key confidence](#key-confidence).
 - **Tempo:** Essentia `RhythmExtractor2013` (multifeature). Confidence is Essentia's value divided by 3.5, capped at 1. The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
 - **Material type:** simple deterministic rules on length, onset rate, decay and how well the length fits whole bars. Confidence is the winner's softmax share (scores halved so it does not read as certainty). It is a guess, not a classifier trained on data.
 - **Scale by goal:** conventions, not guarantees. The UI and the JSON both say so.
 - **Chords:** triads only (major and minor) from 1 s windows of chroma. Rough by design.
 - **Sample rate and channels** are read from the file header when possible (WAV, FLAC, Ogg, MP3). Audio is decoded and analysed at a fixed **44.1 kHz** because Essentia's rhythm extractor expects it.
+
+## Key confidence
+
+The app reports two separate, calibrated numbers, because they answer different questions:
+
+| Claim | Example | Why it is separate |
+|---|---|---|
+| **Exact key** | "A minor, 78 % sure" | A minor and C major use the same seven notes, so only the weight of the "home" chord can tell them apart. Am-F-C-G is also vi-IV-I-V in C major: the audio is the same, only the convention differs. |
+| **Same notes** (key or its relative) | "C major / A minor, 96 % sure" | For writing or sampling, the note set is usually what matters, and it is much more certain. |
+
+Confidence is the estimated probability of being right, from a logistic model on three observable features: the **margin** to the runner-up, the **strength** of the match and the **agreement** between ~5 s windows
+(`src/analysis/calibration.ts`, fitted by `pnpm eval:calibrate`). It is forced to be monotonic (more margin, strength or agreement never lowers it), anchored at "no information", and **capped by the margin**
+(a near tie is at most about 50 %, even if every window agrees: a constant tone agrees with itself everywhere).
+"Ambiguous" means the estimated chance of the exact key is under 60 %.
+
+Measured on the **synthetic corpus** (`pnpm eval:synth`: 24 keys, chord progressions with bass, melody, drums, three timbres, random tempo and detune; 96 clips of 20 s), old algorithm versus new:
+
+| | Before (Temperley only, no tuning, no bass, margin-based confidence) | After | After, **held-out corpus** (new seeds, nothing refitted) |
+|---|---|---|---|
+| Exact key | 70.8 % | **80.2 %** | **78.1 %** |
+| Truth in top 3 | 86.5 % | **99.0 %** | **97.9 %** |
+| MIREX weighted | 80.0 % | **86.1 %** | **84.6 %** |
+| Key or its relative | not measured | 100 % | 97.9 % |
+| Clips shown at 80-100 % confidence | only 68 % right (59 clips) | **94 % right** (53 clips) | **94 % right** (51 clips) |
+| Mean confidence on progressions with the same chords as the relative key | 95 % (wrong) | 75 % | 72 % |
+
+Before, the confidence did not mean anything (the most "confident" bucket was wrong a third of the time, and it was most confident exactly where the music is ambiguous). After, "94 %" is right about 94 % of the time on this corpus.
+Cross-validated Brier score of the exact-key model: 0.150 against 0.171 for always predicting the base rate.
+
+**Read this before quoting numbers.** The corpus is synthetic and much easier than real recordings, and the confidence model was fitted on it. On real music expect lower accuracy and less reliable absolute confidence; the
+ordering (higher = more likely right) should hold. The honest next step is to run `pnpm eval` on your own labelled files and recalibrate. Cases that remain hard by nature: modal or relative-key-identical progressions, modulations, atonal or
+percussive material, and sections shorter than a few seconds.
+
+Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants on cached features in seconds; each choice above was picked there, not guessed).
 
 ## Deploy (Cloudflare Pages)
 
