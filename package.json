@@ -13,7 +13,8 @@
     "size": "node scripts/size.mjs",
     "eval": "tsx scripts/eval/run.ts",
     "eval:synth": "tsx scripts/eval/synth-eval.ts",
-    "eval:calibrate": "tsx scripts/eval/calibrate.ts"
+    "eval:calibrate": "tsx scripts/eval/calibrate.ts",
+    "analyse": "tsx scripts/analyse-file.ts"
   },
   "dependencies": {
     "essentia.js": "^0.1.3",
