@@ -1,0 +1,67 @@
+import { ACCEPTED_EXTENSIONS, ANALYSIS_SAMPLE_RATE, MAX_DECODE_SECONDS, MAX_FILE_BYTES } from '../analysis/constants';
+import { sniffHeader, type HeaderInfo } from './header';
+
+export interface Decoded {
+  name: string;
+  size: number;
+  audio: AudioBuffer;
+  duration: number;
+  header: HeaderInfo;
+  /** Coarse min/max envelope of channel 0 for the overview strip. */
+  overview: { min: Float32Array; max: Float32Array };
+}
+
+/** Returns a human message when the file is not acceptable, otherwise null. */
+export function validateFile(file: { name: string; size: number }): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!(ACCEPTED_EXTENSIONS as readonly string[]).includes(ext)) return `Unsupported format ".${ext}". Use WAV, MP3, FLAC or OGG.`;
+  if (file.size > MAX_FILE_BYTES) return `File is ${(file.size / 1048576).toFixed(1)} MB. The free plan accepts up to 25 MB.`;
+  if (file.size === 0) return 'The file is empty.';
+  return null;
+}
+
+export function minMax(data: Float32Array, from: number, to: number, maxSteps = 256): [number, number] {
+  const a = Math.max(0, Math.floor(from)), b = Math.min(data.length, Math.ceil(to));
+  if (b <= a) return [0, 0];
+  const step = Math.max(1, Math.floor((b - a) / maxSteps));
+  let lo = 1, hi = -1;
+  for (let i = a; i < b; i += step) { const v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return [lo, hi];
+}
+
+export function overviewOf(data: Float32Array, buckets: number) {
+  const min = new Float32Array(buckets), max = new Float32Array(buckets);
+  const per = data.length / buckets;
+  for (let i = 0; i < buckets; i++) [min[i], max[i]] = minMax(data, i * per, (i + 1) * per, 64);
+  return { min, max };
+}
+
+export async function decodeFile(file: File): Promise<Decoded> {
+  const problem = validateFile(file);
+  if (problem) throw new Error(problem);
+  const buf = await file.arrayBuffer();
+  const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 65536)).slice());
+  if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
+    throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+  }
+  const ctx = new AudioContext({ sampleRate: ANALYSIS_SAMPLE_RATE });
+  try {
+    const audio = await ctx.decodeAudioData(buf);
+    if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+    return { name: file.name, size: file.size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
+  } catch (e) {
+    if (e instanceof Error && /min long/.test(e.message)) throw e;
+    throw new Error('This browser could not decode the file. It may be damaged or use an unsupported codec.');
+  } finally {
+    void ctx.close();
+  }
+}
+
+/** Copies the channels of a region into new arrays (mono files use the same array for left and right). */
+export function extractRegion(audio: AudioBuffer, start: number, end: number) {
+  const sr = audio.sampleRate;
+  const a = Math.max(0, Math.floor(start * sr)), b = Math.min(audio.length, Math.ceil(end * sr));
+  const left = audio.getChannelData(0).slice(a, b);
+  const right = audio.numberOfChannels > 1 ? audio.getChannelData(1).slice(a, b) : left;
+  return { left, right, sampleRate: sr };
+}

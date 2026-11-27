@@ -1,0 +1,6 @@
+# file,key  -- paths are relative to --root (default: this CSV's folder). Audio files are NOT part of the repository.
+# Keys: "A minor", "Am", "F# major", "Bb", "C♯ min"
+file,key
+songs/example-one.mp3,A minor
+songs/example-two.flac,F# major
+loops/example-three.wav,Bb

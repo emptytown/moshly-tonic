@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { MAX_ANALYSIS_SECONDS, MAX_SLOTS } from '../analysis/constants';
+import type { AnalysisResult, Stage } from '../analysis/types';
+import { decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
+import { runAnalysis } from '../audio/runner';
+import {
+  addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
+} from '../state/slots';
+import { Results, download } from './Results';
+import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
+
+interface Entry { label: string; region: Region; result: AnalysisResult }
+const STAGES: Record<Stage, string> = { 'loading-engine': 'Loading the analysis engine', spectrum: 'Reading the spectrum', tempo: 'Finding the tempo', loudness: 'Measuring loudness', summary: 'Summarising' };
+
+export function App() {
+  const [dec, setDec] = useState<Decoded | null>(null);
+  const [decoding, setDecoding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [draft, setDraft] = useState<Region | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [view, setView] = useState<View>({ start: 0, end: 1 });
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [busy, setBusy] = useState<{ label: string; stage: Stage; fraction: number } | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [tab, setTab] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const ctx = useRef<AudioContext | null>(null);
+  const src = useRef<AudioBufferSourceNode | null>(null);
+  const raf = useRef(0);
+  const storeKey = useMemo(() => (dec ? fingerprint(dec.name, dec.size, dec.duration) : ''), [dec]);
+
+  useEffect(() => { if (dec) saveSlots(storeKey, slots); }, [slots, storeKey, dec]);
+  useEffect(() => () => stop(), []);
+
+  async function load(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    const problem = validateFile(file);
+    if (problem) { setError(problem); return; }
+    stop(); setDecoding(true);
+    try {
+      const d = await decodeFile(file);
+      setDec(d); setSlots(loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
+      setEntries([]); setTab(0); setPlayhead(0); setView({ start: 0, end: d.duration });
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setDecoding(false); }
+  }
+
+  function stop() {
+    cancelAnimationFrame(raf.current);
+    try { src.current?.stop(); } catch { /* not started */ }
+    src.current = null; setPlaying(false);
+  }
+  function play() {
+    if (!dec) return;
+    if (playing) { stop(); return; }
+    ctx.current ??= new AudioContext();
+    const a = ctx.current; void a.resume();
+    const from = draft ? draft.start : playhead >= dec.duration - 0.05 ? 0 : playhead;
+    const to = draft ? draft.end : dec.duration;
+    const s = a.createBufferSource(); s.buffer = dec.audio; s.connect(a.destination);
+    const t0 = a.currentTime; s.start(0, from, to - from); src.current = s; setPlaying(true);
+    s.onended = () => { if (src.current === s) { src.current = null; setPlaying(false); cancelAnimationFrame(raf.current); } };
+    const tick = () => { setPlayhead(Math.min(to, from + (a.currentTime - t0))); raf.current = requestAnimationFrame(tick); };
+    tick();
+  }
+
+  async function analyse(region: Region, label: string) {
+    if (!dec || busy) return;
+    setError(null);
+    try {
+      setBusy({ label, stage: 'loading-engine', fraction: 0 });
+      const r = clampRegion(region, dec.duration);
+      const part = extractRegion(dec.audio, r.start, r.end);
+      const result = await runAnalysis(
+        { ...part, fileName: dec.name, fileDurationSeconds: dec.duration, fileSampleRate: dec.header.sampleRate, fileChannels: dec.header.channels ?? dec.audio.numberOfChannels, regionStart: r.start },
+        (stage, fraction) => setBusy({ label, stage, fraction }),
+      );
+      setEntries((prev) => { const i = prev.findIndex((e) => e.label === label); const e = { label, region: r, result }; const next = i >= 0 ? prev.map((x, j) => (j === i ? e : x)) : [...prev, e]; setTab(i >= 0 ? i : next.length - 1); return next; });
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(null); }
+  }
+  async function analyseAll() { for (const [i, s] of slots.entries()) { await analyse(s, `${s.name}`); void i; } }
+
+  const saveDraft = () => {
+    if (!draft) return;
+    try {
+      if (editingId) setSlots((s) => updateSlot(s, editingId, draft));
+      else setSlots((s) => addSlot(s, draft));
+      setDraft(null); setEditingId(null);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+  const editSlot = (s: Slot) => { setDraft({ start: s.start, end: s.end }); setEditingId(s.id); };
+  const zoom = (f: number) => { const mid = (view.start + view.end) / 2, span = (view.end - view.start) * f; setView(clampView({ start: mid - span / 2, end: mid + span / 2 }, dec!.duration)); };
+  const zoomLevel = dec ? dec.duration / (view.end - view.start) : 1;
+  const firstFree = slots.length + 1;
+  const wholeRegion: Region = { start: 0, end: dec ? Math.min(dec.duration, MAX_ANALYSIS_SECONDS) : 0 };
+  const onDragOver = (e: DragEvent) => { e.preventDefault(); setOver(true); };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void load(e.dataTransfer?.files?.[0]); };
+
+  return (
+    <div class="app" onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+      <header class="top">
+        <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
+        <div class="right"><span class="muted hide-sm">A free Moshly app</span><span class="pill"><i /> Runs in your browser · nothing is uploaded</span></div>
+      </header>
+
+      <main>
+        {error && <div class="error" role="alert">{error}</div>}
+
+        {!dec && (
+          <>
+            <div class="hero"><h1>Find the key. Keep it private.</h1><p>Drop a song, loop or one-shot. Tonic reads its key, scale, BPM and loudness right here in your browser.</p></div>
+            <button class={`drop ${over ? 'over' : ''}`} onClick={() => input.current?.click()} disabled={decoding} aria-busy={decoding}>
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <strong>{decoding ? 'Decoding…' : 'Drop an audio file here'}</strong>
+              <span>or <u>browse your files</u></span>
+              <span class="chips"><span class="chip">WAV</span><span class="chip">MP3</span><span class="chip">FLAC</span><span class="chip">OGG</span><span class="chip">Max 25 MB</span><span class="chip">{MAX_ANALYSIS_SECONDS} s per analysis</span></span>
+            </button>
+            <ul class="facts"><li><b>No uploads</b>Analysis runs in a Web Worker</li><li><b>No sign-up</b>Free, no account needed</li><li><b>Exports JSON</b>Full result, one click</li></ul>
+          </>
+        )}
+        <input ref={input} type="file" hidden accept=".wav,.mp3,.flac,.ogg,audio/wav,audio/mpeg,audio/flac,audio/ogg" onChange={(e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+
+        {dec && (
+          <>
+            <div class="title"><h1>Pick what to analyse</h1><p>Drag on the waveform to select a region. Save up to {MAX_SLOTS} selections, then analyse any of them or all together. Selections are limited to {MAX_ANALYSIS_SECONDS} s on the free plan.</p></div>
+            <section class="card audio">
+              <div class="row between wrap gap">
+                <div><b class="fname" title={dec.name}>{dec.name}</b><div class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'} · {(dec.size / 1048576).toFixed(1)} MB</div></div>
+                <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
+              </div>
+              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { stop(); setPlayhead(t); }} />
+              <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
+              <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={slots} draft={draft} view={view} onView={setView} />
+              <div class="row between wrap gap tools">
+                <div class="row gap center">
+                  <button class="play" onClick={play} aria-label={playing ? 'Stop' : 'Play'}>{playing ? '■' : '▶'}</button>
+                  <span class="muted mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>
+                  <button class="chip btn-chip" onClick={() => zoom(1.6)} aria-label="Zoom out">−</button>
+                  <span class="chip" aria-live="polite">Zoom {zoomLevel.toFixed(1)}×</span>
+                  <button class="chip btn-chip" onClick={() => zoom(1 / 1.6)} aria-label="Zoom in">+</button>
+                  <button class="chip btn-chip" onClick={() => setView({ start: 0, end: dec.duration })}>Fit</button>
+                </div>
+                <span class="muted hint">Pinch or Ctrl + scroll to zoom · two fingers or Shift + scroll to pan · drag to select · double-click to clear</span>
+              </div>
+
+              <hr />
+              <div class="row between"><h3>SAVED SELECTIONS · {slots.length} OF {MAX_SLOTS}</h3><span class="muted">Saved in this browser only. Time ranges, never audio.</span></div>
+              <div class="slots">
+                {Array.from({ length: MAX_SLOTS }, (_, i) => {
+                  const s = slots[i];
+                  if (!s) return <div class="slot empty" key={i}><b>Slot {i + 1} · empty</b><span class="muted">Drag on the waveform, then save it here.</span></div>;
+                  return (
+                    <div class={`slot ${editingId === s.id ? 'active' : ''}`} key={s.id} style={{ '--c': SLOT_COLORS[i] }}>
+                      <div class="row between"><b><i class="dot" />{s.name}</b>{editingId === s.id && <span class="badge accent">Editing</span>}</div>
+                      <div class="row gap"><span class="muted">{fmtTime(s.start)} – {fmtTime(s.end)}</span><b>{regionSeconds(s).toFixed(1)} s</b></div>
+                      <div class="row gap wrap">
+                        <button class="btn sm" onClick={() => void analyse(s, s.name)} disabled={!!busy}>Analyse</button>
+                        <button class="btn sm" onClick={() => editSlot(s)}>Edit</button>
+                        <button class="btn sm" onClick={() => { const n = prompt('Name this selection', s.name); if (n) setSlots((x) => renameSlot(x, s.id, n)); }}>Rename</button>
+                        <button class="btn sm" onClick={() => { setSlots((x) => removeSlot(x, s.id)); if (editingId === s.id) { setEditingId(null); setDraft(null); } }}>Delete</button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div class="row between wrap gap actions">
+                <div class="muted">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s limit<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet. Drag on the waveform to make one.'}</div>
+                <div class="row gap wrap">
+                  <button class="btn" disabled={!draft || (!editingId && isFull(slots))} onClick={saveDraft}>{editingId ? 'Update slot' : isFull(slots) ? 'All 3 slots used' : `Save to slot ${firstFree}`}</button>
+                  <button class="btn" disabled={slots.length === 0 || !!busy} onClick={() => void analyseAll()}>Analyse all saved ({slots.length})</button>
+                  <button class="btn" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')}>Analyse whole file{dec.duration > MAX_ANALYSIS_SECONDS ? ' (first 60 s)' : ''}</button>
+                  <button class="btn primary" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection</button>
+                </div>
+              </div>
+              {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span></div>}
+            </section>
+
+            {entries.length > 0 && (
+              <>
+                <div class="tabs" role="tablist">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} class={i === tab ? 'on' : ''} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}
+                  {entries.length > 1 && <button class="btn sm" onClick={() => download(`${dec.name.replace(/\.[^.]+$/, '')}.tonic.json`, { schema: 'tonic.export/1', results: entries.map((e) => ({ label: e.label, ...e.result })) })}>Export all JSON</button>}</div>
+                <Results label={entries[tab].label} r={entries[tab].result} />
+              </>
+            )}
+            <p class="muted">Your audio stays on this device. Nothing is sent to a server.</p>
+          </>
+        )}
+      </main>
+      <footer>Tonic is free software under the AGPL-3.0 · <a href="https://github.com/emptytown/moshly-tonic" rel="noopener">Source code</a> · A Moshly app</footer>
+    </div>
+  );
+}

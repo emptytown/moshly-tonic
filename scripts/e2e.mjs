@@ -1,0 +1,124 @@
+// End-to-end check in a real browser. Usage: node scripts/e2e.mjs <fixtures-dir> [screenshots-dir]
+// Needs Playwright with a Chromium build (not a runtime dependency of the app).
+// Fixtures: sine-440.wav, c-major-chord.wav, clicks-120.wav, long-90s.wav (60 s+ of synthetic audio; see README).
+import { spawn, execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const fixtures = path.resolve(process.argv[2] ?? 'fixtures');
+const shots = process.argv[3] ? path.resolve(process.argv[3]) : null;
+const PORT = 4173, URL = `http://127.0.0.1:${PORT}/`;
+const fail = (m) => { console.error('FAIL:', m); process.exitCode = 1; };
+const ok = (m) => console.log('ok  ', m);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+process.on('exit', () => server.kill());
+for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* starting */ } await sleep(200); }
+
+const rss = () => { try { return Number(execSync("ps -eo rss,args | grep -i '[c]hrom' | awk '{s+=$1} END {print s+0}'").toString()) / 1024; } catch { return 0; } };
+
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+const requests = [], sockets = [], errors = [];
+page.on('request', (r) => requests.push({ t: Date.now(), url: r.url().replace(URL, '/'), type: r.resourceType() }));
+page.on('websocket', (w) => sockets.push(w.url()));
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('dialog', (d) => d.accept('Chorus'));
+
+await page.goto(URL);
+await page.waitForSelector('.drop');
+const initial = requests.map((r) => r.url);
+console.log('initial load requests:', initial.join(', '));
+if (initial.some((u) => /wasm|worker/.test(u))) fail('engine/WASM was loaded before a file was dropped'); else ok('WASM and worker are lazy (not requested on first load)');
+
+async function drop(file) {
+  await page.setInputFiles('input[type=file]', path.join(fixtures, file));
+  await page.waitForSelector('canvas.wave', { timeout: 30000 });
+}
+async function selectRegion(f0, f1) {
+  const box = await page.locator('canvas.wave').boundingBox();
+  await page.mouse.move(box.x + box.width * f0, box.y + 100);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width * ((f0 + f1) / 2), box.y + 100, { steps: 5 }); await page.mouse.move(box.x + box.width * f1, box.y + 100, { steps: 5 }); await page.mouse.up();
+}
+async function analyseSelection() {
+  const before = requests.length, r0 = rss();
+  let peak = r0; const timer = setInterval(() => { peak = Math.max(peak, rss()); }, 100);
+  const t0 = Date.now();
+  await page.getByRole('button', { name: 'Analyse selection' }).click();
+  await page.waitForSelector('.results', { timeout: 120000 });
+  const ms = Date.now() - t0; clearInterval(timer);
+  return { ms, newRequests: requests.slice(before).map((r) => r.url), rssBaseMb: r0, rssPeakMb: peak };
+}
+const text = async () => (await page.locator('.results').innerText()).replace(/\s+/g, ' ');
+
+/* ---- 1. sine 440 Hz -> A ---- */
+await drop('sine-440.wav');
+await selectRegion(0.1, 0.9);
+let run = await analyseSelection();
+let t = await text();
+console.log('first analysis requests:', run.newRequests.join(', '));
+const topKey = await page.locator('.results .big').first().innerText();
+if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
+const extra = run.newRequests.filter((u) => !/\.wasm$|analysis\.worker/.test(u));
+if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script and the WASM');
+if (!run.newRequests.some((u) => u.endsWith('.wasm'))) fail('WASM was not fetched on first analysis'); else ok('WASM fetched once, on the first analysis');
+
+/* ---- 2. second analysis: zero requests ---- */
+await selectRegion(0.2, 0.6);
+run = await analyseSelection();
+if (run.newRequests.length) fail('second analysis made requests: ' + run.newRequests.join(', ')); else ok('second analysis: 0 network requests');
+if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
+
+/* ---- 3. zoom, pan and 3 slots ---- */
+await page.locator('canvas.wave').hover();
+await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page.keyboard.up('Control');
+const zoomLabel = await page.locator('text=/Zoom [0-9.]+×/').first().innerText();
+if (!/Zoom 1\.0×/.test(zoomLabel)) ok(`ctrl+wheel zoom works (${zoomLabel})`); else fail('ctrl+wheel did not zoom');
+await page.getByRole('button', { name: 'Fit' }).click();
+for (let i = 0; i < 3; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot|^All 3 slots/ }).click(); }
+const slotText = await page.locator('.slots').innerText();
+if ((slotText.match(/Selection \d/g) ?? []).length === 3) ok('3 selections saved'); else fail('slots: ' + slotText);
+await selectRegion(0.05, 0.08);
+if (await page.getByRole('button', { name: 'All 3 slots used' }).isDisabled()) ok('4th save is blocked'); else fail('4th slot was allowed');
+await page.reload(); await drop('sine-440.wav');
+if ((await page.locator('.slots').innerText()).match(/Selection \d/g)?.length === 3) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
+await page.getByRole('button', { name: /Analyse all saved/ }).click();
+await page.waitForFunction(() => document.querySelectorAll('.tabs [role=tab]').length === 3, null, { timeout: 120000 });
+ok('Analyse all saved produced 3 result tabs');
+if (shots) await page.screenshot({ path: path.join(shots, 'loaded-3-slots.png'), fullPage: true });
+
+/* ---- 4. other fixtures ---- */
+await page.reload(); await drop('clicks-120.wav'); await selectRegion(0.05, 0.6); await analyseSelection(); t = await text();
+const bpm = Number(/BPM ([0-9.]+)/.exec(t)?.[1]);
+if (Math.abs(bpm - 120) <= 1) ok(`120 BPM clicks -> ${bpm}`); else fail('bpm: ' + t.slice(0, 300));
+
+await page.reload(); await drop('c-major-chord.wav'); await selectRegion(0.1, 0.5); await analyseSelection(); t = await text();
+if (/C major/.test(t.split('SAMPLE ID CARD')[0])) ok('C major chord -> C major in the candidate list'); else fail('chord: ' + t.slice(0, 300));
+if (shots) await page.screenshot({ path: path.join(shots, 'results.png'), fullPage: true });
+const dl = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export JSON' }).click();
+const json = JSON.parse(await (await import('node:fs/promises')).readFile(await (await dl).path(), 'utf8'));
+if (json.schema === 'tonic.result/1' && json.key.candidates.length >= 3) ok('JSON export is valid'); else fail('export malformed');
+
+/* ---- 5. 60 s analysis: time + memory ---- */
+await page.reload(); await drop('long-90s.wav');
+await page.getByRole('button', { name: /Analyse whole file/ }).click();
+await page.waitForSelector('.results .warn, .results', { timeout: 120000 });
+await page.getByRole('button', { name: /Analyse whole file/ }).click();
+await page.waitForSelector('.results');
+await page.reload(); await drop('clicks-120.wav'); // 60 s file, whole region
+const rssBase = rss(); let rssPeak = rssBase; const timer = setInterval(() => { rssPeak = Math.max(rssPeak, rss()); }, 50);
+const tStart = Date.now();
+await page.getByRole('button', { name: /^Analyse whole file/ }).click();
+await page.waitForSelector('.results', { timeout: 180000 });
+const full = Date.now() - tStart; clearInterval(timer);
+const analysisMs = Number(/Analysed in ([0-9.]+) s/.exec(await text())?.[1]) * 1000;
+console.log(JSON.stringify({ measure: '60 s whole-file analysis (after a warm load)', clickToResultsMs: full, workerAnalysisMs: analysisMs, browserRssBaselineMb: Math.round(rssBase), browserRssPeakMb: Math.round(rssPeak), browserRssDeltaMb: Math.round(rssPeak - rssBase) }));
+
+console.log(errors.length ? 'console/page errors:\n' + errors.join('\n') : 'no console or page errors');
+if (errors.length) fail('console errors');
+await browser.close(); server.kill();
+console.log(process.exitCode ? 'E2E FAILED' : 'E2E PASSED');

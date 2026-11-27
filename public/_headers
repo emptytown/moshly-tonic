@@ -1,0 +1,17 @@
+# Cloudflare Pages headers. Everything served here is static; there is no API and no analytics.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://moshly.io
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Hashed build output never changes under the same name, including the WASM engine.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Results are produced in the browser and downloaded as a Blob. If a JSON file ever lands in the build, never cache or index it.
+/*.json
+  Cache-Control: no-store
+  X-Robots-Tag: noindex

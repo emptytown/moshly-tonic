@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { sniffHeader } from '../../src/audio/header';
+import { validateFile } from '../../src/audio/decode';
+import { addSlot, clampRegion, fmtTime, removeSlot, renameSlot, updateSlot } from '../../src/state/slots';
+
+describe('slots', () => {
+  it('stores at most 3 selections', () => {
+    let s = addSlot([], { start: 0, end: 5 });
+    s = addSlot(s, { start: 5, end: 9 });
+    s = addSlot(s, { start: 9, end: 12 });
+    expect(s.map((x) => x.name)).toEqual(['Selection 1', 'Selection 2', 'Selection 3']);
+    expect(() => addSlot(s, { start: 1, end: 2 })).toThrow(/All 3 slots/);
+  });
+  it('reuses the lowest free name after a delete, and can rename and update', () => {
+    let s = addSlot(addSlot([], { start: 0, end: 5 }), { start: 5, end: 9 });
+    s = removeSlot(s, s[0].id);
+    s = addSlot(s, { start: 1, end: 3 });
+    expect(s.map((x) => x.name).sort()).toEqual(['Selection 1', 'Selection 2']);
+    s = renameSlot(s, s[0].id, '  Chorus ');
+    expect(s[0].name).toBe('Chorus');
+    s = updateSlot(s, s[0].id, { start: 2, end: 4 });
+    expect(s[0]).toMatchObject({ start: 2, end: 4 });
+  });
+  it('clamps regions to the file and to the 60 s limit', () => {
+    expect(clampRegion({ start: -3, end: 500 }, 100)).toEqual({ start: 0, end: 60 });
+    expect(clampRegion({ start: 40, end: 120 }, 100, 'start')).toEqual({ start: 40, end: 100 });
+    const tiny = clampRegion({ start: 10, end: 10.01 }, 100);
+    expect(tiny.end - tiny.start).toBeCloseTo(0.25, 5);
+    expect(clampRegion({ start: 9, end: 4 }, 100)).toEqual({ start: 4, end: 9 });
+  });
+  it('formats times', () => { expect(fmtTime(74)).toBe('1:14.0'); expect(fmtTime(6, 0)).toBe('0:06'); });
+});
+
+describe('file validation', () => {
+  it('accepts the four formats and rejects others and big files', () => {
+    for (const n of ['a.wav', 'a.MP3', 'a.flac', 'a.ogg']) expect(validateFile({ name: n, size: 1000 })).toBeNull();
+    expect(validateFile({ name: 'a.m4a', size: 1000 })).toMatch(/Unsupported/);
+    expect(validateFile({ name: 'a.wav', size: 26 * 1024 * 1024 })).toMatch(/25 MB/);
+    expect(validateFile({ name: 'a.wav', size: 0 })).toMatch(/empty/);
+  });
+});
+
+describe('header sniffing', () => {
+  it('reads a WAV header', () => {
+    const b = new Uint8Array(64);
+    const w = (o: number, s: string) => [...s].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+    const dv = new DataView(b.buffer);
+    w(0, 'RIFF'); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, 2, true); dv.setUint32(24, 48000, true); dv.setUint32(28, 192000, true);
+    w(36, 'data'); dv.setUint32(40, 192000 * 3, true);
+    expect(sniffHeader(b)).toEqual({ format: 'wav', sampleRate: 48000, channels: 2, durationSeconds: 3 });
+  });
+  it('returns unknown for junk', () => {
+    expect(sniffHeader(new Uint8Array(32)).format).toBe('unknown');
+  });
+});
