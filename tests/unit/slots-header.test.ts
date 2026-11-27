@@ -50,6 +50,13 @@ describe('header sniffing', () => {
     w(36, 'data'); dv.setUint32(40, 192000 * 3, true);
     expect(sniffHeader(b)).toEqual({ format: 'wav', sampleRate: 48000, channels: 2, durationSeconds: 3 });
   });
+  it('finds the first MP3 frame after a large ID3 tag (cover art)', () => {
+    const tag = 300 * 1024;
+    const b = new Uint8Array(tag + 10 + 64);
+    b.set([0x49, 0x44, 0x33, 3, 0, 0, (tag >> 21) & 0x7f, (tag >> 14) & 0x7f, (tag >> 7) & 0x7f, tag & 0x7f]);
+    b.set([0xff, 0xfb, 0x90, 0x00], 10 + tag); // MPEG1 Layer III, 44.1 kHz, stereo
+    expect(sniffHeader(b)).toMatchObject({ format: 'mp3', sampleRate: 44100, channels: 2 });
+  });
   it('returns unknown for junk', () => {
     expect(sniffHeader(new Uint8Array(32)).format).toBe('unknown');
   });

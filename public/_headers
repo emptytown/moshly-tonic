@@ -1,7 +1,8 @@
 # Cloudflare Pages headers. Everything served here is static; there is no API and no analytics.
 
+# The page itself: strict CSP, no eval of any kind.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://moshly.io
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://moshly.io
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
@@ -10,6 +11,14 @@
 # Hashed build output never changes under the same name, including the WASM engine.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The analysis worker. A worker takes its CSP from its own script response, not from the page.
+# The essentia WASM runtime (Emscripten "embind") builds helper functions with `new Function`,
+# so this one script needs 'unsafe-eval' (plus 'wasm-unsafe-eval' for the WebAssembly module).
+# It can only talk to this origin and has no DOM. The page above stays free of eval.
+/assets/analysis.worker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'
 
 # Results are produced in the browser and downloaded as a Blob. If a JSON file ever lands in the build, never cache or index it.
 /*.json

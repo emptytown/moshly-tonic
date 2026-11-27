@@ -40,7 +40,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
   const problem = validateFile(file);
   if (problem) throw new Error(problem);
   const buf = await file.arrayBuffer();
-  const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 65536)).slice());
+  const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice());
   if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
     throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
   }

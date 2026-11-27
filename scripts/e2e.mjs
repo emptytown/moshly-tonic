@@ -14,7 +14,7 @@ const fail = (m) => { console.error('FAIL:', m); process.exitCode = 1; };
 const ok = (m) => console.log('ok  ', m);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = process.env.E2E_URL ? { kill() {} } : spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+const server = process.env.E2E_URL ? { kill() {} } : spawn('node', ['scripts/serve.mjs', 'dist', String(PORT)], { stdio: 'ignore' });
 process.on('exit', () => server.kill());
 for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* starting */ } await sleep(200); }
 
@@ -31,6 +31,8 @@ page.on('dialog', (d) => d.accept('Chorus'));
 
 await page.goto(URL);
 await page.waitForSelector('.drop');
+const csp = (await page.request.get(URL)).headers()['content-security-policy'] ?? '';
+if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is not strict: ' + csp); else ok('page CSP is strict (no eval)');
 const initial = requests.map((r) => r.url);
 console.log('initial load requests:', initial.join(', '));
 if (initial.some((u) => /wasm|worker/.test(u))) fail('engine/WASM was loaded before a file was dropped'); else ok('WASM and worker are lazy (not requested on first load)');
@@ -49,8 +51,10 @@ async function analyseSelection() {
   let peak = r0; const timer = setInterval(() => { peak = Math.max(peak, rss()); }, 100);
   const t0 = Date.now();
   await page.getByRole('button', { name: 'Analyse selection' }).click();
-  await page.waitForSelector('.results', { timeout: 120000 });
-  const ms = Date.now() - t0; clearInterval(timer);
+  await page.waitForSelector('.results, .error', { timeout: 120000 });
+  clearInterval(timer);
+  if (await page.locator('.error').count()) { fail('the app showed an error: ' + (await page.locator('.error').first().innerText())); await browser.close(); server.kill(); process.exit(1); }
+  const ms = Date.now() - t0;
   return { ms, newRequests: requests.slice(before).map((r) => r.url), rssBaseMb: r0, rssPeakMb: peak };
 }
 const text = async () => (await page.locator('.results').innerText()).replace(/\s+/g, ' ');
