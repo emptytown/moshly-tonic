@@ -1,0 +1,8 @@
+# Real-audio validation set. NO audio is stored in this repository: keep the files yourself and pass their folder with --root.
+# file,title,key,chords,start_seconds
+# key  = home key. chords = chord vocabulary read from the Spark app (the user confirmed Spark was right for these songs).
+# Spark shows power chords (G5), 7ths and dim; they are folded to major/minor triads when scoring (see scripts/eval/real-set.ts).
+# start_seconds skips the app UI at the beginning of a screen recording.
+file,title,key,chords,start_seconds
+nash-i-can-see-clearly-now.wav,Johnny Nash - I Can See Clearly Now,D major,D A C G Em G5 D5,3
+espadinha-bala-perdida.wav,Joana Espadinha & Salvador Sobral - Bala Perdida,D major,D F#m G A Edim Gm E Em Bm,3

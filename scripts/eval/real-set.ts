@@ -1,0 +1,57 @@
+// Validate key and chord vocabulary on real songs listed in real-labels.csv. Needs ffmpeg.
+//   pnpm tsx scripts/eval/real-set.ts --root /folder/with/audio [--labels scripts/eval/real-labels.csv] [--min-share 0.04]
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { analyse } from '../../src/analysis/pipeline';
+import { NOTE_NAMES } from '../../src/analysis/theory';
+import { nodeEssentia } from '../../tests/helpers/essentia-node';
+import { triadId } from './chord-names';
+import { label, mirexScore, parseKey } from './score';
+
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const opt = (n: string, d: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
+const root = path.resolve(opt('--root', '.')), labels = path.resolve(opt('--labels', 'scripts/eval/real-labels.csv')), minShare = Number(opt('--min-share', '0.04'));
+const SR = 44100;
+
+const idName = (id: string) => NOTE_NAMES[parseInt(id)] + (id.endsWith('m') ? 'm' : '');
+
+const E = await nodeEssentia();
+const rows = fs.readFileSync(labels, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split(',').map((x) => x.trim()));
+if (rows[0]?.[0] === 'file') rows.shift();
+const sums: Record<string, { n: number; key: number; fam: number; mirex: number; rec: number; prec: number }> = { essentia: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0 }, own: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0 } };
+
+for (const [file, title, keyText, chordText, start] of rows) {
+  const full = path.join(root, file);
+  if (!fs.existsSync(full)) { console.log(`SKIPPED ${file} (not found in ${root})`); continue; }
+  const truthKey = parseKey(keyText)!;
+  const truthChords = new Set(chordText.split(/\s+/).map(triadId).filter((x): x is string => !!x));
+  // The whole recording (up to 4 min) is analysed in 40 s windows, because Spark shows chords for the entire song.
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', start || '0', '-t', '240', '-i', full, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  const inter = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  const lAll = new Float32Array(inter.length / 2), rAll = new Float32Array(inter.length / 2);
+  for (let i = 0; i < lAll.length; i++) { lAll[i] = inter[2 * i]; rAll[i] = inter[2 * i + 1]; }
+  const WIN = 40 * SR, windows: [number, number][] = [];
+  for (let a = 0; a < lAll.length; a += WIN) { const b = Math.min(lAll.length, a + WIN); if (b - a >= 8 * SR || a === 0) windows.push([a, b]); }
+  console.log(`\n${title}   truth: ${keyText}; Spark chords: ${[...truthChords].map(idName).join(' ')}`);
+  for (const chroma of ['essentia', 'own'] as const) {
+    const share = new Map<string, number>();
+    let totalSec = 0, first: ReturnType<typeof analyse> | null = null;
+    for (const [wa, wb] of windows) {
+      const left = lAll.subarray(wa, wb), right = rAll.subarray(wa, wb);
+      const r = analyse(E, { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR }, () => {}, { chroma });
+      first ??= r; totalSec += r.region.seconds;
+      for (const sp of r.chords.spans) if (sp.chord !== 'N') { const id = triadId(sp.chord)!; share.set(id, (share.get(id) ?? 0) + (sp.end - sp.start)); }
+    }
+    const r = first!;
+    for (const [k, v] of share) share.set(k, v / totalSec);
+    const top = r.key.candidates[0], guess = { tonic: top.tonic, mode: top.mode };
+    const found = new Set([...share].filter(([, v]) => v >= minShare).map(([k]) => k));
+    const hit = [...found].filter((c) => truthChords.has(c)), missed = [...truthChords].filter((c) => !found.has(c)), extra = [...found].filter((c) => !truthChords.has(c));
+    const rec = hit.length / truthChords.size, prec = found.size ? hit.length / found.size : 0;
+    const s = sums[chroma]; s.n++; s.key += +(guess.tonic === truthKey.tonic && guess.mode === truthKey.mode); s.fam += +r.key.family.keys.includes(label(truthKey)); s.mirex += mirexScore(truthKey, guess); s.rec += rec; s.prec += prec;
+    console.log(`  ${chroma.padEnd(8)} key ${label(guess).padEnd(10)} ${guess.tonic === truthKey.tonic && guess.mode === truthKey.mode ? 'OK  ' : 'WRONG'} (${Math.round(100 * r.key.confidence)}% sure, notes ${Math.round(100 * r.key.family.confidence)}%)   chords: recall ${(100 * rec).toFixed(0)}%  precision ${(100 * prec).toFixed(0)}%   missed [${missed.map(idName).join(' ')}]  extra [${extra.map(idName).join(' ')}]   BPM ${r.tempo.bpm?.toFixed(0) ?? '-'} (${Math.round(100 * r.tempo.confidence)}%)   [${totalSec.toFixed(0)} s analysed]`);
+  }
+}
+console.log('\nSummary (chord vocabulary = chords holding at least ' + (100 * minShare).toFixed(0) + '% of the time):');
+for (const [k, s] of Object.entries(sums)) if (s.n) console.log(`  ${k.padEnd(8)} songs ${s.n}   key exact ${s.key}/${s.n}   key MIREX ${(100 * s.mirex / s.n).toFixed(0)}%   chord recall ${(100 * s.rec / s.n).toFixed(0)}%   chord precision ${(100 * s.prec / s.n).toFixed(0)}%`);

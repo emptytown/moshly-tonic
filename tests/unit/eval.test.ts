@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mirexScore, parseKey } from '../../scripts/eval/score';
+import { triadId } from '../../scripts/eval/chord-names';
 
 describe('eval scoring', () => {
   it('parses common key spellings', () => {
@@ -17,5 +18,13 @@ describe('eval scoring', () => {
     expect(mirexScore(cMaj, { tonic: 9, mode: 'minor' })).toBe(0.3);
     expect(mirexScore(cMaj, { tonic: 0, mode: 'minor' })).toBe(0.2);
     expect(mirexScore(cMaj, { tonic: 2, mode: 'minor' })).toBe(0);
+  });
+});
+
+describe('chord name normalisation', () => {
+  it('folds Spark and Tonic spellings to major or minor triads', () => {
+    expect(triadId('F#m7')).toBe('6m'); expect(triadId('F♯m')).toBe('6m'); expect(triadId('G5')).toBe('7');
+    expect(triadId('Edim')).toBe('4m'); expect(triadId('E7')).toBe('4'); expect(triadId('Bb')).toBe('10'); expect(triadId('B♭')).toBe('10');
+    expect(triadId('Cmaj7')).toBe('0'); expect(triadId('Dsus4')).toBe('2'); expect(triadId('D')).toBe('2'); expect(triadId('x')).toBeNull();
   });
 });
