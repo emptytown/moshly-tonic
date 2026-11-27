@@ -54,18 +54,27 @@ export function App() {
     try { src.current?.stop(); } catch { /* not started */ }
     src.current = null; setPlaying(false);
   }
-  function play() {
-    if (!dec) return;
-    if (playing) { stop(); return; }
+  function playRange(from: number, to: number) {
     ctx.current ??= new AudioContext();
     const a = ctx.current; void a.resume();
-    const from = draft ? draft.start : playhead >= dec.duration - 0.05 ? 0 : playhead;
-    const to = draft ? draft.end : dec.duration;
-    const s = a.createBufferSource(); s.buffer = dec.audio; s.connect(a.destination);
+    stop();
+    const s = a.createBufferSource(); s.buffer = dec!.audio; s.connect(a.destination);
     const t0 = a.currentTime; s.start(0, from, to - from); src.current = s; setPlaying(true);
     s.onended = () => { if (src.current === s) { src.current = null; setPlaying(false); cancelAnimationFrame(raf.current); } };
     const tick = () => { setPlayhead(Math.min(to, from + (a.currentTime - t0))); raf.current = requestAnimationFrame(tick); };
     tick();
+  }
+  function play() {
+    if (!dec) return;
+    if (playing) { stop(); return; }
+    playRange(draft ? draft.start : playhead >= dec.duration - 0.05 ? 0 : playhead, draft ? draft.end : dec.duration);
+  }
+  /** Double tap: play the selection under the finger (draft first, then saved ones); on empty waveform, clear the draft. */
+  function doubleTap(t: number) {
+    if (!dec) return;
+    const hit: Region | undefined = draft && t >= draft.start && t <= draft.end ? draft : slots.find((s) => t >= s.start && t <= s.end);
+    if (hit) { if (playing) stop(); else playRange(hit.start, hit.end); }
+    else { stop(); setDraft(null); setEditingId(null); }
   }
 
   async function analyse(region: Region, label: string) {
@@ -133,7 +142,7 @@ export function App() {
                 <div><b class="fname" title={dec.name}>{dec.name}</b><div class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'} · {(dec.size / 1048576).toFixed(1)} MB</div></div>
                 <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
               </div>
-              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { stop(); setPlayhead(t); }} />
+              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} />
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
               <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={slots} draft={draft} view={view} onView={setView} />
               <div class="row between wrap gap tools">
@@ -145,7 +154,7 @@ export function App() {
                   <button class="chip btn-chip" onClick={() => zoom(1 / 1.6)} aria-label="Zoom in">+</button>
                   <button class="chip btn-chip" onClick={() => setView({ start: 0, end: dec.duration })}>Fit</button>
                 </div>
-                <span class="muted hint">Pinch or Ctrl + scroll to zoom · two fingers or Shift + scroll to pan · drag to select · double-click to clear</span>
+                <span class="muted hint">Pinch or Ctrl + scroll to zoom · two fingers or Shift + scroll to pan · drag to select · double-tap a selection to play it, elsewhere to clear</span>
               </div>
 
               <hr />

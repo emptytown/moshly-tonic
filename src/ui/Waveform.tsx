@@ -19,6 +19,8 @@ interface Props {
   onView(v: View): void;
   onDraft(r: Region | null): void;
   onSeek(t: number): void;
+  /** Double tap / double click at time t. The parent decides: play the selection under it, or clear. */
+  onDoubleTap(t: number): void;
 }
 
 const MIN_SPAN = 1;
@@ -30,7 +32,7 @@ export function clampView(v: View, duration: number): View {
 
 type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch';
 
-export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek }: Props) {
+export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef({ audio, slots, draft, editingId, playhead, view });
   latest.current = { audio, slots, draft, editingId, playhead, view };
@@ -92,7 +94,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
 
   /* ---- gestures: drag to select, drag handles, wheel / pinch to zoom, shift-wheel / two fingers to pan ---- */
-  const st = useRef({ mode: 'none' as Mode, anchor: 0, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false });
+  const st = useRef({ mode: 'none' as Mode, anchor: 0, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
   const px2t = (clientX: number) => { const r = canvas.current!.getBoundingClientRect(); const v = latest.current.view; return v.start + ((clientX - r.left) / r.width) * (v.end - v.start); };
   const setDraft = (r: Region, anchor: 'start' | 'end') => onDraft(clampRegion(r, duration, anchor));
 
@@ -133,7 +135,15 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   };
   const up = (e: PointerEvent) => {
     const s = st.current; s.pointers.delete(e.pointerId);
-    if (s.pointers.size === 0) { if (s.mode === 'create' && !s.moved) onSeek(px2t(e.clientX)); s.mode = 'none'; }
+    if (s.pointers.size === 0) {
+      // A tap is a press that did not drag, on empty waveform or inside a selection (not on a handle).
+      if ((s.mode === 'create' || s.mode === 'move') && !s.moved) {
+        const now = e.timeStamp, t = px2t(e.clientX);
+        if (now - s.lastTap.t < 320 && Math.abs(e.clientX - s.lastTap.x) < 24) { s.lastTap = { t: 0, x: 0 }; onDoubleTap(t); }
+        else { s.lastTap = { t: now, x: e.clientX }; onSeek(t); }
+      }
+      s.mode = 'none';
+    }
     else if (s.pointers.size === 1) s.mode = 'none';
   };
 
@@ -152,6 +162,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   }, [duration]);
 
   const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { onDraft(null); return; }
     const d = latest.current.draft; if (!d) return;
     const step = e.shiftKey ? 1 : 0.1; const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return; e.preventDefault();
@@ -161,9 +172,9 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   return (
     <canvas
       ref={canvas} class="wave" tabIndex={0} role="application"
-      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom.`}
+      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it, double-tap elsewhere to clear. Escape clears.`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      onDblClick={() => onDraft(null)} onKeyDown={key}
+      onKeyDown={key}
     />
   );
 }

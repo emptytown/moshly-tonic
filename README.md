@@ -5,6 +5,7 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
 
 - **Waveform with region selection:** drag to select up to 60 s, save up to **3 selections** per file, analyse one or all.
 - **Pinch / Ctrl + scroll zoom**, Shift + scroll or two-finger pan, and an overview strip for the whole file.
+- **Double-tap a selection to play it** (draft or saved); double-tap empty waveform, or press Escape, to clear the draft.
 - **Honest results:** every field carries a confidence or a margin; close calls are labelled **Ambiguous**.
 - **Sample ID card:** type (song, loop, one-shot), key candidates, compatible scales, scale by goal (dark, pop, modern, tense),
   BPM, integrated LUFS, peak, RMS, spectral centroid, estimated chords, notes outside the scale, Camelot neighbours and transpositions.

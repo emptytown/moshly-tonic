@@ -77,6 +77,18 @@ run = await analyseSelection();
 if (run.newRequests.length) fail('second analysis made requests: ' + run.newRequests.join(', ')); else ok('second analysis: 0 network requests');
 if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
 
+/* ---- 2b. double tap plays the selection; double tap elsewhere clears it ---- */
+await page.locator('canvas.wave').focus(); await page.keyboard.press('Escape');
+await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('Escape clears the draft'), () => fail('Escape did not clear the draft'));
+await selectRegion(0.3, 0.6);
+const wbox = await page.locator('canvas.wave').boundingBox();
+await page.mouse.dblclick(wbox.x + wbox.width * 0.45, wbox.y + 120);
+await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap inside the selection plays it'), () => fail('double tap did not start playback'));
+await page.mouse.dblclick(wbox.x + wbox.width * 0.45, wbox.y + 120);
+await page.waitForSelector('button[aria-label=Play]', { timeout: 5000 }).then(() => ok('double tap again stops playback'), () => fail('playback did not stop'));
+await page.mouse.dblclick(wbox.x + wbox.width * 0.9, wbox.y + 120);
+await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('double tap outside any selection clears the draft'), () => fail('draft was not cleared'));
+
 /* ---- 3. zoom, pan and 3 slots ---- */
 await page.locator('canvas.wave').hover();
 await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page.keyboard.up('Control');
@@ -88,6 +100,9 @@ const slotText = await page.locator('.slots').innerText();
 if ((slotText.match(/Selection \d/g) ?? []).length === 3) ok('3 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
 if (await page.getByRole('button', { name: 'All 3 slots used' }).isDisabled()) ok('4th save is blocked'); else fail('4th slot was allowed');
+await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
+await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
+await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
 await page.reload(); await drop('sine-440.wav');
 if ((await page.locator('.slots').innerText()).match(/Selection \d/g)?.length === 3) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
 await page.getByRole('button', { name: /Analyse all saved/ }).click();
