@@ -81,6 +81,17 @@ describe('synthetic fixtures', () => {
   });
 });
 
+describe('own chroma engine end to end (experimental)', () => {
+  it('finds C major in a C major chord and A in a 440 Hz sine, with the same result shape', () => {
+    const c = analyse(E, asInput(chord([261.63, 329.63, 392.0], 10)), () => {}, { chroma: 'own' });
+    expect(c.key.candidates.slice(0, 2).map((k) => k.key)).toContain('C major');
+    expect(c.key.family.keys).toHaveLength(2);
+    const a = analyse(E, asInput(sine(440, 8)), () => {}, { chroma: 'own' });
+    expect(a.key.tonic).toBe('A');
+    expect(a.key.verdict).toBe('ambiguous');
+  });
+});
+
 describe('no network during analysis', () => {
   it('makes no fetch, XHR, WebSocket or beacon call', () => {
     const fetchSpy = vi.fn(() => { throw new Error('network used'); });

@@ -15,7 +15,7 @@ Essentia stays in the shipped bundle until every piece below is done and verifie
 |---|---|---|
 | 1 | FFT, windows, spectral peaks, centroid | done, tested (`src/engine/fft.ts`, `window.ts`, `spectral.ts`) |
 | 2 | Loudness (BS.1770-4 / EBU R128) | done; matches the published reference values; within 0.1 LU of Essentia on stationary signals, 0.12 LU on dynamic music (cause not yet found; EBU Tech 3341 files still to test) |
-| 3 | Chroma front-end (tuning, harmonic suppression, bass chroma) | next. Here we can do better than HPCP, not just copy it |
+| 3 | Chroma front-end (tuning, harmonic explanation, bass chroma) | done, experimental (`src/engine/chroma.ts`, `analyse(..., { chroma: 'own' })`). Each peak is explained by the fundamental that produces it. Measured, see below |
 | 4 | Key (our profiles, learned from confirmed tracks) | needs real labelled audio (see below) |
 | 5 | Tempo (onset strength, tempogram, octave-error handling) | after 3 |
 | 6 | Chords and material type | chords reuse the chroma; material rules already ours |
@@ -29,3 +29,20 @@ with a trusted key. Synthetic corpora (`pnpm eval:synth`) only compare algorithm
 ## Licence
 
 The repository is AGPL-3.0 because it ships Essentia. Code we write is ours and can be relicensed by the copyright holders once Essentia is gone from the bundle; that is a decision for the owners, not for the tooling.
+
+## Chroma front-end: what was measured (synthetic corpus, so read with care)
+
+| | Essentia HPCP | Own |
+|---|---|---|
+| Energy on the notes actually played (harmonic chords) | 80 % | 100 % (best case: perfectly harmonic partials) |
+| Key, exact, held-out corpus, same key settings | 81 % | 80 % |
+| Key, top 3, held-out corpus | 100 % | 100 % |
+| 60 s of audio, chroma stage (Node) | ~1.35 s | ~0.33 s |
+| WASM needed | yes (1.9 MB) | no |
+
+So: parity in key accuracy, a cleaner chroma, 4x faster, no WASM. **Not** more accurate at key detection on this corpus. On the corpus the seed it was tuned on it looked better (86 % exact);
+that was selection bias from picking the best of dozens of variants, and the held-out number is the honest one. Harmonic purity does not turn into key accuracy because the leakage of plain chroma is similar across keys
+and the key profiles absorb it. Where it should matter is chords and dense mixes, which still need real audio to measure.
+
+The own path uses Krumhansl-Kessler profiles with square-root compression (best on the tuning corpus; the held-out run confirms it is not worse). The confidence model was fitted for the Essentia path, so it is not refitted
+yet; do not switch the default before `pnpm eval:calibrate` is run for the own path and a real-audio check has been made.

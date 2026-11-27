@@ -1,0 +1,132 @@
+/**
+ * Our own chroma front-end, plain TypeScript.
+ *
+ * Plain chroma (HPCP) adds up every partial it sees, so the 3rd harmonic of a C also lights up G and the 5th lights up E.
+ * Here each spectral peak is explained by the *fundamental* that produces it: for every candidate note we sum the peaks that
+ * sit on its harmonic series, keep the best note, remove the peaks it explains, and repeat. Only the fundamentals are then
+ * folded into the 12 pitch classes. The recording's tuning is estimated first, so the note grid follows the music.
+ */
+import type { ChromaFeatures } from '../analysis/features';
+import { estimateTuningCents, type PeakFrame } from '../analysis/chroma';
+import { FFT } from './fft';
+import { spectralPeaks } from './spectral';
+import { blackmanHarris62 } from './window';
+
+export interface OwnChromaOptions {
+  fftSize: number;
+  hop: number;
+  /** Highest harmonic considered when scoring a candidate fundamental. */
+  harmonics: number;
+  /** Weight given to harmonic h is 1 / h^rolloff. */
+  rolloff: number;
+  /** Power applied to peak magnitudes (relative to the strongest peak) before summing: < 1 tames loud peaks. */
+  compress: number;
+  /** How close, in cents, a peak must be to a harmonic of the candidate to count. */
+  toleranceCents: number;
+  /** Most notes explained per frame. */
+  maxNotes: number;
+  /** Stop when the next note is weaker than this share of the first one. */
+  stopRatio: number;
+  /** Peaks weaker than this share of the strongest peak are ignored. */
+  peakFloor: number;
+  /** A fundamental below this frequency counts as "bass". */
+  bassMaxHz: number;
+  /** Candidate fundamentals, MIDI note numbers. */
+  lowNote: number;
+  highNote: number;
+  /** Notes explained by a single partial are scaled by this, so a note with several harmonics beats a lone partial. */
+  singlePartialFactor: number;
+}
+
+export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
+  fftSize: 8192, hop: 4096, harmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
+  peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5,
+};
+
+const midiHz = (m: number, cents: number) => 440 * 2 ** ((m - 69) / 12 + cents / 1200);
+const unitMax = (v: Float32Array) => { let m = 0; for (const x of v) if (x > m) m = x; if (m > 0) for (let i = 0; i < v.length; i++) v[i] /= m; return v; };
+
+/** Index of the unused peak closest to `hz` within `tol` (ratio), or -1. Peaks are sorted by frequency. */
+function nearest(freqs: Float64Array, used: Uint8Array, hz: number, tol: number): number {
+  let lo = 0, hi = freqs.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (freqs[mid] < hz) lo = mid + 1; else hi = mid; }
+  let best = -1, bestD = Infinity;
+  for (let i = Math.max(0, lo - 1); i <= Math.min(freqs.length - 1, lo); i++) {
+    if (used[i]) continue;
+    const d = Math.abs(Math.log(freqs[i] / hz));
+    if (d < bestD && d <= tol) { best = i; bestD = d; }
+  }
+  return best;
+}
+
+/** Pitch-class activations of one frame from its spectral peaks (sorted by frequency). Returns [chroma, bass], both un-normalised. */
+export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCents: number, o: OwnChromaOptions): [Float32Array, Float32Array] {
+  const chroma = new Float32Array(12), bass = new Float32Array(12);
+  if (!freqs.length) return [chroma, bass];
+  const tol = (o.toleranceCents / 1200) * Math.LN2;
+  const used = new Uint8Array(freqs.length);
+  const weight = Array.from({ length: o.harmonics }, (_, i) => 1 / (i + 1) ** o.rolloff);
+  let first = 0;
+  for (let round = 0; round < o.maxNotes; round++) {
+    let bestS = 0, bestNote = -1;
+    let bestMatches: number[] = [];
+    for (let note = o.lowNote; note <= o.highNote; note++) {
+      const f0 = midiHz(note, tuningCents);
+      let s = 0; const matches: number[] = [];
+      for (let h = 1; h <= o.harmonics; h++) {
+        const hz = f0 * h;
+        if (hz > freqs[freqs.length - 1] * 1.05) break;
+        const p = nearest(freqs, used, hz, tol);
+        if (p >= 0) { s += weight[h - 1] * mags[p]; matches.push(p); }
+      }
+      if (matches.length === 1) s *= o.singlePartialFactor;
+      if (s > bestS) { bestS = s; bestNote = note; bestMatches = matches; }
+    }
+    if (bestNote < 0) break;
+    if (round === 0) first = bestS;
+    else if (bestS < o.stopRatio * first) break;
+    const pc = ((bestNote % 12) + 12) % 12;
+    chroma[pc] += bestS;
+    if (midiHz(bestNote, tuningCents) < o.bassMaxHz) bass[pc] += bestS;
+    for (const p of bestMatches) used[p] = 1;
+  }
+  return [chroma, bass];
+}
+
+/** Whole-signal features in the same shape the Essentia path produces, so the key stage can use either. */
+export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: number) => void = () => {}, opts: Partial<OwnChromaOptions> & { tune?: boolean } = {}): ChromaFeatures {
+  const o = { ...DEFAULT_OWN_CHROMA, ...opts };
+  const n = mono.length, N = o.fftSize;
+  const frames = Math.max(1, Math.floor((n - N) / o.hop) + 1);
+  const fft = new FFT(N), win = blackmanHarris62(N), mag = new Float32Array(N / 2 + 1), frame = new Float32Array(N);
+  const energy: number[] = [], peaks: ({ f: Float64Array; m: Float64Array } | null)[] = [];
+  let centroidNum = 0, centroidDen = 0;
+
+  for (let f = 0; f < frames; f++) {
+    const off = f * o.hop;
+    if (off + N <= n) frame.set(mono.subarray(off, off + N)); else { frame.fill(0); frame.set(mono.subarray(off)); }
+    let e = 0;
+    for (let i = 0; i < N; i++) e += frame[i] * frame[i];
+    const rms = Math.sqrt(e / N);
+    energy.push(rms);
+    if (rms < 1e-4) { peaks.push(null); continue; }
+    fft.magnitude(frame, win, mag);
+    for (let k = 1; k < mag.length; k++) { centroidNum += ((k * sr) / N) * mag[k] * rms; centroidDen += mag[k] * rms; }
+    const pk = spectralPeaks(mag, sr, N, { minHz: 40, maxHz: 5000, maxPeaks: 80, relThreshold: o.peakFloor }).sort((a, b) => a.freq - b.freq);
+    const top = pk.reduce((m, p) => Math.max(m, p.mag), 0) || 1;
+    peaks.push({ f: Float64Array.from(pk, (p) => p.freq), m: Float64Array.from(pk, (p) => (p.mag / top) ** o.compress) });
+    if (f % 32 === 0) progress((0.6 * f) / frames);
+  }
+
+  const tuningCents = o.tune === false ? 0 : estimateTuningCents(peaks.filter((p): p is { f: Float64Array; m: Float64Array } => !!p).map((p): PeakFrame => ({ f: Float32Array.from(p.f), m: Float32Array.from(p.m) })));
+  const chroma: Float32Array[] = [], bass: Float32Array[] = [];
+  for (let f = 0; f < frames; f++) {
+    const p = peaks[f];
+    if (!p) { chroma.push(new Float32Array(12)); bass.push(new Float32Array(12)); continue; }
+    const [c, b] = explainFrame(p.f, p.m, tuningCents, o);
+    chroma.push(unitMax(c)); bass.push(unitMax(b));
+    if (f % 32 === 0) progress(0.6 + (0.4 * f) / frames);
+  }
+  progress(1);
+  return { frameSeconds: o.hop / sr, energy, chroma, bass, tuningCents, centroidHz: centroidDen > 0 ? centroidNum / centroidDen : 0 };
+}

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { meanChroma } from '../../src/analysis/chroma';
+import { DEFAULT_OWN_CHROMA, explainFrame, extractChromaOwn } from '../../src/engine/chroma';
+import { SR, chord, sine } from '../helpers/synth';
+
+const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+const share = (c: number[], pcs: number[]) => pcs.reduce((a, p) => a + c[p % 12], 0) / (c.reduce((a, b) => a + b, 0) || 1);
+const mean = (f: ReturnType<typeof extractChromaOwn>) => meanChroma(f.chroma, f.energy);
+const argmax = (v: ArrayLike<number>) => Array.from(v).indexOf(Math.max(...Array.from(v)));
+
+describe('own chroma: explaining peaks by their fundamentals', () => {
+  it('a C major chord with 4 harmonics per note puts (almost) all energy on C, E and G', () => {
+    const f = extractChromaOwn(chord([hz(60), hz(64), hz(67)], 6), SR);
+    expect(share(mean(f), [0, 4, 7])).toBeGreaterThan(0.95);
+  });
+  it('does not let the 3rd harmonic of a single note leak into the pitch class a fifth above', () => {
+    const f = extractChromaOwn(chord([hz(48)], 6), SR); // C3 with harmonics at C, C, G, C
+    const c = mean(f);
+    expect(c[0] / c.reduce((a, b) => a + b, 0)).toBeGreaterThan(0.9);
+  });
+  it('a pure 440 Hz sine is an A', () => expect(argmax(mean(extractChromaOwn(sine(440, 4), SR)))).toBe(9));
+  it('follows the tuning: a chord 30 cents sharp is still C, E, G and the offset is measured', () => {
+    const k = 2 ** (30 / 1200);
+    const f = extractChromaOwn(chord([hz(60) * k, hz(64) * k, hz(67) * k], 6), SR);
+    expect(share(mean(f), [0, 4, 7])).toBeGreaterThan(0.9);
+    expect(Math.abs(f.tuningCents - 30)).toBeLessThan(8);
+  });
+  it('bass chroma isolates the low register', () => {
+    const x = chord([hz(36), hz(60), hz(64), hz(67)], 6); // C2 bass under a C major chord
+    const f = extractChromaOwn(x, SR);
+    const bass = meanChroma(f.bass, f.energy);
+    expect(argmax(bass)).toBe(0);
+    expect(bass[0] / bass.reduce((a, b) => a + b, 0)).toBeGreaterThan(0.8);
+  });
+  it('silence gives empty chroma and no tuning offset', () => {
+    const f = extractChromaOwn(new Float32Array(SR * 2), SR);
+    expect(f.chroma.every((c) => c.every((v) => v === 0))).toBe(true);
+    expect(f.tuningCents).toBe(0);
+  });
+  it('explainFrame returns nothing for a frame without peaks', () => {
+    const [c] = explainFrame(new Float64Array(0), new Float64Array(0), 0, DEFAULT_OWN_CHROMA);
+    expect(Array.from(c)).toEqual(new Array(12).fill(0));
+  });
+});

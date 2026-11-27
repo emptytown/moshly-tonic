@@ -3,7 +3,8 @@ import { estimateChords, progressionOf } from './chords';
 import { ANALYSIS_SAMPLE_RATE, HOP_SIZE, MAX_ANALYSIS_SECONDS } from './constants';
 import { meanChroma, normalise, windowChromas } from './chroma';
 import { extractChromaFeatures } from './features';
-import { estimateKey } from './key';
+import { extractChromaOwn } from '../engine/chroma';
+import { DEFAULT_KEY_OPTIONS, estimateKey } from './key';
 import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
@@ -27,7 +28,12 @@ const dispose = (...xs: any[]) => { for (const x of xs) { try { x?.delete?.(); }
 
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 
-export function analyse(E: EssentiaLike, input: AnalysisInput, progress: ProgressFn = () => {}): AnalysisResult {
+export interface AnalyseOptions {
+  /** Chroma front-end. 'essentia' is the shipped default; 'own' is our TypeScript engine (experimental, key calibration not refitted). */
+  chroma?: 'essentia' | 'own';
+}
+
+export function analyse(E: EssentiaLike, input: AnalysisInput, progress: ProgressFn = () => {}, opts: AnalyseOptions = {}): AnalysisResult {
   const t0 = Date.now();
   const warnings: string[] = [];
   const sr = input.sampleRate;
@@ -57,7 +63,7 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
 
   /* ---- Spectrum, tuning, chroma (full and bass), centroid, energy envelope ---- */
   progress('spectrum', 0);
-  const feats = extractChromaFeatures(E, mono, sr, (f) => progress('spectrum', f));
+  const feats = opts.chroma === 'own' ? extractChromaOwn(mono, sr, (f) => progress('spectrum', f)) : extractChromaFeatures(E, mono, sr, (f) => progress('spectrum', f));
   const energy = feats.energy;
   const chromaFrames = feats.chroma;
   const centroidHz = feats.centroidHz;
@@ -68,12 +74,13 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
 
   /* ---- Key, scales, paths ---- */
   const winFrames = Math.max(1, Math.round(5 / feats.frameSeconds));
+  const keyOptions = opts.chroma === 'own' ? { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl' as const], compress: 0.5 } : DEFAULT_KEY_OPTIONS;
   const key = estimateKey(meanC, 5, {
     bass: meanChroma(feats.bass, weights),
     windows: windowChromas(feats.chroma, weights, winFrames),
     bassWindows: windowChromas(feats.bass, weights, winFrames),
     tuningCents: feats.tuningCents,
-  });
+  }, keyOptions);
   const top = key.candidates[0];
   const topId = { tonic: top.tonic, mode: top.mode };
   const baseScale = scaleById(top.mode === 'major' ? 'major' : 'natural-minor');

@@ -11,14 +11,16 @@ import { PROGRESSION_KIND, corpus } from './synth';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (n: string, d: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const per = Number(opt('--per', '4')), seconds = Number(opt('--seconds', '20'));
-const specs = corpus(per, seconds);
+const per = Number(opt('--per', '4')), seconds = Number(opt('--seconds', '20')), seed = Number(opt('--seed', '0'));
+const specs = corpus(per, seconds, seed);
 const dir = path.resolve('scripts/eval/.cache'); fs.mkdirSync(dir, { recursive: true });
 
-const EXTRACTIONS: Record<string, Record<string, unknown>> = { 'untuned': { tune: false }, 'tuned': { tune: true }, 'tuned+harm2': { tune: true, harmonics: 2 }, 'tuned+harm3': { tune: true, harmonics: 3 }, 'tuned+harm5': { tune: true, harmonics: 5 } };
+const WANT = (process.env.LAB_ONLY ?? '').split(',').filter(Boolean);
+const EXTRACTIONS_ALL: Record<string, Record<string, unknown>> = { 'untuned': { tune: false }, 'tuned': { tune: true }, 'tuned+harm2': { tune: true, harmonics: 2 }, 'own': { engine: 'own' }, 'own-pow1': { engine: 'own', compress: 1 }, 'own-roll1': { engine: 'own', rolloff: 1 }, 'own-notune': { engine: 'own', tune: false }, 'own-4096': { engine: 'own', fftSize: 4096, hop: 2048 }, 'own-notes10': { engine: 'own', maxNotes: 10, stopRatio: 0.05 }, 'own-h12': { engine: 'own', harmonics: 12 }, 'own-4096-n10': { engine: 'own', fftSize: 4096, hop: 2048, maxNotes: 10, stopRatio: 0.05 } };
+const EXTRACTIONS = Object.fromEntries(Object.entries(EXTRACTIONS_ALL).filter(([k]) => !WANT.length || WANT.includes(k)));
 const feats: Record<string, ChromaFeatures[]> = {};
 for (const [name, o] of Object.entries(EXTRACTIONS)) {
-  const file = path.join(dir, `feat-${name}-${per}x${seconds}.json`);
+  const file = path.join(dir, `feat-${name}-${per}x${seconds}${seed ? '-s' + seed : ''}.json`);
   if (!args.includes('--fresh') && fs.existsSync(file)) { feats[name] = JSON.parse(fs.readFileSync(file, 'utf8')); continue; }
   const t0 = Date.now();
   const res = await runPool<ChromaFeatures>('features', specs, o);
