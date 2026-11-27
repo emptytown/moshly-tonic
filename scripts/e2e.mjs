@@ -9,12 +9,12 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const fixtures = path.resolve(process.argv[2] ?? 'fixtures');
 const shots = process.argv[3] ? path.resolve(process.argv[3]) : null;
-const PORT = 4173, URL = `http://127.0.0.1:${PORT}/`;
+const PORT = 4173, URL = process.env.E2E_URL ?? `http://127.0.0.1:${PORT}/`; // set E2E_URL to test a deployed site instead of a local preview
 const fail = (m) => { console.error('FAIL:', m); process.exitCode = 1; };
 const ok = (m) => console.log('ok  ', m);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+const server = process.env.E2E_URL ? { kill() {} } : spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
 process.on('exit', () => server.kill());
 for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch { /* starting */ } await sleep(200); }
 

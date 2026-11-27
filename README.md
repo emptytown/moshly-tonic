@@ -113,7 +113,11 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 | Node version | 22 |
 | Environment variables | none; there are no secrets in the bundle |
 
+The Pages project `moshly-tonic` is connected to this repository: a push to `main` deploys to production, any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
+
 `public/_headers` is copied into `dist/` and applies the CSP and cache rules.
+
+To run the end-to-end check against a deployed site: `E2E_URL=https://<your-pages-url>/ node scripts/e2e.mjs path/to/fixtures`.
 If Tonic is opened inside the Moshly app frame, `frame-ancestors 'self' https://moshly.io` is already allowed.
 
 ## Name
