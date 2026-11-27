@@ -1,6 +1,6 @@
 import { classifyMaterial } from './classify';
-import { estimateChords, progressionOf } from './chords';
-import { ANALYSIS_SAMPLE_RATE, HOP_SIZE, MAX_ANALYSIS_SECONDS } from './constants';
+import { estimateChordsInKey, progressionOf } from './chords';
+import { ANALYSIS_SAMPLE_RATE, MAX_ANALYSIS_SECONDS } from './constants';
 import { meanChroma, normalise, windowChromas } from './chroma';
 import { extractChromaFeatures } from './features';
 import { extractChromaOwn } from '../engine/chroma';
@@ -120,8 +120,7 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
 
   /* ---- Chords, onsets, material ---- */
   progress('summary', 0);
-  const frameSeconds = HOP_SIZE / sr;
-  const spans = estimateChords(chromaFrames, frameSeconds);
+  const spans = estimateChordsInKey(chromaFrames, feats.frameSeconds, topId);
   const covered = spans.filter((s) => s.chord !== 'N').reduce((a, s) => a + (s.end - s.start), 0);
   let onsets = 0;
   const meanE = energy.reduce((a, b) => a + b, 0) / Math.max(1, energy.length);

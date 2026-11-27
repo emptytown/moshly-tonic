@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateChords, progressionOf } from '../../src/analysis/chords';
+import { estimateChords, estimateChordsInKey, keyVocabulary, progressionOf } from '../../src/analysis/chords';
 import { barFit, classifyMaterial } from '../../src/analysis/classify';
 import { CLEAR_CONFIDENCE, estimateKey } from '../../src/analysis/key';
 
@@ -79,6 +79,33 @@ describe('chords', () => {
   it('marks silence as no chord', () => {
     const spans = estimateChords(Array.from({ length: 10 }, () => new Float32Array(12)), 0.1, 1);
     expect(progressionOf(spans)).toEqual([]);
+  });
+});
+
+describe('key-aware chords', () => {
+  const frameOf = (pcs: number[], noise = 0) => Float32Array.from({ length: 12 }, (_, i) => (pcs.includes(i) ? 1 : 0) + noise * ((i * 7919) % 13) / 13);
+  const D = { tonic: 2, mode: 'major' as const };
+  it('knows the vocabulary of a key, including the borrowed bVII', () => {
+    const v = keyVocabulary(D);
+    expect(v.has('2')).toBe(true);   // D
+    expect(v.has('7')).toBe(true);   // G
+    expect(v.has('9')).toBe(true);   // A
+    expect(v.has('0')).toBe(true);   // C, the bVII
+    expect(v.has('4m')).toBe(true);  // Em
+    expect(v.has('3')).toBe(false);  // Eb major is not a D-major chord
+  });
+  it('recovers D - G - A - C in D major, with noise, merging repeated windows', () => {
+    const seq = [[2, 6, 9], [7, 11, 2], [9, 1, 4], [0, 4, 7]];
+    const frames = seq.flatMap((c) => Array.from({ length: 12 }, () => frameOf(c, 0.4)));
+    expect(progressionOf(estimateChordsInKey(frames, 0.1, D))).toEqual(['D', 'G', 'A', 'C']);
+  });
+  it('does not flip on a single noisy window', () => {
+    const d = [2, 6, 9], frames = [...Array.from({ length: 10 }, () => frameOf(d)), ...Array.from({ length: 3 }, () => frameOf([3, 7, 10])), ...Array.from({ length: 10 }, () => frameOf(d))];
+    expect(progressionOf(estimateChordsInKey(frames, 0.1, D))).toEqual(['D']);
+  });
+  it('marks silence as no chord and handles empty input', () => {
+    expect(progressionOf(estimateChordsInKey(Array.from({ length: 12 }, () => new Float32Array(12)), 0.1, D))).toEqual([]);
+    expect(estimateChordsInKey([], 0.1, D)).toEqual([]);
   });
 });
 
