@@ -34,7 +34,9 @@ export function clip(p: Prog, tonic: number, seed: number, seconds: number, detu
     for (const m of tones) addNote(out, t0, bar * 0.95, hz(m, detune), 0.14, 'piano');
     // bass: root on 1, fifth or approach on 3 (walking in jazz)
     addNote(out, t0, bar / 4, hz(r - 24, detune), 0.3, 'piano');
-    addNote(out, t0 + Math.round(bar * SR / 2), bar / 4, hz(r - 24 + (p.idiom === 'jazz' ? [2, 4, 7][Math.floor(rand() * 3)] : 7), detune), 0.22, 'piano');
+    // walking bass: a chord tone (the third follows the chord's quality: a bassist never plays a major third over a minor chord) or the fifth
+    const third = IV[q][1], walk = p.idiom === 'jazz' ? [IV[q][2], third, 7][Math.floor(rand() * 3)] : 7;
+    addNote(out, t0 + Math.round(bar * SR / 2), bar / 4, hz(r - 24 + walk, detune), 0.22, 'piano');
     // melody: stepwise in the key's scale, landing on the tonic at each cycle start
     for (let k = 0; k < 4; k++) {
       if (rand() < 0.3) continue;
