@@ -26,13 +26,13 @@ export const TIMBRES: Timbre[] = ['saw', 'piano', 'pad'];
 
 export interface ClipSpec { key: KeyId; progression: number; timbre: Timbre; bpm: number; detuneCents: number; seed: number; seconds: number }
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const hz = (midi: number, detune: number) => 440 * 2 ** ((midi - 69) / 12 + detune / 1200);
+export const hz = (midi: number, detune: number) => 440 * 2 ** ((midi - 69) / 12 + detune / 1200);
 
-function addNote(buf: Float32Array, start: number, dur: number, f: number, amp: number, timbre: Timbre) {
+export function addNote(buf: Float32Array, start: number, dur: number, f: number, amp: number, timbre: Timbre) {
   const n = Math.min(buf.length - start, Math.round((dur + 0.15) * SR));
   if (n <= 0) return;
   const harm = timbre === 'saw' ? 10 : timbre === 'piano' ? 8 : 4;

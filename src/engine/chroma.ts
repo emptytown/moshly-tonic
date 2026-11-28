@@ -36,11 +36,20 @@ export interface OwnChromaOptions {
   highNote: number;
   /** Notes explained by a single partial are scaled by this, so a note with several harmonics beats a lone partial. */
   singlePartialFactor: number;
+  /**
+   * Stiffness of the strings, as the inharmonicity coefficient B at mid register (0 = ideal harmonic series). A stiff string
+   * (piano, harp, low guitar strings) has its partial h at h * f0 * sqrt(1 + B h^2), a little sharp and more so the higher the
+   * partial (Fletcher, 1964). B is larger in the bass and the top octaves; `stiffnessAt` gives that shape.
+   */
+  inharmonicity: number;
 }
+
+/** Relative string stiffness by MIDI note: about 3x in the bass strings (short, thick) and 4x at the top, 1 in the middle. */
+export const stiffnessAt = (note: number) => (note < 48 ? 3.3 : note < 72 ? 1 : 4);
 
 export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
   fftSize: 8192, hop: 4096, harmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
-  peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5,
+  peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5, inharmonicity: 0,
 };
 
 const midiHz = (m: number, cents: number) => 440 * 2 ** ((m - 69) / 12 + cents / 1200);
@@ -71,10 +80,10 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
     let bestS = 0, bestNote = -1;
     let bestMatches: number[] = [];
     for (let note = o.lowNote; note <= o.highNote; note++) {
-      const f0 = midiHz(note, tuningCents);
+      const f0 = midiHz(note, tuningCents), B = o.inharmonicity * stiffnessAt(note);
       let s = 0; const matches: number[] = [];
       for (let h = 1; h <= o.harmonics; h++) {
-        const hz = f0 * h;
+        const hz = f0 * h * (B > 0 ? Math.sqrt(1 + B * h * h) : 1);
         if (hz > freqs[freqs.length - 1] * 1.05) break;
         const p = nearest(freqs, used, hz, tol);
         if (p >= 0) { s += weight[h - 1] * mags[p]; matches.push(p); }

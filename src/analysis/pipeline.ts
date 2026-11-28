@@ -5,6 +5,7 @@ import { ANALYSIS_SAMPLE_RATE, MAX_ANALYSIS_SECONDS } from './constants';
 import { meanChroma, normalise, windowChromas } from './chroma';
 import { extractChromaFeatures } from './features';
 import { extractChromaOwn } from '../engine/chroma';
+import { stepsOf } from './function';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from './key';
 import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
 import {
@@ -81,12 +82,14 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
     windows: windowChromas(feats.chroma, weights, winFrames),
     bassWindows: windowChromas(feats.bass, weights, winFrames),
     tuningCents: feats.tuningCents,
+    steps: stepsOf(estimateChordsInKey(chromaFrames, feats.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })),
   }, keyOptions);
   const top = key.candidates[0];
   const topId = { tonic: top.tonic, mode: top.mode };
   const baseScale = scaleById(top.mode === 'major' ? 'major' : 'natural-minor');
   const compatible = compatibleScales(top.tonic, chromaNorm, 0.9);
-  if (key.verdict === 'ambiguous') {
+  if (key.function) warnings.push(`The order of the chords points to ${key.candidates[0].key}; the notes alone would say ${key.function.notesPrefer}. Treat it as a close call.`);
+  else if (key.verdict === 'ambiguous') {
     warnings.push(key.family.confidence >= 0.8
       ? `The notes are clear (${key.family.keys[0]} / ${key.family.keys[1]} share them), but which of the two is the home key is a close call.`
       : 'The top candidates are too close to call. Treat the key as a short list, not an answer.');

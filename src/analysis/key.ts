@@ -1,6 +1,7 @@
 import { CALIBRATION, FAMILY_CALIBRATION, confidenceOf, type Calibration } from './calibration';
 import { CONFORMAL_LEVEL, CONFORMAL_Q, predictionSet } from './conformal';
 import { normalise } from './chroma';
+import { FUNCTION_LAMBDA, functionScore, type Step } from './function';
 import { KeyId, Mode, NOTE_NAMES, Relation, keyName, relationBetween, relativeOf } from './theory';
 
 /** Key profiles, C-rooted. Temperley (2005) and Krumhansl-Kessler (1982). */
@@ -54,6 +55,8 @@ export interface KeyResult {
   agreement: number | null;
   /** Recording tuning relative to A = 440 Hz, in cents; null when not measured. */
   tuningCents: number | null;
+  /** Present when the order of the chords overruled the notes: the key the notes alone preferred. */
+  function?: { notesPrefer: string };
   /** Smallest set of keys that holds the true key with probability `level` (conformal); size 1 means decisive. */
   set: { keys: string[]; level: number };
 }
@@ -87,34 +90,48 @@ export interface KeyEvidence {
   windows?: ArrayLike<number>[];
   bassWindows?: ArrayLike<number>[];
   tuningCents?: number;
+  /** The chords over time, key-free (see function.ts). When given, the order of the chords can change which key leads. */
+  steps?: Step[];
 }
+
+/** When the order of the chords and the notes disagree about the key, the answer is a toss-up: never more sure than this. */
+export const DISAGREEMENT_CAP = 0.5;
 
 /** Rank the 24 keys for a 12-bin pitch-class profile (bin 0 = C) and return the best `top`. */
 export function estimateKey(chroma: ArrayLike<number>, top = 5, ev: KeyEvidence = {}, o: KeyOptions = DEFAULT_KEY_OPTIONS): KeyResult {
   const all = rankKeys(chroma, ev.bass, o);
-  const best = all[0].id;
+  const notesBest = all[0].id;
   const exps = all.map((x) => Math.exp(x.r / 0.1));
   const sum = exps.reduce((p, q) => p + q, 0);
-  const candidates: KeyCandidate[] = all.slice(0, top).map((x, i) => ({
-    key: keyName(x.id), tonic: x.id.tonic, mode: x.id.mode, correlation: x.r, score: exps[i] / sum, relationToTop: relationBetween(best, x.id),
+  // Harmonic function: the key the chords behave in (V -> I, ii -> V ...) can outrank the one the notes prefer.
+  let lead = 0;
+  if (ev.steps && ev.steps.length > 1) {
+    let bv = -Infinity;
+    all.forEach((x, i) => { const v = x.r + FUNCTION_LAMBDA * functionScore(ev.steps!, x.id); if (v > bv) { bv = v; lead = i; } });
+  }
+  const best = all[lead].id, disagree = lead !== 0;
+  const order = [lead, ...all.map((_, i) => i).filter((i) => i !== lead)];
+  const candidates: KeyCandidate[] = order.slice(0, top).map((i) => ({
+    key: keyName(all[i].id), tonic: all[i].id.tonic, mode: all[i].id.mode, correlation: all[i].r, score: exps[i] / sum, relationToTop: relationBetween(best, all[i].id),
   }));
-  const margin = all[0].r - all[1].r;
+  const margin = disagree ? 0 : all[0].r - all[1].r;
   let agreement: number | null = null;
   if (ev.windows && ev.windows.length > 1) {
     const hits = ev.windows.filter((w, i) => { const r = rankKeys(w, ev.bassWindows?.[i], o)[0].id; return r.tonic === best.tonic && r.mode === best.mode; }).length;
     agreement = hits / ev.windows.length;
   }
   const agr = agreement ?? NEUTRAL_AGREEMENT;
-  const strength = Math.max(0, all[0].r);
-  const confidence = confidenceOf({ margin, strength, agreement: agr }, o.calibration ?? CALIBRATION);
+  const strength = Math.max(0, all[lead].r);
+  const chromaConfidence = confidenceOf({ margin: all[0].r - all[1].r, strength, agreement: agr }, o.calibration ?? CALIBRATION);
+  const confidence = disagree ? Math.min(chromaConfidence, DISAGREEMENT_CAP) : chromaConfidence;
   const rel = relativeOf(best);
   const rRel = all.find((x) => x.id.tonic === rel.tonic && x.id.mode === rel.mode)!.r;
   const rOther = all.find((x) => !(x.id.tonic === best.tonic && x.id.mode === best.mode) && !(x.id.tonic === rel.tonic && x.id.mode === rel.mode))!.r;
-  const familyMargin = Math.max(all[0].r, rRel) - rOther;
+  const familyMargin = Math.max(all[lead].r, rRel) - rOther;
   const familyConfidence = confidenceOf({ margin: familyMargin, strength, agreement: agr }, o.familyCalibration ?? FAMILY_CALIBRATION);
   return {
-    set: { keys: predictionSet(all, o.conformalQ ?? CONFORMAL_Q.essentia).map((x) => keyName(x.id)), level: CONFORMAL_LEVEL },
-    candidates, margin, verdict: confidence >= CLEAR_CONFIDENCE ? 'clear' : 'ambiguous', confidence, agreement, tuningCents: ev.tuningCents ?? null,
+    set: { keys: [...new Set([...(disagree ? [keyName(best)] : []), ...predictionSet(all, o.conformalQ ?? CONFORMAL_Q.essentia).map((x) => keyName(x.id))])], level: CONFORMAL_LEVEL },
+    candidates, margin, verdict: confidence >= CLEAR_CONFIDENCE ? 'clear' : 'ambiguous', confidence, agreement, ...(disagree ? { function: { notesPrefer: keyName(notesBest) } } : {}), tuningCents: ev.tuningCents ?? null,
     family: { keys: [keyName(best), keyName(rel)], confidence: Math.max(familyConfidence, confidence), margin: familyMargin },
   };
 }
