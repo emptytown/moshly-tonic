@@ -14,17 +14,22 @@ export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fra
   const w = getWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
+    const off = () => { w.removeEventListener('message', onMessage); w.removeEventListener('error', onError); w.removeEventListener('messageerror', onBroken); };
+    /** A crashed worker may be unusable (engine out of memory, script error): drop it so the next analysis starts a fresh one. */
+    const discard = () => { if (worker === w) worker = null; w.terminate(); };
     const onMessage = (ev: MessageEvent<WorkerResponse>) => {
       const m = ev.data;
       if (m.id !== id) return;
       if (m.type === 'progress') onProgress(m.stage, m.fraction);
-      else { w.removeEventListener('message', onMessage); w.removeEventListener('error', onError); m.type === 'result' ? resolve(m.result) : reject(new Error(m.message)); }
+      else { off(); m.type === 'result' ? resolve(m.result) : reject(new Error(m.message)); }
     };
-    const onError = (e: ErrorEvent) => { w.removeEventListener('message', onMessage); w.removeEventListener('error', onError); reject(new Error(e.message || 'The analysis worker crashed.')); };
+    const onError = (e: ErrorEvent) => { off(); discard(); reject(new Error(e.message || 'The analysis worker crashed.')); };
+    const onBroken = () => { off(); discard(); reject(new Error('The analysis worker sent a reply this browser could not read.')); };
     w.addEventListener('message', onMessage);
     w.addEventListener('error', onError);
+    w.addEventListener('messageerror', onBroken);
     const transfer = input.left.buffer === input.right.buffer ? [input.left.buffer] : [input.left.buffer, input.right.buffer];
     const req: WorkerRequest = { id, input };
-    w.postMessage(req, transfer);
+    try { w.postMessage(req, transfer); } catch (e) { off(); reject(e instanceof Error ? e : new Error('The analysis could not be started.')); }
   });
 }

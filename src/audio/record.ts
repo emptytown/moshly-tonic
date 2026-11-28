@@ -41,14 +41,19 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 
-  const ctx = new AudioContext();
-  const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
-  ctx.createMediaStreamSource(stream).connect(analyser);
+  let ctx: AudioContext | null = null;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const release = () => { stream.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); clearTimeout(limit); };
+  let analyser: AnalyserNode;
+  try {
+    ctx = new AudioContext();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
+    rec.start(1000);
+  } catch (e) { release(); throw e; } // never leave the microphone open when setup fails half way
   const buf = new Float32Array(analyser.fftSize);
   const t0 = performance.now();
-  const release = () => { stream.getTracks().forEach((t) => t.stop()); void ctx.close(); clearTimeout(limit); };
-  const limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
-  rec.start(1000);
 
   return {
     elapsed: () => (performance.now() - t0) / 1000,

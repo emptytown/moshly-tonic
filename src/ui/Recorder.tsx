@@ -24,7 +24,8 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
   const canvas = useRef<HTMLCanvasElement>(null);
   const levels = useRef<number[]>([]);
 
-  useEffect(() => () => { rec.current?.cancel(); }, []);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; rec.current?.cancel(); rec.current = null; }; }, []);
 
   useEffect(() => {
     if (state !== 'recording') return;
@@ -48,8 +49,13 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
 
   async function begin() {
     onStart?.(); setState('asking');
-    try { rec.current = await startRecording(() => void finish()); setSeconds(0); setState('recording'); }
-    catch (e) { setState('idle'); onError(micErrorMessage(e)); }
+    try {
+      const r = await startRecording(() => void finish());
+      // Left while the permission prompt was open: release the microphone instead of recording into nothing.
+      if (!alive.current) { r.cancel(); return; }
+      rec.current = r; setSeconds(0); setState('recording');
+    }
+    catch (e) { if (!alive.current) return; setState('idle'); onError(micErrorMessage(e)); }
   }
   async function finish() {
     const r = rec.current; if (!r) return;
