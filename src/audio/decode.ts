@@ -42,13 +42,22 @@ export async function decodeFile(file: File): Promise<Decoded> {
   return decodeBuffer(await file.arrayBuffer(), file.name, file.size);
 }
 
-/** Safari (and some other browsers) reject some AudioContext sampleRate values: fall back to the device rate. The analysis reads audio.sampleRate, so it copes. */
+/** Safari (and some other browsers) reject some AudioContext sampleRate values: fall back to the device rate. The decoded audio is then resampled to the analysis rate (`toAnalysisRate`). */
 export function makeContext(Ctor: typeof AudioContext = AudioContext): AudioContext {
   try { return new Ctor({ sampleRate: ANALYSIS_SAMPLE_RATE }); } catch { /* NotSupportedError */ }
   try { return new Ctor(); } catch { /* prefixed only */ }
   const W = (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (W) return new W();
   throw new Error('This browser cannot decode audio.');
+}
+
+/** The analysis runs at one sample rate: resample (with the browser's own resampler) when the decoder gave another one, e.g. 48 kHz after a rejected `sampleRate`. */
+export async function toAnalysisRate(audio: AudioBuffer): Promise<AudioBuffer> {
+  if (Math.abs(audio.sampleRate - ANALYSIS_SAMPLE_RATE) < 1) return audio;
+  const off = new OfflineAudioContext(audio.numberOfChannels, Math.max(1, Math.ceil(audio.duration * ANALYSIS_SAMPLE_RATE)), ANALYSIS_SAMPLE_RATE);
+  const src = off.createBufferSource();
+  src.buffer = audio; src.connect(off.destination); src.start();
+  return off.startRendering();
 }
 
 /** Decodes bytes that are already in memory (a dropped file, or a recording made in the app). */
@@ -59,12 +68,13 @@ export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number)
     const d = oggDuration(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4096)), new Uint8Array(buf, tailFrom));
     if (d && Number.isFinite(d)) header.durationSeconds = d;
   }
-  if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
+  // A frame count or a header duration is certain; size over bitrate is a guess (cover art, variable bitrate), so only act on it when it is far over.
+  if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS * (header.durationApproximate ? 2 : 1)) {
     throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
   }
   const ctx = makeContext();
   try {
-    const audio = await ctx.decodeAudioData(buf);
+    const audio = await toAnalysisRate(await ctx.decodeAudioData(buf));
     if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
     return { name, size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
   } catch (e) {

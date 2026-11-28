@@ -4,6 +4,8 @@ export interface HeaderInfo {
   sampleRate: number | null;
   channels: number | null;
   durationSeconds: number | null;
+  /** True when the duration is an estimate (size over the first frame's bitrate), not a frame count: only fit to refuse files far over a limit. */
+  durationApproximate?: boolean;
 }
 
 const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -19,6 +21,7 @@ export function sniffHeader(b: Uint8Array, totalBytes?: number): HeaderInfo {
     sampleRate: inRange(h.sampleRate, 1000, 768000),
     channels: inRange(h.channels, 1, 32),
     durationSeconds: inRange(h.durationSeconds, Number.MIN_VALUE, 1e7),
+    ...(h.durationApproximate ? { durationApproximate: true } : {}),
   };
 }
 
@@ -60,7 +63,8 @@ function sniffRaw(b: Uint8Array, totalBytes?: number): HeaderInfo {
       const base = [44100, 48000, 32000][sri];
       const sr = ver === 3 ? base : ver === 2 ? base / 2 : base / 4;
       const mono = ((b[i + 3] >> 6) & 3) === 3;
-      return { format: 'mp3', sampleRate: sr, channels: mono ? 1 : 2, durationSeconds: mp3Duration(b, i, ver, layer, sr, mono, totalBytes) };
+      const d = mp3Duration(b, i, ver, layer, sr, mono, totalBytes === undefined ? undefined : Math.max(0, totalBytes - o)); // the ID3 tag (and its cover art) is not audio
+      return { format: 'mp3', sampleRate: sr, channels: mono ? 1 : 2, durationSeconds: d?.seconds ?? null, ...(d?.approximate ? { durationApproximate: true } : {}) };
     }
   }
   return none;
@@ -70,16 +74,16 @@ const MP3_KBPS_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256
 const MP3_KBPS_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 
 /** Layer III only. The Xing/Info frame count when there is one, else the file size over the first frame's bitrate (exact for constant bitrate, an estimate otherwise). Lets a very long MP3 be refused before it is decoded to hundreds of MB of PCM. */
-function mp3Duration(b: Uint8Array, i: number, ver: number, layer: number, sr: number, mono: boolean, totalBytes?: number): number | null {
+function mp3Duration(b: Uint8Array, i: number, ver: number, layer: number, sr: number, mono: boolean, totalBytes?: number): { seconds: number; approximate: boolean } | null {
   if (layer !== 1 || sr <= 0) return null;
   const perFrame = ver === 3 ? 1152 : 576;
   const x = i + 4 + (ver === 3 ? (mono ? 17 : 32) : mono ? 9 : 17);
   if ((tag(b, x, 'Xing') || tag(b, x, 'Info')) && x + 12 <= b.length && (b[x + 7] & 1)) {
     const frames = ((b[x + 8] << 24) | (b[x + 9] << 16) | (b[x + 10] << 8) | b[x + 11]) >>> 0;
-    if (frames > 0) return (frames * perFrame) / sr;
+    if (frames > 0) return { seconds: (frames * perFrame) / sr, approximate: false };
   }
   const kbps = (ver === 3 ? MP3_KBPS_V1 : MP3_KBPS_V2)[b[i + 2] >> 4];
-  return kbps && totalBytes ? (totalBytes * 8) / (kbps * 1000) : null;
+  return kbps && totalBytes ? { seconds: (totalBytes * 8) / (kbps * 1000), approximate: true } : null; // exact for constant bitrate only; a variable-bitrate file without a Xing frame can be several times off
 }
 
 /** Ogg only: the duration from the granule position of the last page (Opus counts at 48 kHz, Vorbis at its own rate). `head` is the start of the file, `tail` its last bytes. Null when it cannot be read. */

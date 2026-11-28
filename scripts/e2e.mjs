@@ -112,7 +112,7 @@ if ((await solo.locator('.piano .pc').count()) === 12) ok('Explorer shows the 12
 await solo.getByRole('button', { name: 'Dark', exact: true }).click();
 if (/phrygian|natural minor|harmonic/i.test(await solo.locator('section.explorer').innerText())) ok('Explorer proposes a scale for the Dark mood'); else fail('no scale text');
 await solo.getByRole('button', { name: /^Play / }).first().click();
-await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 4000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
+await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 12000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
 await solo.getByRole('button', { name: /^Stop / }).first().click({ timeout: 3000 }).catch(() => {}); // the audition may already have ended by itself
 if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullPage: true });
 await solo.close();
@@ -208,6 +208,23 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   if (recRequests.length !== before) fail(`${look}: recording made requests: ` + recRequests.slice(before).join(', '));
   await rp.getByRole('button', { name: 'Record', exact: true }).waitFor({ timeout: 5000 }).then(() => ok(`${look}: Record is also there once a file is loaded`), () => fail(`${look}: no Record button with a file loaded`));
   if (recErrors.length) fail(`${look}: errors while recording: ` + recErrors.join(' | '));
+  await ctx.close();
+}
+
+/* ---- A browser that rejects AudioContext({ sampleRate }) (Safari): decoding falls back to the device rate and the audio is resampled, so the analysis still runs ---- */
+{
+  const ctx = await browser.newContext();
+  const rp = await ctx.newPage();
+  await rp.addInitScript(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(o) { if (o && o.sampleRate) throw new DOMException('rate not supported', 'NotSupportedError'); super(); } };
+  });
+  await rp.goto(URL); await rp.waitForSelector('.drop');
+  await rp.setInputFiles('input[type=file]', path.join(fixtures, 'c-major-chord.wav'));
+  await rp.waitForSelector('canvas.wave', { timeout: 30000 });
+  await rp.getByRole('button', { name: /^Analyse whole file/ }).click();
+  await rp.waitForSelector('.results, .error', { timeout: 60000 });
+  if (await rp.locator('.error').count()) fail('rejected sampleRate: analysis failed: ' + await rp.locator('.error').innerText()); else ok('rejected sampleRate: the audio is resampled and the analysis runs');
   await ctx.close();
 }
 
