@@ -1,4 +1,4 @@
-/** Fixed analysis rate. Essentia's rhythm extractor expects 44.1 kHz. */
+/** Rate the app decodes to before analysis (the engine itself accepts any rate from 8 kHz). */
 export const ANALYSIS_SAMPLE_RATE = 44100;
 /** Free-plan limits (see README "Limits"). */
 export const MAX_ANALYSIS_SECONDS = 60;

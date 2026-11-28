@@ -1,11 +1,12 @@
 // Fit the key-confidence model (logistic regression on margin, strength, agreement) on the synthetic corpus,
 // check it with 4-fold cross-validation grouped by key, print a reliability table, and write src/engine/calibration.ts.
-//   pnpm eval:calibrate [--per 8] [--seconds 20] [--no-write]
+//   pnpm eval:calibrate [--per 8] [--seconds 20] [--engine own|essentia] [--no-write]   (own is the shipped engine; essentia only to compare)
 import fs from 'node:fs';
 import path from 'node:path';
 import { meanChroma, windowChromas } from '../../src/analysis/chroma';
-import type { ChromaFeatures } from '../../src/analysis/features';
+import type { ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/analysis/key';
+import { OWN_KEY_OPTIONS } from '../../src/engine/analyse';
 import { confidenceOf, type Calibration } from '../../src/engine/calibration';
 import { relativeOf } from '../../src/analysis/theory';
 import { runPool } from './pool';
@@ -13,14 +14,15 @@ import { corpus } from './synth';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (n: string, d: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const per = Number(opt('--per', '8')), seconds = Number(opt('--seconds', '20'));
+const per = Number(opt('--per', '8')), seconds = Number(opt('--seconds', '20')), engine = opt('--engine', 'own') as 'own' | 'essentia';
+const KEY_OPTS = engine === 'own' ? OWN_KEY_OPTIONS : DEFAULT_KEY_OPTIONS;
 const specs = corpus(per, seconds);
-const file = path.resolve(`scripts/eval/.cache/calib-feat-${per}x${seconds}.json`);
+const file = path.resolve(`scripts/eval/.cache/calib-feat-${engine}-${per}x${seconds}.json`);
 let feats: ChromaFeatures[];
 if (fs.existsSync(file) && !args.includes('--fresh')) feats = JSON.parse(fs.readFileSync(file, 'utf8'));
 else {
   const t0 = Date.now();
-  const res = await runPool<ChromaFeatures>('features', specs, {});
+  const res = await runPool<ChromaFeatures>('features', specs, engine === 'own' ? { engine: 'own' } : {});
   feats = res.map((r) => ({ ...r, chroma: r.chroma.map((x) => Array.from(x, (v) => +v.toFixed(4))), bass: r.bass.map((x) => Array.from(x, (v) => +v.toFixed(4))) })) as unknown as ChromaFeatures[];
   fs.writeFileSync(file, JSON.stringify(feats)); console.log(`extracted ${specs.length} clips in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
@@ -28,7 +30,7 @@ else {
 interface Row { x: [number, number, number]; y: number; group: number; fx: [number, number, number]; fy: number }
 const rows: Row[] = feats.map((f, i) => {
   const w = f.energy, win = Math.max(1, Math.round(5 / f.frameSeconds));
-  const r = estimateKey(meanChroma(f.chroma, w), 5, { bass: meanChroma(f.bass, w), windows: windowChromas(f.chroma, w, win), bassWindows: windowChromas(f.bass, w, win) }, DEFAULT_KEY_OPTIONS);
+  const r = estimateKey(meanChroma(f.chroma, w), 5, { bass: meanChroma(f.bass, w), windows: windowChromas(f.chroma, w, win), bassWindows: windowChromas(f.bass, w, win) }, KEY_OPTS);
   const s = specs[i];
   const ok = r.candidates[0].tonic === s.key.tonic && r.candidates[0].mode === s.key.mode;
   const top = r.candidates[0], rel = relativeOf({ tonic: top.tonic, mode: top.mode });

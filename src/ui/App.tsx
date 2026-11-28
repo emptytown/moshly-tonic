@@ -268,7 +268,7 @@ export function App() {
           </>
         )}
       </main>
-      <footer>Tonic is free software under the AGPL-3.0 · <a href="https://github.com/emptytown/moshly-tonic" rel="noopener">Source code</a> · A Moshly app</footer>
+      <footer>Tonic · Analysis by the Tonic Engine, in your browser · A Moshly app</footer>
     </div>
   );
 }

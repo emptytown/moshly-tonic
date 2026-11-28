@@ -1,7 +1,7 @@
 // Our own DSP engine against Essentia, used as an oracle on the same signals. Essentia is not ground truth;
 // agreement just shows the new code does what the established implementation does.
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { EssentiaLike } from '../../src/analysis/pipeline';
+import type { EssentiaLike } from '../../scripts/oracle/pipeline';
 import { FFT } from '../../src/engine/fft';
 import { integratedLoudness } from '../../src/engine/loudness';
 import { spectralPeaks } from '../../src/engine/spectral';

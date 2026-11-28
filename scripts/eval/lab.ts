@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { meanChroma } from '../../src/analysis/chroma';
-import type { ChromaFeatures } from '../../src/analysis/features';
+import type { ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions, type ProfileName } from '../../src/analysis/key';
 import { mirexScore } from './score';
 import { runPool } from './pool';

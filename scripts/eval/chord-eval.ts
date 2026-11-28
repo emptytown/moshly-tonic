@@ -2,7 +2,7 @@
 //   tsx scripts/eval/chord-eval.ts [--per 2] [--seconds 20] [--seed 0]
 import { estimateChords, estimateChordsInKey, type ChordSpan } from '../../src/analysis/chords';
 import { meanChroma } from '../../src/analysis/chroma';
-import type { ChromaFeatures } from '../../src/analysis/features';
+import type { ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/analysis/key';
 import { NOTE_NAMES } from '../../src/analysis/theory';
 import { runPool } from './pool';

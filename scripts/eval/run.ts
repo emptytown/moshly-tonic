@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyse } from '../../src/analysis/pipeline';
+import { analyse } from '../oracle/pipeline';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { label, mirexScore, parseKey } from './score';
 

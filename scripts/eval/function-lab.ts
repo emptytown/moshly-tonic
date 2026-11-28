@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { meanChroma } from '../../src/analysis/chroma';
 import { estimateChordsInKey } from '../../src/analysis/chords';
-import { extractChromaFeatures, type ChromaFeatures } from '../../src/analysis/features';
+import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
 import { functionScore, stepsOf, type Step } from '../../src/analysis/function';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
 import { relativeOf, type KeyId } from '../../src/analysis/theory';

@@ -35,7 +35,7 @@ const csp = (await page.request.get(URL)).headers()['content-security-policy'] ?
 if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is not strict: ' + csp); else ok('page CSP is strict (no eval)');
 const initial = requests.map((r) => r.url);
 console.log('initial load requests:', initial.join(', '));
-if (initial.some((u) => /wasm|worker/.test(u))) fail('engine/WASM was loaded before a file was dropped'); else ok('WASM and worker are lazy (not requested on first load)');
+if (initial.some((u) => /wasm|worker/.test(u))) fail('the engine was loaded before a file was dropped'); else ok('the engine worker is lazy (not requested on first load)');
 
 async function drop(file) {
   await page.setInputFiles('input[type=file]', path.join(fixtures, file));
@@ -67,9 +67,10 @@ let t = await text();
 console.log('first analysis requests:', run.newRequests.join(', '));
 const topKey = await page.locator('.results .big').first().innerText();
 if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
-const extra = run.newRequests.filter((u) => !/\.wasm$|analysis\.worker/.test(u));
-if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script and the WASM');
-if (!run.newRequests.some((u) => u.endsWith('.wasm'))) fail('WASM was not fetched on first analysis'); else ok('WASM fetched once, on the first analysis');
+const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
+if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script (the Tonic Engine, no WASM)');
+if (run.newRequests.some((u) => /\.wasm$/.test(u))) fail('a WASM file was fetched: third-party code in the shipped path?'); else ok('no WASM anywhere: the analysis is our own TypeScript');
+{ const wcsp = (await page.request.get(URL + run.newRequests.find((u) => /analysis\.worker/.test(u)).replace(/^\//, ''))).headers()['content-security-policy'] ?? ''; if (/unsafe-eval|wasm-unsafe-eval/.test(wcsp)) fail('worker CSP still allows eval: ' + wcsp); else ok('worker runs under the strict CSP (no eval, no WASM)'); }
 
 /* ---- 2. second analysis: zero requests ---- */
 await selectRegion(0.2, 0.6);

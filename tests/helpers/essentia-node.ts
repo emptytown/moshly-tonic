@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import type { EssentiaLike } from '../../src/analysis/pipeline';
+import type { EssentiaLike } from '../../scripts/oracle/pipeline';
 
 const require = createRequire(import.meta.url);
 let cached: EssentiaLike | null = null;

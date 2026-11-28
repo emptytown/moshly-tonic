@@ -8,7 +8,7 @@ The audio and music analysis of Tonic as a library, so other Moshly apps can reu
 
 - No DOM, no network, no storage, no UI framework, no decoder or player. Runs in a browser tab, a Web Worker or Node.
 - Deterministic: the same samples in give the same numbers out.
-- It never mentions or imports Essentia or any third-party analysis code (`tests/unit/provenance.test.ts`). Essentia is used outside this folder, only as a reference to compare against.
+- It never imports third-party analysis code (`tests/unit/provenance.test.ts`, `tests/unit/engine-boundary.test.ts`). A reference extractor is used only in development, outside this folder, to compare against.
 - Input is mono `Float32Array` samples and their sample rate (decode and mix down in the app). Output is plain data.
 
 ## What is inside
@@ -17,6 +17,8 @@ The audio and music analysis of Tonic as a library, so other Moshly apps can reu
 |---|---|---|
 | Signal | `fft.ts`, `window.ts`, `spectral.ts`, `spectrogram.ts`, `loudness.ts` | FFT, windows, spectral peaks and centroid, a log-band spectrogram, ITU-R BS.1770 loudness (K-weighting, gating) |
 | Pitch | `chroma.ts`, `pitch.ts` | Chroma by harmonic explanation of spectral peaks (a note is credited for the partials it explains, not for each partial), tuning estimate, bass chroma, stiff-string option |
+| Tempo | `tempo.ts` | Onset strength in log bands, autocorrelation scored on a comb of the period's multiples, log-normal octave prior |
+| Whole analysis | `analyse.ts` | Everything above on one region, as `AnalysisResult` |
 | Key | `key.ts`, `function.ts`, `calibration.ts`, `conformal.ts` | 24-key ranking by profile ensemble, harmonic-function evidence (V -> I), calibrated confidence, conformal prediction sets |
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |
@@ -33,9 +35,9 @@ const key = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.
   { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own });
 ```
 
-## Not in the engine yet
+## The whole analysis
 
-Tempo (the app still uses a third-party rhythm extractor for it: an own tempo estimator is the open piece before the app can ship without it) and the whole-analysis pipeline (`src/analysis/pipeline.ts`, which wires the pieces and still calls that extractor). The decoding, recording, worker, UI and plan logic are app code on purpose.
+`analyse(input)` (`analyse.ts`) runs everything on a region and returns `AnalysisResult` (schema `tonic.result/1`), with `engine: { name: 'tonic-engine', version }`. Tempo is `tempo.ts` (onset strength, comb autocorrelation, octave prior). Decoding, recording, the worker, the UI and plan logic are app code on purpose.
 
 ## Rules for changing it
 

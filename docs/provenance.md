@@ -1,7 +1,7 @@
 # Provenance: where our algorithms come from
 
 **Rule: what ships to the user is our own code.** Essentia is used for one thing only: as a black-box oracle while we build and check our own engine
-(and, until our engine replaces it, as the shipped engine). Nothing of Essentia's source is copied into `src/engine/`, and nothing in `src/engine/` may import it.
+(it was the shipped engine until the Tonic Engine replaced it end to end; it is now a development dependency only, never in the build). Nothing of Essentia's source is copied into `src/engine/`, and nothing in `src/engine/` may import it.
 
 ## Clean-room discipline
 
@@ -27,10 +27,11 @@ This is an engineering discipline, not legal advice. Whether a given implementat
 | Confidence calibration (`analysis/calibration.ts`) | logistic regression, cross-validated | Fitted by `pnpm eval:calibrate` |
 | Conformal sets (`analysis/conformal.ts`) | split conformal prediction (Vovk et al.; Angelopoulos and Bates, 2021, tutorial) | |
 | Spectrogram (`engine/spectrogram.ts`) | short-time Fourier transform with log-spaced bands | |
-| Tempo | **not ours yet**: still Essentia's RhythmExtractor2013 in the shipped path | Next piece to write; candidate references: onset strength by spectral flux, autocorrelation tempogram (Grosche and Muller), comb-filter tempo (Scheirer, 1998) |
+| Tempo (`engine/tempo.ts`) | Bello et al. (2005) onset detection tutorial (band-wise log spectral flux); Klapuri (1999) band split; autocorrelation with a comb over multiples (Scheirer 1998); log-normal tempo prior (Ellis 2007) | Written from the papers; checked against click tracks, synthetic songs and 6 confirmed real BPMs |
+| Whole analysis (`engine/analyse.ts`) | composition of the pieces above | |
+| Harmonic function (`engine/function.ts`) | Rameau (fundamental bass), Riemann (functions), jazz ii-V-I practice | Hand-written grammar |
 | Music-theory tables (`analysis/theory.ts`, `music/explorer.ts`) | common-practice theory (scales, modes, Camelot wheel) | Hand-written; moods are convention |
 
 ## Where Essentia is still referenced
 
-`analysis/pipeline.ts`, `analysis/features.ts` (the Essentia adapter), `analysis/constants.ts` (a comment), `worker/essentia-loader.ts`, `worker/document-shim.ts`, `worker/analysis.worker.ts`, `env.d.ts`, plus the names of two calibration constants and an `engine` field in
-`analysis/types.ts`. The list may only shrink.
+Nowhere under `src/`. Only development code: `scripts/oracle/` (the reference pipeline and HPCP adapter), the evaluation scripts, `tests/helpers/essentia-node.ts`, `tests/helpers/essentia.d.ts` and `tests/integration/engine-oracle.test.ts`. The build contains no WASM (`scripts/size.mjs` fails otherwise) and the e2e asserts it.

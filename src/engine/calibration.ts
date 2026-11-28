@@ -13,8 +13,8 @@
  */
 export interface Calibration { bias: number; margin: number; strength: number; agreement: number }
 
-export const CALIBRATION: Calibration = { bias: -3.968, margin: 7.888, strength: 1.795, agreement: 4.296 };
-export const FAMILY_CALIBRATION: Calibration = { bias: -2.169, margin: 14.810, strength: 4.211, agreement: 0.000 };
+export const CALIBRATION: Calibration = { bias: -2.754, margin: 11.627, strength: 3.179, agreement: 0.694 };
+export const FAMILY_CALIBRATION: Calibration = { bias: -2.491, margin: 16.057, strength: 4.025, agreement: 0.886 };
 
 export interface KeyFeatures { margin: number; strength: number; agreement: number }
 

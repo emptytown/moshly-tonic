@@ -1,7 +1,7 @@
 # Tonic
 
 Drop an audio file, get its **key, scale, BPM and loudness**. Everything runs in your browser: **no audio is ever uploaded**.
-A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licence](#licence)).
+A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is the **Tonic Engine** (`src/engine/`), our own code with no third-party analysis library.
 
 - **Waveform with region selection:** drag to select up to 60 s, save up to **3 selections** per file, analyse one or all.
 - **Pinch / Ctrl + scroll zoom**, Shift + scroll or two-finger pan, and an overview strip for the whole file.
@@ -39,13 +39,13 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 | Rule | How it is met |
 |---|---|
 | Analysis only in the browser, in a Web Worker | `src/worker/analysis.worker.ts`; decoding (Web Audio) happens on the main thread, analysis in the worker. |
-| No network during analysis | The engine and its WASM are fetched once, on the first dropped file. After that, zero requests. Checked by `tests/integration/analysis.test.ts` (fetch, XHR and WebSocket stubs that throw) and by `scripts/e2e.mjs`, which records every request in a real Chromium. |
+| No network during analysis | The engine (one small worker script, no WASM) is fetched once, on the first dropped file. After that, zero requests. Checked by `tests/integration/analysis.test.ts` (fetch, XHR and WebSocket stubs that throw) and by `scripts/e2e.mjs`, which records every request in a real Chromium. |
 | No backend | Static files only: no Workers, no Fly machines, no API. |
 | Supabase | **Not implemented in this version.** If added, it must stay off by default, store only the result JSON (never audio), require login and consent, and cap saves per user per day. |
-| Static assets, aggressive cache | `public/_headers`: `/assets/*` is `immutable` for a year; hashed names include the WASM. HTML is `must-revalidate`. |
+| Static assets, aggressive cache | `public/_headers`: `/assets/*` is `immutable` for a year; hashed names. HTML is `must-revalidate`. |
 | Result JSON never a static file | Exports are Blobs created in the page. `_headers` also marks any `*.json` as `no-store`. |
-| WASM is lazy | The worker is only created when the first file is analysed; the browser caches the `.wasm` (immutable header). |
-| No third-party analytics, fonts or CDN | Strict CSP in `_headers` (`default-src 'self'`, `connect-src 'self'`). |
+| Engine is lazy | The worker is only created when the first file is analysed; the browser caches it (immutable header). |
+| No third-party analytics, fonts or CDN | Strict CSP in `_headers` (`default-src 'self'`, `connect-src 'self'`), the same for the worker: no `eval`, no WASM anywhere. |
 | Saved selections | Stored in `localStorage` as time ranges keyed by a fingerprint of file name, size and length. Never audio. |
 
 ## Free-plan limits
@@ -61,16 +61,12 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
-- **[essentia.js 0.1.3](https://github.com/MTG/essentia.js)** (WebAssembly) for spectrum, HPCP chroma, tempo (`RhythmExtractor2013`) and loudness (`LoudnessEBUR128`).
-  It is AGPL-3.0, which is why this repository is AGPL-3.0. The key, scale, chord and material logic is our own TypeScript on top (`src/analysis/`) so it can be unit-tested.
-- **Why not Meyda:** Meyda (MIT) is smaller, but it has no key or tempo detection, so both would have to be written from scratch with lower accuracy. We kept it as the documented fallback only if the AGPL ever becomes a problem.
+- **Tonic Engine** (`src/engine/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
 - **Vitest 5** for tests. **Playwright + Chromium** for `scripts/e2e.mjs` (not a runtime dependency).
 
-### Notes on essentia.js 0.1.3
+### The reference oracle (development only, never shipped)
 
-- It was last published in 2022 and is not actively maintained.
-- Its "web" WASM glue is compiled for a window and reads `document.currentScript`. In a Worker that crashes, so `src/worker/document-shim.ts` installs a tiny stub first. The worker is built as a classic (IIFE) worker for the same reason.
-- Vectors returned by the engine are freed with `.delete()` in the analysis loop, otherwise WASM memory grows with every frame.
+essentia.js 0.1.3 (AGPL-3.0) is a **dev dependency** used as a black-box reference to measure our engine against (`scripts/oracle/`, `tests/integration/engine-oracle.test.ts`, the eval scripts). It is not in the build: `scripts/size.mjs` fails if any WASM appears, the e2e asserts that no WASM is fetched and that the worker runs without `eval`. Plan: move the oracle tooling to a separate private repository.
 
 ## Build, test, run
 
@@ -113,26 +109,24 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 
 | Measure | Result |
 |---|---|
-| Initial bundle, gzip (HTML + JS + CSS, no WASM, no worker) | **18.1 KB** (budget 150 KB) |
-| Analysis worker, gzip (lazy) | 48.4 KB |
-| WASM engine (lazy, cached), raw / gzip | 1.9 MB / **527 KB** (own budget: 700 KB gzip) |
-| Analysing a 60 s region, in the worker | about **3.2 s** (3.1 to 3.6 s over repeated runs) |
-| Click on "Analyse" to results on screen, 60 s, warm cache | about 3.4 s |
-| Extra browser memory during a 60 s analysis | about **+106 MB** (resident memory of the whole Chromium process tree, sampled every 50 ms; baseline about 750 MB) |
+| Initial bundle, gzip (HTML + JS + CSS, no worker) | **32.2 KB** (budget 150 KB) |
+| Analysis worker = the whole Tonic Engine, gzip (lazy) | **10.0 KB** (was 48 KB worker + 527 KB WASM with the third-party engine) |
+| Analysing a 60 s region, in the worker | about **1.8 s** (was about 3.2 s) |
+| Click on "Analyse" to results on screen, 60 s, warm cache | about 2.0 s |
+| Extra browser memory during a 60 s analysis | about **+33 MB** (was +106 MB) (resident memory of the whole Chromium process tree, sampled every 50 ms; baseline about 750 MB) |
 | Lighthouse 12.8.2, mobile preset, home page | Performance **100**, Accessibility 95 (one contrast finding fixed afterwards), Best Practices 100, SEO 100. FCP 1.1 s, LCP 1.2 s, TBT 30 ms, CLS 0 |
-| Network requests after the first WASM load | **0** (asserted in `scripts/e2e.mjs`) |
+| Network requests after the first engine load | **0** (asserted in `scripts/e2e.mjs`) |
 
 ## Heuristics you should know about
 
-- **Key:** per-frame spectral peaks give the recording's **tuning** (in cents, from how far peaks sit from the nearest semitone), then HPCP chroma
-  against a tuning-corrected reference, with sub-harmonic voting (`harmonics = 2`) and a separate **bass chroma** (< 250 Hz, where chord roots live) added at weight 0.25.
+- **Key:** per-frame spectral peaks give the recording's **tuning** (in cents, from how far peaks sit from the nearest semitone), then each peak is explained by the fundamental that produces it (harmonic explanation with iterative cancellation), giving chroma on a tuning-corrected grid and a separate **bass chroma** (< 250 Hz, where chord roots live) added at weight 0.25.
   The 24 keys are ranked by the mean Pearson correlation with the **Temperley (2005) and Krumhansl-Kessler (1982)** profiles; using both is as accurate as the best one alone and depends less on a single model.
   `score` is a softmax share (sums to 1), `correlation` is Pearson r, `margin` is r(1st) minus r(2nd). See [Key confidence](#key-confidence).
-- **Tempo:** Essentia `RhythmExtractor2013` (multifeature). Confidence is Essentia's value divided by 3.5, capped at 1. The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
+- **Tempo:** `src/engine/tempo.ts`: onset strength in 24 log bands, autocorrelation scored on a comb of the period's multiples (sub-frame precision), log-normal prior at 120 BPM for the octave (Ellis 2007). On the real set 6/6 confirmed BPMs within 2 %, 24/24 synthetic songs; like the reference it reads a 174 BPM click as 87 (half/double are always listed). The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
 - **Material type:** simple deterministic rules on length, onset rate, decay and how well the length fits whole bars. Confidence is the winner's softmax share (scores halved so it does not read as certainty). It is a guess, not a classifier trained on data.
 - **Scale by goal:** conventions, not guarantees. The UI and the JSON both say so.
 - **Chords:** triads only (major and minor) from 1 s windows of chroma. Rough by design.
-- **Sample rate and channels** are read from the file header when possible (WAV, FLAC, Ogg, MP3). Audio is decoded and analysed at a fixed **44.1 kHz** because Essentia's rhythm extractor expects it.
+- **Sample rate and channels** are read from the file header when possible (WAV, FLAC, Ogg, MP3). Audio is decoded and resampled to **44.1 kHz** by the app; the engine itself accepts any rate from 8 kHz.
 
 ## Key confidence
 
@@ -195,4 +189,4 @@ If Tonic is opened inside the Moshly app frame, `frame-ancestors 'self' https://
 
 ## Licence
 
-AGPL-3.0-only. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+Proprietary, all rights reserved (see `LICENSE`). Versions published before this change were released under AGPL-3.0 and remain available under it to whoever received them. Third-party components and their licences: `THIRD_PARTY_NOTICES.md`.

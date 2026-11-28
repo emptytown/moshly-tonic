@@ -7,7 +7,7 @@ import path from 'node:path';
 import { CONFORMAL_Q, conformalQuantile, predictionSet } from '../../src/engine/conformal';
 import { clopperPearson, songsNeeded } from './stats';
 import { meanChroma } from '../../src/analysis/chroma';
-import { extractChromaFeatures, type ChromaFeatures } from '../../src/analysis/features';
+import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
 import { extractChromaOwn } from '../../src/engine/chroma';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';

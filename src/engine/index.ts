@@ -8,6 +8,10 @@
  * Reuse by copying this folder (`src/engine/`) whole; nothing outside it is needed. `tests/unit/engine-boundary.test.ts` keeps it so.
  */
 
+// the whole analysis of a region
+export { analyse, ENGINE, OWN_KEY_OPTIONS, type AnalyseOptions } from './analyse';
+export { estimateTempo, onsetEnvelope, DEFAULT_TEMPO, type TempoOptions, type TempoResult } from './tempo';
+
 // signal processing
 export { FFT } from './fft';
 export { hann, blackmanHarris62 } from './window';

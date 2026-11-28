@@ -3,7 +3,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyse } from '../../src/analysis/pipeline';
+import { analyse } from '../oracle/pipeline';
+import { analyse as engineAnalyse } from '../../src/engine/analyse';
 import { DEFAULT_KEY_OPTIONS, rankKeys } from '../../src/analysis/key';
 import { NOTE_NAMES } from '../../src/analysis/theory';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
@@ -43,7 +44,9 @@ for (const [file, title, keyText, chordText, start, bpmText] of rows) {
     const chromaSum = new Array(12).fill(0);
     for (const [wa, wb] of windows) {
       const left = lAll.subarray(wa, wb), right = rAll.subarray(wa, wb);
-      const r = analyse(E, { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR }, () => {}, { chroma, ownChroma });
+      const inp = { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR };
+      // 'own' is the shipped Tonic Engine end to end (chroma, key, tempo, loudness); 'essentia' is the reference pipeline (oracle).
+      const r = chroma === 'own' ? engineAnalyse(inp, () => {}, { ownChroma }) : analyse(E, inp, () => {}, { chroma });
       first ??= r; totalSec += r.region.seconds;
       r.chroma.forEach((v, k) => (chromaSum[k] += v * r.region.seconds));
       for (const sp of r.chords.spans) if (sp.chord !== 'N') { const id = triadId(sp.chord)!; share.set(id, (share.get(id) ?? 0) + (sp.end - sp.start)); }

@@ -6,17 +6,14 @@ const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: tru
 const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 
 /** Files that may still mention Essentia. Remove entries as the engine becomes ours; never add one without a reason in docs/provenance.md. */
-const ALLOWED = new Set([
-  'src/analysis/constants.ts', 'src/analysis/features.ts', 'src/analysis/pipeline.ts', 'src/env.d.ts',
-  'src/worker/analysis.worker.ts', 'src/worker/document-shim.ts', 'src/worker/essentia-loader.ts',
-]);
+const ALLOWED = new Set<string>([]); // nothing under src/ may reference the reference extractor any more
 
 describe('provenance: what ships is our own code', () => {
   it('src/engine never mentions Essentia', () => {
     const offenders = src.filter((f) => f.startsWith('src/engine/') && /essentia/i.test(fs.readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });
-  it('the set of files that reference Essentia does not grow', () => {
+  it('nothing under src/ references the reference extractor (it is a development oracle only)', () => {
     const refs = src.filter((f) => /essentia/i.test(fs.readFileSync(f, 'utf8')));
     expect(refs.filter((f) => !ALLOWED.has(f))).toEqual([]);
   });

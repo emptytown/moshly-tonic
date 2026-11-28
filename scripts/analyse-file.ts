@@ -1,8 +1,8 @@
 // Analyse one audio file from the command line with the same engine the app uses (needs ffmpeg for decoding).
 //   pnpm tsx scripts/analyse-file.ts <file> [--start 0] [--seconds 60] [--windows]
 import { execFileSync } from 'node:child_process';
-import { analyse } from '../src/analysis/pipeline';
-import { extractChromaFeatures } from '../src/analysis/features';
+import { analyse } from './oracle/pipeline';
+import { extractChromaFeatures } from './oracle/features';
 import { extractChromaOwn } from '../src/engine/chroma';
 import { windowChromas } from '../src/analysis/chroma';
 import { rankKeys, DEFAULT_KEY_OPTIONS } from '../src/analysis/key';

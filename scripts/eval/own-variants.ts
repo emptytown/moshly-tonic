@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { meanChroma } from '../../src/analysis/chroma';
 import { CONFORMAL_Q } from '../../src/engine/conformal';
-import type { ChromaFeatures } from '../../src/analysis/features';
+import type { ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
 import { extractChromaOwn, type OwnChromaOptions } from '../../src/engine/chroma';
 import { runPool } from './pool';

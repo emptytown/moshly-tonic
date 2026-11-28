@@ -2,7 +2,7 @@
 // tonic, modal vamps) and classical (harmonic minor with leading tone, secondary dominants, circle of fifths). Key and chords are known by construction.
 //   tsx scripts/eval/synth-advanced.ts [--engine essentia|own] [--seconds 16] [--seed 1]
 import { meanChroma } from '../../src/analysis/chroma';
-import { extractChromaFeatures } from '../../src/analysis/features';
+import { extractChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, estimateKey, type KeyOptions } from '../../src/analysis/key';
 import { stepsOf } from '../../src/analysis/function';
 import { CONFORMAL_Q } from '../../src/engine/conformal';

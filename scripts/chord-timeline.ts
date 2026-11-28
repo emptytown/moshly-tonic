@@ -2,7 +2,7 @@
 //   pnpm tsx scripts/chord-timeline.ts <file> [--window 1.95] [--start 0] [--seconds 60]
 import { execFileSync } from 'node:child_process';
 import { meanChroma } from '../src/analysis/chroma';
-import { extractChromaFeatures } from '../src/analysis/features';
+import { extractChromaFeatures } from './oracle/features';
 import { extractChromaOwn } from '../src/engine/chroma';
 import { NOTE_NAMES } from '../src/analysis/theory';
 import { nodeEssentia } from '../tests/helpers/essentia-node';

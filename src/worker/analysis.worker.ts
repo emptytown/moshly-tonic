@@ -1,7 +1,5 @@
-import './document-shim'; // must stay the first import
-import { analyse } from '../analysis/pipeline';
-import type { AnalysisInput, AnalysisResult, Stage } from '../analysis/types';
-import { loadEssentia } from './essentia-loader';
+import { analyse } from '../engine/analyse';
+import type { AnalysisInput, AnalysisResult, Stage } from '../engine/types';
 
 export type WorkerRequest = { id: number; input: AnalysisInput };
 export type WorkerResponse =
@@ -11,13 +9,11 @@ export type WorkerResponse =
 
 const post = (m: WorkerResponse) => (self as unknown as Worker).postMessage(m);
 
-self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
+/** The Tonic Engine runs here, off the main thread. Plain TypeScript: nothing to download or start. */
+self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const { id, input } = ev.data;
   try {
-    post({ id, type: 'progress', stage: 'loading-engine', fraction: 0 });
-    const E = await loadEssentia();
-    post({ id, type: 'progress', stage: 'loading-engine', fraction: 1 });
-    const result = analyse(E, input, (stage, fraction) => post({ id, type: 'progress', stage, fraction }));
+    const result = analyse(input, (stage, fraction) => post({ id, type: 'progress', stage, fraction }));
     post({ id, type: 'result', result });
   } catch (e) {
     post({ id, type: 'error', message: e instanceof Error ? e.message : String(e) });

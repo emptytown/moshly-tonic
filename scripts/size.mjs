@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 
 const dist = path.resolve('dist');
 const BUDGET_INITIAL_GZIP = 150 * 1024;
-const BUDGET_WASM_GZIP = 700 * 1024; // documented in README; engine 0.1.3 is ~535 KB gzip
+const BUDGET_WASM_GZIP = 0; // no WASM: the analysis is the Tonic Engine (TypeScript)
 const gz = (f) => zlib.gzipSync(fs.readFileSync(f), { level: 9 }).length;
 const kb = (n) => (n / 1024).toFixed(1) + ' KB';
 
@@ -29,5 +29,5 @@ wasm.forEach((i) => console.log(`  ${i.file.padEnd(36)} ${kb(i.gzip)}  (budget $
 
 let bad = false;
 if (initialTotal > BUDGET_INITIAL_GZIP) { console.error('FAIL: initial bundle over budget'); bad = true; }
-if (wasm.some((w) => w.gzip > BUDGET_WASM_GZIP)) { console.error('FAIL: WASM over budget'); bad = true; }
+if (wasm.length) { console.error('FAIL: a WASM file is in the build; the shipped analysis must be our own TypeScript'); bad = true; }
 process.exit(bad ? 1 : 0);
