@@ -33,3 +33,10 @@ export { conformalQuantile, predictionSet, CONFORMAL_LEVEL, CONFORMAL_Q } from '
 export { confidenceOf, CALIBRATION, FAMILY_CALIBRATION } from './calibration';
 export * from './classify';
 export type * from './types';
+
+// Measurement: dual-channel FFT for sound-system alignment (reference vs microphone). See ./measure/README.md
+export { crossSpectra, h1, h2, coherence, transferFunction, wrapPhase, unwrapPhase, type SpectraOptions, type CrossSpectra, type Complex, type TransferFunction } from './measure/spectra';
+export { gccPhat, phaseSlopeDelay, type DelayEstimate, type GccPhatOptions, type GccPhatResult, type PhaseSlopeOptions, type PhaseSlopeResult } from './measure/delay';
+export { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer, type LogSweep, type SweepOptions, type SweepImpulse, type IrFromTransferOptions } from './measure/impulse';
+export { smoothPower, smoothComplex, type OctaveFraction } from './measure/smoothing';
+export { minimumPhase, excessPhase, groupDelay, splitEqable, type PhaseParts, type EqSplit, type EqSplitOptions } from './measure/phase';

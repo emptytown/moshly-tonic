@@ -86,3 +86,11 @@ describe('Welch cross-spectra: H1, H2, coherence', () => {
     for (let k = 0; k < 100; k++) expect(u[k]).toBeCloseTo(lin[k], 9);
   });
 });
+
+describe('public surface', () => {
+  it('the engine index exports the measurement core', async () => {
+    const e = await import('../../src/engine');
+    for (const name of ['crossSpectra', 'h1', 'h2', 'coherence', 'transferFunction', 'gccPhat', 'phaseSlopeDelay', 'logSweep', 'deconvolve', 'irFromTransfer', 'smoothPower', 'smoothComplex', 'minimumPhase', 'excessPhase', 'groupDelay', 'splitEqable'])
+      expect(typeof (e as Record<string, unknown>)[name]).toBe('function');
+  });
+});
