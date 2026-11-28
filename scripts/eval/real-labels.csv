@@ -15,3 +15,6 @@ gnr-november-rain.wav,Guns N' Roses - November Rain,B major,E D#m C#m B Emaj7 C#
 zzoo-before-the-world-ends.mp3,ZZOO - Before The World Ends,D minor,,0,123
 # Stairway to Heaven: chords read from the on-screen chord bar of a YouTube chord video (FCN GuitarChordsLyrics); Fmaj7 folded to F. Key A minor is the song's usual key (inferred from the chords; C major shares the notes). BPM left empty: the song starts as a slow ballad.
 zeppelin-stairway-to-heaven.wav,Led Zeppelin - Stairway to Heaven,A minor,Am C D F G E,1,
+# Billie Jean is NOT scored yet: the user answered "Fa menor" and it is not clear whether that means F minor or F# minor (the audio's strongest note is C#, the fifth of F# minor).
+# Once confirmed, uncomment and set the key. BPM 117 is the published value, from memory.
+# mj-billie-jean.wav,Michael Jackson - Billie Jean,F# minor,,1,117
