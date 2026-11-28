@@ -1,0 +1,10 @@
+{
+  "name": "@moshly/tonic-engine",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "description": "The Tonic engine: essentia.js loader, worker shim, typed engine surface and the Hz pitch tracker. Shared by Tonic and Hz.",
+  "main": "src/index.ts",
+  "peerDependencies": { "essentia.js": "0.1.3" }
+}

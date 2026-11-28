@@ -7,21 +7,11 @@ import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
 } from './theory';
 
-/** The slice of the essentia.js API we use. Injected so the same code runs in the worker and in Node tests. */
-export interface EssentiaLike {
-  version: string;
-  arrayToVector(a: Float32Array): any;
-  vectorToArray(v: any): Float32Array;
-  Windowing(frame: any, normalized?: boolean, size?: number, type?: string): any;
-  Spectrum(frame: any, size?: number): any;
-  SpectralPeaks(spectrum: any, magnitudeThreshold?: number, maxFrequency?: number, maxPeaks?: number, minFrequency?: number, orderBy?: string, sampleRate?: number): any;
-  HPCP(frequencies: any, magnitudes: any, bandPreset?: boolean, bandSplitFrequency?: number, harmonics?: number, maxFrequency?: number, maxShifted?: boolean, minFrequency?: number, nonLinear?: boolean, normalized?: string, referenceFrequency?: number, sampleRate?: number, size?: number): any;
-  RhythmExtractor2013(signal: any, maxTempo?: number, method?: string, minTempo?: number): any;
-  LoudnessEBUR128(left: any, right: any, hopSize?: number, sampleRate?: number, startAtZero?: boolean): any;
-}
+import type { EssentiaLike } from '../../engine/src/types';
+import { dispose } from '../../engine/src/types';
 
-/** Disposes an Emscripten vector or result bag; essentia.js leaks WASM memory otherwise. */
-const dispose = (...xs: any[]) => { for (const x of xs) { try { x?.delete?.(); } catch { /* already freed */ } } };
+export type { EssentiaLike };
+
 
 const C4 = 261.6255653005986; // HPCP bin 0 = C
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
