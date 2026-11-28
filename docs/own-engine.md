@@ -103,3 +103,11 @@ so the same weakness can show up there. A real fix needs stronger evidence for t
 Truth supplied by the user: D Dorian, static Dm7, a free (rubato) intro of about 30 s. Key from the whole recording: D minor for both engines. The first 40 s alone, which is the free intro, give Bb major at 5 % (Essentia) and D minor at 15 % (own):
 the low confidence is the right answer there. Tempo: 75.3 BPM at 56 % over the whole recording, which says little because the intro has no beat. Chords: recall 100 % but precision 20-25 %: the estimator invents Am, Ab, Bb, Eb minor, G, Em over a static Dm7, because the
 walking bass and the extensions (9ths, 11ths) are read as chord changes. Open item for the chord stage: a stronger prior for staying on a chord, and less trust in the bass line as a chord root.
+
+### The first parallel-mode failure of both engines: a funk jazz vamp in F minor
+
+Blind test 3 (the user supplied the structure afterwards; three AI answers agree: F minor, Fm7 / Db7 / Dm7 / Fm7, about 116 BPM). Over the whole recording **both engines say F major** (Essentia r 0.71 against 0.60 for F minor; own 0.73 against 0.65), so
+key exact is 9/10 for each. Likely cause (a hypothesis, not verified): the Dm7 bars carry a natural A, the major third of F, while the real F minor evidence (Eb and Ab at 7-10 %) is spread thinly. This is a *parallel* confusion (same tonic,
+other mode), different from the relative-key confusion that the conformal sets were built for. The Essentia conformal set {F major, C minor, Bb major, F minor} covers it (gap 0.11, set size 4); on the first 60 s alone the own set {F minor, F major} also covers,
+but over the whole recording the own engine tips to F major, so it is unstable here. Chords: recall 100 % (Fm, Db, Dm found), precision 60-75 % (an extra F, and Bbm for the own engine). Tempo 112.1 BPM (83 %) against about 116 from the sources: 3 % low.
+The BPM column stays empty because 116 is approximate. Open: a score for evidence of the minor third in modal music with borrowed chords.
