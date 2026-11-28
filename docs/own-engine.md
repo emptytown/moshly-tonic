@@ -62,3 +62,16 @@ disagree (50 %) and confidence is 62-69 % against 83-97 % on the D-major songs. 
 
 Note for anyone comparing numbers: `analyse(..., { chroma: 'own' })` uses Krumhansl-Kessler profiles with square-root compression, while the default path uses
 the Temperley + Krumhansl ensemble. The same song can therefore show different confidences in different scripts.
+
+## The first real failure of the own chroma: Billie Jean (F# minor)
+
+Seven confirmed songs: Essentia 7/7 keys, own chroma 6/7. On *Billie Jean* the own engine says F# major (74 %), with a conformal set {F# major} that misses; the confirmed key is F# minor.
+Minor and major differ only by the third (A against A#), and the own engine loses the A: in the bass register A is 0.39 of the strongest note against 0.93 in Essentia, over the whole clip 0.50 against 0.68,
+so A and A# tie at 0.50. The first hypothesis (the 5th harmonic of A, 550 Hz, lies on C#, 554 Hz, and the strong C# consumes those peaks first) is not verified.
+
+`scripts/eval/own-variants.ts` tried ten variants on the seven real songs and a held-out synthetic corpus: harmonics 4 and 5, tolerance 25 cents, 10 notes per frame with a lower stop ratio, FFT 16384 (with and without 5 harmonics),
+rolloff 0.25, no single-partial penalty, a lower peak floor. **None fixes Billie Jean** (6/7 in every case; synthetic exact stays between 77 % and 80 %). Two variants (harmonics 5, and FFT 16384 with 5 harmonics) widen the
+conformal set slightly (mean size 1.14) and then cover 7/7, which says the sets were too tight, not that the key is right. With seven songs, picking among ten variants would also be overfitting, so nothing was changed.
+Conclusion: the own chroma stays experimental; Essentia remains the default. A real fix needs a different idea for the third, not a parameter.
+
+Blind tests with no chart (the user plays them, the video frames carry no information): *Sweet Dreams*, both engines C minor and 125.1 BPM, matching the published values from memory (unconfirmed, so not scored).
