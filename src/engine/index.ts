@@ -39,3 +39,10 @@ export { WeightingFilter, applyWeighting, analyticWeightingDb, analyticWeighting
 export { TimeWeighting, RunningLeq, SlidingLeq, meanSquare, leqDb, peakDb, powerToDb, dbToPower, dbfsToSpl, splToDbfs, calibrationOffsetFor, TAU_FAST, TAU_SLOW, FLOOR_DB } from './spl/levels';
 export { fractionalOctaveBands, bandPowers, energyShares, OCTAVE_RATIO, type Band, type BandLevel, type BandOptions, type BandFraction } from './spl/bands';
 export { effectOfCut, effectOfCuts, cutNeeded, maxDropOf, planCuts, type BandCut, type CutPlan } from './spl/advice';
+
+// Measurement: dual-channel FFT for sound-system alignment (reference vs microphone). See ./measure/README.md
+export { crossSpectra, h1, h2, coherence, transferFunction, wrapPhase, unwrapPhase, type SpectraOptions, type CrossSpectra, type Complex, type TransferFunction } from './measure/spectra';
+export { gccPhat, phaseSlopeDelay, type DelayEstimate, type GccPhatOptions, type GccPhatResult, type PhaseSlopeOptions, type PhaseSlopeResult } from './measure/delay';
+export { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer, type LogSweep, type SweepOptions, type SweepImpulse, type IrFromTransferOptions } from './measure/impulse';
+export { smoothPower, smoothComplex, type OctaveFraction } from './measure/smoothing';
+export { minimumPhase, excessPhase, groupDelay, splitEqable, type PhaseParts, type EqSplit, type EqSplitOptions } from './measure/phase';
