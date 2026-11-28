@@ -21,6 +21,10 @@ export interface KeyOptions {
   familyCalibration?: Calibration;
   /** Conformal quantile for the prediction set (see conformal.ts). */
   conformalQ?: number;
+  /** One conformal quantile per mode of the top key (Mondrian); used instead of `conformalQ` when given. */
+  conformalQByMode?: { major: number; minor: number };
+  /** Softmax temperature for `score` (the probability of each key). */
+  scoreTemperature?: number;
 }
 /** Chosen with scripts/eval/lab.ts on the synthetic corpus: the profile ensemble is as accurate as the best single profile and depends less on one model. */
 export const DEFAULT_KEY_OPTIONS: KeyOptions = { profiles: ['temperley', 'krumhansl'], bassWeight: 0.25, compress: 1 };
@@ -96,6 +100,9 @@ export interface KeyEvidence {
   steps?: Step[];
 }
 
+/** Temperature that makes `score` a calibrated probability (fitted by scripts/eval/calibrate-scores.ts: NLL of the true key 0.52 -> 0.38 on a fresh synthetic corpus, 0.47 -> 0.22 on real songs). */
+export const SCORE_TEMPERATURE = 0.05;
+
 /** When the order of the chords and the notes disagree about the key, the answer is a toss-up: never more sure than this. */
 export const DISAGREEMENT_CAP = 0.5;
 
@@ -103,7 +110,8 @@ export const DISAGREEMENT_CAP = 0.5;
 export function estimateKey(chroma: ArrayLike<number>, top = 5, ev: KeyEvidence = {}, o: KeyOptions = DEFAULT_KEY_OPTIONS): KeyResult {
   const all = rankKeys(chroma, ev.bass, o);
   const notesBest = all[0].id;
-  const exps = all.map((x) => Math.exp(x.r / 0.1));
+  const T = o.scoreTemperature ?? SCORE_TEMPERATURE, rTop = all[0].r;
+  const exps = all.map((x) => Math.exp((x.r - rTop) / T));
   const sum = exps.reduce((p, q) => p + q, 0);
   // Harmonic function: the key the chords behave in (V -> I, ii -> V ...) can outrank the one the notes prefer.
   let lead = 0;
@@ -132,7 +140,7 @@ export function estimateKey(chroma: ArrayLike<number>, top = 5, ev: KeyEvidence 
   const familyMargin = Math.max(all[lead].r, rRel) - rOther;
   const familyConfidence = confidenceOf({ margin: familyMargin, strength, agreement: agr }, o.familyCalibration ?? FAMILY_CALIBRATION);
   return {
-    set: { keys: [...new Set([...(disagree ? [keyName(best)] : []), ...predictionSet(all, o.conformalQ ?? CONFORMAL_Q.hpcp).map((x) => keyName(x.id))])], level: CONFORMAL_LEVEL },
+    set: { keys: [...new Set([...(disagree ? [keyName(best)] : []), ...predictionSet(all, o.conformalQByMode ? o.conformalQByMode[all[lead].id.mode] : o.conformalQ ?? CONFORMAL_Q.hpcp).map((x) => keyName(x.id))])], level: CONFORMAL_LEVEL },
     candidates, margin, verdict: confidence >= CLEAR_CONFIDENCE ? 'clear' : 'ambiguous', confidence, agreement, ...(disagree ? { function: { notesPrefer: keyName(notesBest) } } : {}), tuningCents: ev.tuningCents ?? null,
     family: { keys: [keyName(best), keyName(rel)], confidence: Math.max(familyConfidence, confidence), margin: familyMargin },
   };

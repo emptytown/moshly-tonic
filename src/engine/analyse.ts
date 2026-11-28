@@ -1,6 +1,6 @@
 import { classifyMaterial } from './classify';
 import { addSevenths, estimateChordsInKey, progressionOf } from './chords';
-import { CONFORMAL_Q } from './conformal';
+import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from './conformal';
 import { meanChroma, normalise, windowChromas } from './pitch';
 import { integratedLoudness } from './loudness';
 import { estimateTempo } from './tempo';
@@ -15,7 +15,7 @@ import {
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 
 /** Key settings for this engine's chroma (Krumhansl profiles, square-root compression), and its conformal quantile. */
-export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own };
+export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own, conformalQByMode: CONFORMAL_Q_BY_MODE.own };
 
 export interface AnalyseOptions {
   /** Name chord sevenths (experimental, off: see addSevenths). */

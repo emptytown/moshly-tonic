@@ -31,3 +31,10 @@ export function predictionSet<T extends { r: number }>(ranked: T[], q: number): 
 export const CONFORMAL_LEVEL = 0.9;
 /** hpcp: chroma from a spectral-peak HPCP front-end living outside the engine; own: this engine's own chroma (chroma.ts). */
 export const CONFORMAL_Q = { hpcp: 0.189, own: 0.050 };
+
+/**
+ * Mondrian conformal: one quantile per mode of the top key, fitted by scripts/eval/calibrate-scores.ts on the synthetic corpus for
+ * the own engine. A single quantile under-covered when the top key is major (86 % on a fresh corpus) and over-covered when it is
+ * minor; per mode: 95 % and 100 %, with single-key sets for a minor top.
+ */
+export const CONFORMAL_Q_BY_MODE = { own: { major: 0.078, minor: 0.0 } };
