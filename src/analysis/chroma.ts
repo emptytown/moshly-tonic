@@ -10,16 +10,22 @@ export const C4_HZ = 261.6255653005986;
  * offset (noise, drums), because a wrong correction is worse than none.
  */
 export function estimateTuningCents(frames: PeakFrame[], minHz = 100, maxHz = 2000): number {
-  let re = 0, im = 0, total = 0;
+  let re = 0, im = 0, total = 0, sq = 0;
   for (const { f, m } of frames) {
     for (let i = 0; i < f.length; i++) {
       if (f[i] < minHz || f[i] > maxHz) continue;
       const a = 2 * Math.PI * 12 * Math.log2(f[i] / 440);
-      re += m[i] * Math.cos(a); im += m[i] * Math.sin(a); total += m[i];
+      re += m[i] * Math.cos(a); im += m[i] * Math.sin(a); total += m[i]; sq += m[i] * m[i];
     }
   }
   if (total <= 0) return 0;
-  if (Math.hypot(re, im) / total < 0.2) return 0;
+  // Is the pull of the peaks towards one offset real, or what chance gives? With no tuning at all the resultant length R
+  // follows a Rayleigh law, R^2 * n ~ Exp(1) for n independent peaks, so a fixed floor on R (it was 0.2) is wrong in both
+  // directions: it rejects a clearly detuned recording whose peaks straddle the +-50 cent wrap (a real file gave R = 0.19
+  // from ~10^4 peaks, null R about 0.02) and would accept a weak pull from a handful of peaks. Peaks in one frame are
+  // harmonics of the same notes, so they count as a tenth of an independent observation each.
+  const r = Math.hypot(re, im) / total, nEff = (total * total) / sq / 10;
+  if (nEff * r * r < 12) return 0;
   const cents = (Math.atan2(im, re) / (2 * Math.PI)) * 100;
   return Math.max(-50, Math.min(50, cents));
 }

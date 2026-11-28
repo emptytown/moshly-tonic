@@ -22,6 +22,22 @@ describe('tuning estimation', () => {
     expect(estimateTuningCents([])).toBe(0);
     expect(estimateTuningCents([{ f: new Float32Array(0), m: new Float32Array(0) }])).toBe(0);
   });
+  it('still finds a recording tuned almost half a semitone off, where peaks scatter across the +-50 cent wrap', () => {
+    // A real file (resultant length 0.19 from ~10^4 peaks) was rejected by a fixed 0.2 floor and read as in tune.
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const frames: PeakFrame[] = [];
+    for (let i = 0; i < 400; i++) {
+      const f: number[] = [], m: number[] = [];
+      for (let k = 0; k < 30; k++) {
+        const aligned = rnd() < 0.15; // 15 % of the peaks sit on the note grid (shifted by 45 cents), the rest anywhere
+        const semis = aligned ? Math.floor(rnd() * 36) + 0.45 : rnd() * 36;
+        f.push(220 * 2 ** (semis / 12)); m.push(1);
+      }
+      frames.push({ f: Float32Array.from(f), m: Float32Array.from(m) });
+    }
+    expect(estimateTuningCents(frames)).toBeCloseTo(45, -1);
+  });
   it('moves the HPCP reference with the offset', () => {
     expect(tunedC4(0)).toBeCloseTo(C4_HZ, 6);
     expect(tunedC4(100)).toBeCloseTo(C4_HZ * 2 ** (1 / 12), 4);

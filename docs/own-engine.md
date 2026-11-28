@@ -111,3 +111,9 @@ key exact is 9/10 for each. Likely cause (a hypothesis, not verified): the Dm7 b
 other mode), different from the relative-key confusion that the conformal sets were built for. The Essentia conformal set {F major, C minor, Bb major, F minor} covers it (gap 0.11, set size 4); on the first 60 s alone the own set {F minor, F major} also covers,
 but over the whole recording the own engine tips to F major, so it is unstable here. Chords: recall 100 % (Fm, Db, Dm found), precision 60-75 % (an extra F, and Bbm for the own engine). Tempo 112.1 BPM (83 %) against about 116 from the sources: 3 % low.
 The BPM column stays empty because 116 is approximate. Open: a score for evidence of the minor third in modal music with borrowed chords.
+
+## Finding: a recording tuned half a semitone off (Bob Marley, Could You Be Loved)
+
+The own engine read this file as nearly flat chroma (every note 6-10 %), chord recall 60 %, while Essentia was fine. Cause: the file sits about 45 cents from A = 440. The tuning estimate is a circular mean of the peak positions (`estimateTuningCents`); the peaks straddle the +-50 cent wrap, so the resultant length was R = 0.19, just under a fixed floor of 0.2, and the function answered "in tune" (0). The note grid then fell between the notes.
+
+Fix: the floor was replaced by a significance test. With no tuning, `n * R^2` is Exp(1) for `n` independent peaks, so 0.19 from ~10^4 peaks (null R about 0.02) is overwhelming, while the same R from a handful of peaks is not. The test uses `n_eff = (sum m)^2 / sum m^2 / 10` (peaks of one frame are harmonics of the same notes) and needs `n_eff R^2 >= 12`. Result: tuning 45.0 cents, chroma matches Essentia, own chord recall on this song 60 -> 80 %, over the 11 songs with chords 80 -> 83 %; keys unchanged (12/13 for both engines). A regression test covers peaks scattered across the wrap.
