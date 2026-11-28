@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { MAX_ANALYSIS_SECONDS, SLOTS_COMPLEX, SLOTS_SIMPLE } from '../analysis/constants';
 import type { AnalysisResult, Stage } from '../analysis/types';
-import { decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
+import { decodeBuffer, decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
 import { runAnalysis } from '../audio/runner';
 import {
   addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
@@ -9,6 +9,7 @@ import {
 import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look } from '../state/plan';
 import { Explorer } from './Explorer';
+import { Recorder } from './Recorder';
 import { Results, download } from './Results';
 import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
 
@@ -59,9 +60,17 @@ export function App() {
     setError(null);
     const problem = validateFile(file);
     if (problem) { setError(problem); return; }
+    await ingest(() => decodeFile(file));
+  }
+  /** A take recorded in the app goes the same way as a dropped file. */
+  async function loadRecording(blob: Blob, name: string) {
+    setError(null);
+    await ingest(async () => decodeBuffer(await blob.arrayBuffer(), name, blob.size));
+  }
+  async function ingest(decode: () => Promise<Decoded>) {
     stop(); setDecoding(true);
     try {
-      const d = await decodeFile(file);
+      const d = await decode();
       setDec(d); setSpectro(null); setSlots(loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
       setEntries([]); setTab(0); setPlayhead(0); setView({ start: 0, end: d.duration });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -150,6 +159,7 @@ export function App() {
               <span>or <u>browse your files</u></span>
               <span class="chips"><span class="chip">WAV</span><span class="chip">MP3</span><span class="chip">FLAC</span><span class="chip">OGG</span><span class="chip">Max 25 MB</span><span class="chip">{MAX_ANALYSIS_SECONDS} s per analysis</span></span>
             </button>
+            <div class="rec-or"><span>or record it live</span><Recorder onRecorded={loadRecording} onError={setError} onStart={() => setError(null)} disabled={decoding} label="Record with the microphone" /></div>
             <ul class="facts"><li><b>No uploads</b>Analysis runs in a Web Worker</li><li><b>No sign-up</b>Free, no account needed</li><li><b>Exports JSON</b>Full result, one click</li></ul>
           </>
         )}
@@ -166,6 +176,7 @@ export function App() {
                     <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
                     <button aria-pressed={look === 'complex'} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `Part of the ${COMPLICATED_MIN_PLAN[0].toUpperCase() + COMPLICATED_MIN_PLAN.slice(1)} plan and above`}>Complicated{!canUseComplicated(plan) && <span class="lock">Solo+</span>}</button>
                   </div>
+                  <Recorder onRecorded={loadRecording} onError={setError} onStart={() => { stop(); setError(null); }} disabled={decoding} />
                   <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
                 </div>
               </div>

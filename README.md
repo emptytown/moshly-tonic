@@ -21,6 +21,8 @@ Same interface, two amounts of information. The look is a toggle on the waveform
 | Waveform | luminous envelope, one colour | + colour that follows the brightness of the sound, spectrogram behind it, time grid, frequency scale (100 Hz, 1 kHz, 10 kHz), duration on every selection |
 | Explorer | a teaser | choose a mood: scale, the notes to lean on (tonic, stable, colour), chords of the scale, progressions you can hear, tempo range for the mood compared with your BPM, loop lengths, delay times, Camelot and related keys |
 
+**Recording** works the same in both looks: a "Record" button (microphone, voice-memo style: red dot, clock, live level strip, Stop / Cancel, up to 5 min) turns what you play into a file the app opens in the waveform like a dropped one. The take is kept in memory only; nothing is uploaded or saved. Echo cancelling, noise suppression and auto gain are switched off, since they would change the music being measured. The browser asks for the microphone once; `Permissions-Policy` allows `microphone=(self)` only. When the app runs inside the Browshly frame on moshly.io, the frame needs `allow="microphone"`.
+
 Results of the analysis are the same in both looks. Plans use the Moshly names (free, solo, collective, business, major; god and semi_god count as major).
 **The gate is client-side**: the app is static, so anyone who edits the page can switch the look on. It is a product nudge, not security. Until the Moshly shell or SSO hands the app a verified plan
 (the hub's SSO verify returns `user.plan`), the app runs as free; on localhost and Pages previews `?plan=solo` unlocks Complicated for testing.

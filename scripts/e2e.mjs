@@ -20,7 +20,7 @@ for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch {
 
 const rss = () => { try { return Number(execSync("ps -eo rss,args | grep -i '[c]hrom' | awk '{s+=$1} END {print s+0}'").toString()) / 1024; } catch { return 0; } };
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await chromium.launch({ args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const requests = [], sockets = [], errors = [];
 page.on('request', (r) => requests.push({ t: Date.now(), url: r.url().replace(URL, '/'), type: r.resourceType() }));
@@ -166,6 +166,26 @@ await page.waitForSelector('.results', { timeout: 180000 });
 const full = Date.now() - tStart; clearInterval(timer);
 const analysisMs = Number(/Analysed in ([0-9.]+) s/.exec(await text())?.[1]) * 1000;
 console.log(JSON.stringify({ measure: '60 s whole-file analysis (after a warm load)', clickToResultsMs: full, workerAnalysisMs: analysisMs, browserRssBaselineMb: Math.round(rssBase), browserRssPeakMb: Math.round(rssPeak), browserRssDeltaMb: Math.round(rssPeak - rssBase) }));
+
+/* ---- Recording from the microphone (Chromium's fake device): both looks, nothing leaves the page ---- */
+for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']]) {
+  const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 1280, height: 1000 } });
+  const rp = await ctx.newPage(); const recErrors = [], recRequests = [];
+  rp.on('pageerror', (e) => recErrors.push(e.message)); rp.on('console', (m) => { if (m.type() === 'error') recErrors.push(m.text()); });
+  rp.on('request', (r) => recRequests.push(r.url()));
+  await rp.goto(URL + query); await rp.waitForSelector('.drop');
+  await rp.getByRole('button', { name: 'Record with the microphone' }).click();
+  await rp.waitForSelector('.recorder.live', { timeout: 10000 }).then(() => ok(`${look}: recording starts (red strip, timer)`), () => fail(`${look}: recording did not start`));
+  const before = recRequests.length; await sleep(2500);
+  const clock = await rp.locator('.rec-time').innerText();
+  await rp.getByRole('button', { name: /^Stop/ }).click();
+  await rp.waitForSelector('canvas.wave', { timeout: 30000 }).then(() => ok(`${look}: the take opens in the waveform (clock showed ${clock})`), () => fail(`${look}: no waveform after recording`));
+  if (!/Recording \d{4}-\d\d-\d\d/.test(await rp.locator('.fname').innerText())) fail(`${look}: recording has no dated name`);
+  if (recRequests.length !== before) fail(`${look}: recording made requests: ` + recRequests.slice(before).join(', '));
+  await rp.getByRole('button', { name: 'Record', exact: true }).waitFor({ timeout: 5000 }).then(() => ok(`${look}: Record is also there once a file is loaded`), () => fail(`${look}: no Record button with a file loaded`));
+  if (recErrors.length) fail(`${look}: errors while recording: ` + recErrors.join(' | '));
+  await ctx.close();
+}
 
 console.log(errors.length ? 'console/page errors:\n' + errors.join('\n') : 'no console or page errors');
 if (errors.length) fail('console errors');

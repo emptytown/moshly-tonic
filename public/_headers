@@ -1,11 +1,11 @@
 # Cloudflare Pages headers. Everything served here is static; there is no API and no analytics.
 
-# The page itself: strict CSP, no eval of any kind.
+# The page itself: strict CSP, no eval of any kind. The microphone is only for the Record button; the sound stays in the page.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://moshly.io
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), interest-cohort=()
   Cache-Control: public, max-age=0, must-revalidate
 
 # Hashed build output never changes under the same name, including the WASM engine.

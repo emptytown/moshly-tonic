@@ -1,0 +1,67 @@
+/** Records from the microphone inside the page. The sound never leaves the browser: it is kept as a Blob and decoded like a dropped file. */
+
+/** Long enough for a song section or a rehearsal take; the analysis only ever reads 60 s of it. */
+export const MAX_RECORD_SECONDS = 300;
+
+export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+
+/** The first container this browser can write (Safari writes MP4/AAC, the others WebM/Opus). */
+export function pickMime(isSupported: (m: string) => boolean = (m) => MediaRecorder.isTypeSupported(m)): string | undefined {
+  return ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(isSupported);
+}
+
+export const extensionOf = (mime: string) => (/mp4|aac/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm');
+
+/** Human message for the ways getUserMedia fails. */
+export function micErrorMessage(e: unknown): string {
+  const name = e instanceof DOMException ? e.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone access was blocked. Allow it in the browser address bar or settings, then try again.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone was found on this device.';
+  if (name === 'NotReadableError') return 'The microphone is in use by another app.';
+  return 'Recording could not start in this browser.';
+}
+
+export interface Recording {
+  /** Seconds recorded so far. */
+  elapsed(): number;
+  /** Current loudness, 0 to 1 (RMS of the last few milliseconds). */
+  level(): number;
+  /** Ends the take and returns the sound. */
+  stop(): Promise<{ blob: Blob; seconds: number; mime: string }>;
+  /** Drops the take. */
+  cancel(): void;
+}
+
+/** Asks for the microphone and starts recording. Echo cancelling, noise suppression and auto gain are off: they would change the music being measured. */
+export async function startRecording(onLimit: () => void): Promise<Recording> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const mime = pickMime();
+  let rec: MediaRecorder;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; }
+  const chunks: Blob[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+
+  const ctx = new AudioContext();
+  const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  const t0 = performance.now();
+  const release = () => { stream.getTracks().forEach((t) => t.stop()); void ctx.close(); clearTimeout(limit); };
+  const limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
+  rec.start(1000);
+
+  return {
+    elapsed: () => (performance.now() - t0) / 1000,
+    level() {
+      analyser.getFloatTimeDomainData(buf);
+      let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
+      return Math.min(1, Math.sqrt(e / buf.length) * 4);
+    },
+    stop: () => new Promise((resolve, reject) => {
+      const seconds = (performance.now() - t0) / 1000, type = rec.mimeType || mime || 'audio/webm';
+      rec.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error('Nothing was recorded.')); };
+      if (rec.state === 'inactive') rec.onstop(new Event('stop')); else rec.stop();
+    }),
+    cancel() { rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); release(); },
+  };
+}

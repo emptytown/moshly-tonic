@@ -39,7 +39,11 @@ export function overviewOf(data: Float32Array, buckets: number) {
 export async function decodeFile(file: File): Promise<Decoded> {
   const problem = validateFile(file);
   if (problem) throw new Error(problem);
-  const buf = await file.arrayBuffer();
+  return decodeBuffer(await file.arrayBuffer(), file.name, file.size);
+}
+
+/** Decodes bytes that are already in memory (a dropped file, or a recording made in the app). */
+export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number): Promise<Decoded> {
   const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice());
   if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
     throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
@@ -48,7 +52,7 @@ export async function decodeFile(file: File): Promise<Decoded> {
   try {
     const audio = await ctx.decodeAudioData(buf);
     if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
-    return { name: file.name, size: file.size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
+    return { name, size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
   } catch (e) {
     if (e instanceof Error && /min long/.test(e.message)) throw e;
     throw new Error('This browser could not decode the file. It may be damaged or use an unsupported codec.');
