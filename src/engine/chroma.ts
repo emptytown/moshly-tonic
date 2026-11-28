@@ -19,6 +19,13 @@ export interface OwnChromaOptions {
   harmonics: number;
   /** Weight given to harmonic h is 1 / h^rolloff. */
   rolloff: number;
+  /**
+   * Partials up to this harmonic of an explained note are removed from the peak list, although only the first `harmonics` score.
+   * Real instruments have more than 8 audible partials; if the 9th..16th stay behind, a later round credits them to a
+   * wrong fundamental (the 9th and 12th partials of C look like harmonics 6 and 8 of G). Default = `harmonics` (no extra
+   * cancellation): 16 removes that leak on synthetic notes but cost one real song's key on the 13-song set (docs/math-audit.md, section 9).
+   */
+  cancelHarmonics: number;
   /** Power applied to peak magnitudes (relative to the strongest peak) before summing: < 1 tames loud peaks. */
   compress: number;
   /** How close, in cents, a peak must be to a harmonic of the candidate to count. */
@@ -48,7 +55,7 @@ export interface OwnChromaOptions {
 export const stiffnessAt = (note: number) => (note < 48 ? 3.3 : note < 72 ? 1 : 4);
 
 export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
-  fftSize: 8192, hop: 4096, harmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
+  fftSize: 8192, hop: 4096, harmonics: 8, cancelHarmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
   peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5, inharmonicity: 0,
 };
 
@@ -98,6 +105,14 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
     chroma[pc] += bestS;
     if (midiHz(bestNote, tuningCents) < o.bassMaxHz) bass[pc] += bestS;
     for (const p of bestMatches) used[p] = 1;
+    // Cancel the partials beyond the scored ones too (see `cancelHarmonics`).
+    const f0 = midiHz(bestNote, tuningCents), B = o.inharmonicity * stiffnessAt(bestNote);
+    for (let h = o.harmonics + 1; h <= o.cancelHarmonics; h++) {
+      const hz = f0 * h * (B > 0 ? Math.sqrt(1 + B * h * h) : 1);
+      if (hz > freqs[freqs.length - 1] * 1.05) break;
+      const p = nearest(freqs, used, hz, tol);
+      if (p >= 0) used[p] = 1;
+    }
   }
   return [chroma, bass];
 }
