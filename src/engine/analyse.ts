@@ -4,6 +4,7 @@ import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from './conformal';
 import { meanChroma, normalise, windowChromas } from './pitch';
 import { integratedLoudness } from './loudness';
 import { estimateTempo } from './tempo';
+import { trackNotes } from './bass';
 import { extractChromaOwn, type OwnChromaOptions } from './chroma';
 import { stepsOf } from './function';
 import { DEFAULT_KEY_OPTIONS, estimateKey, keyPath, type KeyOptions } from './key';
@@ -18,6 +19,8 @@ const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own, conformalQByMode: CONFORMAL_Q_BY_MODE.own };
 
 export interface AnalyseOptions {
+  /** Also return the notes in Hz (trackNotes): a tuner's view of the lowest clear line, for apps that want it. */
+  notes?: boolean;
   /** Name chord sevenths (experimental, off: see addSevenths). */
   sevenths?: boolean;
   /** Longest stretch analysed, seconds (the app's plan limit). */
@@ -171,6 +174,7 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
     },
     chroma: chromaNorm,
     warnings,
+    ...(opts.notes ? { notes: trackNotes(mono, sr) } : {}),
     analysisMs: Date.now() - t0,
   };
   progress('summary', 1);

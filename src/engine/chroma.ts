@@ -8,6 +8,7 @@
  */
 import type { ChromaFeatures } from './types';
 import { estimateTuningCents, type PeakFrame } from './pitch';
+import { trackBass } from './bass';
 import { FFT } from './fft';
 import { spectralPeaks } from './spectral';
 import { blackmanHarris62 } from './window';
@@ -72,6 +73,16 @@ export interface OwnChromaOptions {
   whiten: number;
   /** Leave the bass notes (fundamental below `bassMaxHz`) out of `chroma`, so chroma (treble) and bass are separate evidence. */
   trebleOnly: boolean;
+  /**
+   * Bass line from a time-domain pitch tracker (bass.ts, the way a tuner works) instead of FFT peaks: 0 = off, 1 = the bass chroma
+   * of every frame with a clear low periodicity becomes that one note, 2 = also add that note to the chroma (weight `bassIntoChroma`),
+   * 3 = explain that note's partials first in the frame (no phantom fifth or third from its overtones), then as 1 for the bass chroma.
+   */
+  bassTracker: 0 | 1 | 2 | 3;
+  /** Minimum clarity (1 - YIN dip) for the tracker's note to be trusted. */
+  bassClarity: number;
+  /** With bassTracker 2: the tracked note is added to the frame chroma at this share of the frame's strongest note. */
+  bassIntoChroma: number;
 }
 
 /** Relative string stiffness by MIDI note: about 3x in the bass strings (short, thick) and 4x at the top, 1 in the middle. */
@@ -80,7 +91,7 @@ export const stiffnessAt = (note: number) => (note < 48 ? 3.3 : note < 72 ? 1 : 
 export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
   fftSize: 8192, hop: 4096, harmonics: 8, cancelHarmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
   peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5, inharmonicity: 0,
-  bassFftSize: 0, bassSplitHz: 160, minToleranceCents: 0, toleranceBins: 1, whiten: 0, trebleOnly: false,
+  bassFftSize: 0, bassSplitHz: 160, minToleranceCents: 0, toleranceBins: 1, whiten: 0, trebleOnly: false, bassTracker: 0, bassClarity: 0.6, bassIntoChroma: 0.5,
 };
 
 const midiHz = (m: number, cents: number) => 440 * 2 ** ((m - 69) / 12 + cents / 1200);
@@ -100,7 +111,7 @@ function nearest(freqs: Float64Array, used: Uint8Array, hz: number, tol: number)
 }
 
 /** Pitch-class activations of one frame from its spectral peaks (sorted by frequency). Returns [chroma, bass], both un-normalised. */
-export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCents: number, o: OwnChromaOptions, binHzAt: (hz: number) => number = () => 0): [Float32Array, Float32Array] {
+export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCents: number, o: OwnChromaOptions, binHzAt: (hz: number) => number = () => 0, seedHz = 0): [Float32Array, Float32Array] {
   const chroma = new Float32Array(12), bass = new Float32Array(12);
   if (!freqs.length) return [chroma, bass];
   const tol = (o.toleranceCents / 1200) * Math.LN2;
@@ -114,6 +125,21 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
   const used = new Uint8Array(freqs.length);
   const weight = Array.from({ length: o.harmonics }, (_, i) => 1 / (i + 1) ** o.rolloff);
   let first = 0;
+  // A bass note already known from the time-domain tracker is explained first, at its measured frequency (not the semitone grid)
+  // and with stretched partials: its 3rd and 5th harmonics then cannot be taken for a separate fifth or third.
+  if (seedHz > 0) {
+    const B = o.inharmonicity > 0 ? o.inharmonicity * 3.3 : 3e-4, maxH = Math.max(o.harmonics, o.cancelHarmonics);
+    let sc = 0;
+    for (let h = 1; h <= maxH; h++) {
+      const hz = seedHz * h * Math.sqrt(1 + B * h * h);
+      if (hz > freqs[freqs.length - 1] * 1.05) break;
+      const p = nearest(freqs, used, hz, tolAt(hz));
+      if (p >= 0) { if (h <= o.harmonics) sc += weight[h - 1] * mags[p]; used[p] = 1; }
+    }
+    const pc = ((Math.round(69 + 12 * Math.log2(seedHz / 440) - tuningCents / 100) % 12) + 12) % 12;
+    chroma[pc] += sc; if (seedHz < o.bassMaxHz) bass[pc] += sc;
+    first = sc;
+  }
   for (let round = 0; round < o.maxNotes; round++) {
     let bestS = 0, bestNote = -1;
     let bestMatches: number[] = [];
@@ -130,7 +156,7 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
       if (s > bestS) { bestS = s; bestNote = note; bestMatches = matches; }
     }
     if (bestNote < 0) break;
-    if (round === 0) first = bestS;
+    if (round === 0 && first === 0) first = bestS;
     else if (bestS < o.stopRatio * first) break;
     const pc = ((bestNote % 12) + 12) % 12;
     const isBass = midiHz(bestNote, tuningCents) < o.bassMaxHz;
@@ -203,12 +229,22 @@ export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: n
 
   const tuningCents = o.tune === false ? 0 : estimateTuningCents(peaks.filter((p): p is { f: Float64Array; m: Float64Array } => !!p).map((p): PeakFrame => ({ f: Float32Array.from(p.f), m: Float32Array.from(p.m) })));
   const chroma: Float32Array[] = [], bass: Float32Array[] = [];
+  const track = o.bassTracker ? trackBass(mono, sr, frames, N, { hop: o.hop }) : null;
+  const trusted = (f: number) => { const t = track?.[f]; return t && t.clarity >= o.bassClarity && t.hz > 0 && t.hz <= o.bassMaxHz ? t.hz : 0; };
   for (let f = 0; f < frames; f++) {
     const p = peaks[f];
     if (!p) { chroma.push(new Float32Array(12)); bass.push(new Float32Array(12)); continue; }
-    const [c, b] = explainFrame(p.f, p.m, tuningCents, o, (hz) => (L && hz < split * 1.05 ? sr / L : sr / N));
+    const [c, b] = explainFrame(p.f, p.m, tuningCents, o, (hz) => (L && hz < split * 1.05 ? sr / L : sr / N), o.bassTracker === 3 ? trusted(f) : 0);
     chroma.push(unitMax(c)); bass.push(unitMax(b));
     if (f % 32 === 0) progress(0.6 + (0.4 * f) / frames);
+  }
+  if (track) {
+    track.forEach((t, f) => {
+      if (!trusted(f)) return;
+      const pc = ((Math.round(69 + 12 * Math.log2(t.hz / 440) - tuningCents / 100) % 12) + 12) % 12;
+      const b = new Float32Array(12); b[pc] = 1; bass[f] = b;
+      if (o.bassTracker === 2) chroma[f][pc] = Math.max(chroma[f][pc], o.bassIntoChroma);
+    });
   }
   progress(1);
   return { frameSeconds: o.hop / sr, energy, chroma, bass, tuningCents, centroidHz: centroidDen > 0 ? centroidNum / centroidDen : 0 };

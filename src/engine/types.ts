@@ -27,6 +27,8 @@ export interface AnalysisResult {
   key: KeyResult & { tonic: string; mode: 'major' | 'minor' };
   scales: { compatible: ScaleFit[]; byGoal: GoalSuggestion[]; disclaimer: string };
   outOfScale: { scale: string; notes: OutOfScaleNote[] };
+  /** Notes of the lowest clear line in Hz and cents (a tuner's view); present when the analysis was asked for them. */
+  notes?: import('./bass').NoteEvent[];
   tempo: { bpm: number | null; confidence: number; alternatives: number[]; note: string | null };
   levels: { integratedLufs: number | null; peakDbfs: number; rmsDbfs: number; spectralCentroidHz: number };
   chords: { progression: string[]; spans: ChordSpan[]; confidence: number };

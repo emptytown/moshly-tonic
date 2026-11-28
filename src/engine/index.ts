@@ -10,6 +10,7 @@
 
 // the whole analysis of a region
 export { analyse, ENGINE, OWN_KEY_OPTIONS, type AnalyseOptions } from './analyse';
+export { trackBass, trackNotes, bassBand, yinFrame, DEFAULT_BASS, type BassOptions, type BassFrame, type NoteEvent } from './bass';
 export { estimateTempo, onsetEnvelope, DEFAULT_TEMPO, type TempoOptions, type TempoResult } from './tempo';
 
 // signal processing

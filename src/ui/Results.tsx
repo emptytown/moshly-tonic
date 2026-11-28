@@ -11,6 +11,13 @@ export function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The distinct notes of the line, in order of first appearance, with their median frequency and cents. */
+function summariseNotes(ns: NonNullable<AnalysisResult['notes']>) {
+  const by = new Map<string, { note: string; hz: number; cents: number; count: number }>();
+  for (const n of ns) { const b = by.get(n.note); if (b) b.count++; else by.set(n.note, { note: n.note, hz: n.hz, cents: n.cents, count: 1 }); }
+  return [...by.values()].slice(0, 24);
+}
+
 export function Results({ label, r }: { label: string; r: AnalysisResult }) {
   const top = r.key.candidates[0];
   const ambiguous = r.key.verdict === 'ambiguous';
@@ -74,6 +81,7 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
 
       <div class="card list">
         <div><b>Compatible scales</b>{r.scales.compatible.length ? r.scales.compatible.map((s) => <span class="chip" key={s.id} title={`${pct(s.coverage)} of the detected notes`}>{s.name}</span>) : <span class="muted"> none cover 90% of the notes</span>}</div>
+        {r.notes && r.notes.length > 0 && <div><b>Notes played (lowest clear line)</b>{summariseNotes(r.notes).map((n) => <span class="chip" key={n.note} title={`${n.count}× · ${n.hz.toFixed(1)} Hz · ${n.cents >= 0 ? '+' : ''}${n.cents} cents from A = 440`}>{n.note} <span class="muted">{n.hz.toFixed(1)} Hz {n.cents >= 0 ? '+' : ''}{n.cents}¢</span></span>)}</div>}
         <div><b>Chords (estimated)</b>{r.chords.progression.length ? r.chords.progression.map((c, i) => <span class="chip" key={i}>{c}</span>) : <span class="muted"> none detected</span>}<span class="muted"> {pct(r.chords.confidence)} of the time covered</span></div>
         <div><b>Notes outside {r.outOfScale.scale}</b>{r.outOfScale.notes.length ? r.outOfScale.notes.map((n) => <span class="chip warn" key={n.note}>{n.note} {pct(n.share)}</span>) : <span class="muted"> none above 5%</span>}</div>
         <div><b>Camelot</b><span class="chip accent">{r.paths.camelot}</span>{r.paths.compatible.map((c) => <span class="chip" key={c.code} title={c.why}>{c.code} · {c.key}</span>)}</div>

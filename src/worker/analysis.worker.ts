@@ -13,7 +13,7 @@ const post = (m: WorkerResponse) => (self as unknown as Worker).postMessage(m);
 self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const { id, input } = ev.data;
   try {
-    const result = analyse(input, (stage, fraction) => post({ id, type: 'progress', stage, fraction }));
+    const result = analyse(input, (stage, fraction) => post({ id, type: 'progress', stage, fraction }), { notes: true });
     post({ id, type: 'result', result });
   } catch (e) {
     post({ id, type: 'error', message: e instanceof Error ? e.message : String(e) });
