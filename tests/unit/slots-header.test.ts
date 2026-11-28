@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sniffHeader } from '../../src/audio/header';
 import { validateFile } from '../../src/audio/decode';
-import { addSlot, clampRegion, fmtTime, removeSlot, renameSlot, updateSlot } from '../../src/state/slots';
+import { addSlot, clampRegion, fmtTime, loadSlots, removeSlot, renameSlot, shiftRegion, updateSlot } from '../../src/state/slots';
 
 describe('slots', () => {
   it('stores at most 4 selections, or fewer when a smaller cap is given (2 in the Simplified look)', () => {
@@ -31,6 +31,28 @@ describe('slots', () => {
     expect(clampRegion({ start: 9, end: 4 }, 100)).toEqual({ start: 4, end: 9 });
   });
   it('formats times', () => { expect(fmtTime(74)).toBe('1:14.0'); expect(fmtTime(6, 0)).toBe('0:06'); });
+  it('never prints 60 seconds, and survives bad numbers', () => {
+    expect(fmtTime(59.96)).toBe('1:00.0');
+    expect(fmtTime(59.6, 0)).toBe('1:00');
+    expect(fmtTime(119.99, 1)).toBe('2:00.0');
+    expect(fmtTime(NaN)).toBe('0:00.0');
+    expect(fmtTime(-1, 0)).toBe('0:00');
+  });
+  it('moves a region without shrinking it at the edges of the file', () => {
+    expect(shiftRegion({ start: 0, end: 5 }, -0.1, 100)).toEqual({ start: 0, end: 5 });
+    expect(shiftRegion({ start: 95, end: 100 }, 1, 100)).toEqual({ start: 95, end: 100 });
+    const r = shiftRegion({ start: 10, end: 15 }, 0.5, 100);
+    expect(r.start).toBeCloseTo(10.5, 9); expect(r.end).toBeCloseTo(15.5, 9);
+  });
+  it('loads only well-formed stored slots and repairs missing names', () => {
+    const store: Record<string, string> = {};
+    (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    store.k = JSON.stringify([{ id: 'a', start: 1, end: 4 }, { id: 'b', name: 'Hook', start: 5, end: 2 }, { id: 'c', name: 'Neg', start: -1, end: 3 }, { id: 'd', name: 'Ok', start: 0, end: 2 }, null]);
+    expect(loadSlots('k')).toEqual([{ id: 'a', name: 'Selection 1', start: 1, end: 4 }, { id: 'd', name: 'Ok', start: 0, end: 2 }]);
+    expect(loadSlots('missing')).toEqual([]);
+    delete (globalThis as any).localStorage;
+    expect(loadSlots('k')).toEqual([]);
+  });
 });
 
 describe('file validation', () => {

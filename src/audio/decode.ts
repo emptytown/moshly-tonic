@@ -57,7 +57,7 @@ export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number)
     if (e instanceof Error && /min long/.test(e.message)) throw e;
     throw new Error('This browser could not decode the file. It may be damaged or use an unsupported codec.');
   } finally {
-    void ctx.close();
+    ctx.close().catch(() => {});
   }
 }
 
