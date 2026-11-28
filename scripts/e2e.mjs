@@ -74,6 +74,7 @@ if (!run.newRequests.some((u) => u.endsWith('.wasm'))) fail('WASM was not fetche
 /* ---- 2. second analysis: zero requests ---- */
 await selectRegion(0.2, 0.6);
 run = await analyseSelection();
+if (await page.locator('section.teaser').count() === 1 && await page.locator('section.explorer').count() === 0) ok('Simplified: Explorer shows only as a teaser'); else fail('free plan shows the Explorer');
 if (run.newRequests.length) fail('second analysis made requests: ' + run.newRequests.join(', ')); else ok('second analysis: 0 network requests');
 if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
 
@@ -100,8 +101,23 @@ await solo.waitForSelector('canvas.wave', { timeout: 30000 });
 await solo.getByRole('button', { name: /^Complicated/ }).click();
 if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true' && (await solo.locator('.notice').count()) === 0) ok('solo plan: Complicated switches on, no upgrade note'); else fail('solo plan could not switch');
 await solo.waitForFunction(() => !document.body.innerText.includes('Rendering the spectrum'), null, { timeout: 30000 }).then(() => ok('spectrogram finished rendering'), () => fail('spectrogram never finished'));
-if (shots) await solo.locator('section.audio').screenshot({ path: path.join(shots, 'complicated.png') });
+const soloDrag = async (a, c) => { const bx = await solo.locator('canvas.wave').boundingBox(); await solo.mouse.move(bx.x + bx.width * a, bx.y + 120); await solo.mouse.down(); await solo.mouse.move(bx.x + bx.width * ((a + c) / 2), bx.y + 120, { steps: 3 }); await solo.mouse.move(bx.x + bx.width * c, bx.y + 120, { steps: 3 }); await solo.mouse.up(); };
+for (let i = 0; i < 4; i++) { await soloDrag(0.05 + i * 0.22, 0.2 + i * 0.22); await solo.getByRole('button', { name: /^Save to slot/ }).click(); }
+if (((await solo.locator('.slots').innerText()).match(/Selection \d/g) ?? []).length === 4) ok('Complicated: 4 selections saved'); else fail('solo did not get 4 slots');
+await soloDrag(0.02, 0.04);
+if (await solo.getByRole('button', { name: 'All 4 slots used' }).isDisabled()) ok('Complicated: a 5th selection is blocked'); else fail('5th slot allowed');
+await solo.getByRole('button', { name: /^Analyse all saved/ }).click();
+await solo.waitForSelector('section.explorer', { timeout: 120000 }).then(() => ok('Explorer appears with the Complicated look'), () => fail('no Explorer'));
+if ((await solo.locator('.piano .pc').count()) === 12) ok('Explorer shows the 12 notes'); else fail('piano malformed');
+await solo.getByRole('button', { name: 'Dark', exact: true }).click();
+if (/phrygian|natural minor|harmonic/i.test(await solo.locator('section.explorer').innerText())) ok('Explorer proposes a scale for the Dark mood'); else fail('no scale text');
+await solo.getByRole('button', { name: /^Play / }).first().click();
+await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 4000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
+await solo.getByRole('button', { name: /^Stop / }).first().click();
+if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullPage: true });
 await solo.close();
+/* free plan: the Explorer is a teaser */
+
 
 /* ---- 3. zoom, pan and 3 slots ---- */
 await page.locator('canvas.wave').hover();
@@ -109,19 +125,19 @@ await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page
 const zoomLabel = await page.locator('text=/Zoom [0-9.]+×/').first().innerText();
 if (!/Zoom 1\.0×/.test(zoomLabel)) ok(`ctrl+wheel zoom works (${zoomLabel})`); else fail('ctrl+wheel did not zoom');
 await page.getByRole('button', { name: 'Fit' }).click();
-for (let i = 0; i < 3; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot|^All 3 slots/ }).click(); }
+for (let i = 0; i < 2; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot|^All 3 slots/ }).click(); }
 const slotText = await page.locator('.slots').innerText();
-if ((slotText.match(/Selection \d/g) ?? []).length === 3) ok('3 selections saved'); else fail('slots: ' + slotText);
+if ((slotText.match(/Selection \d/g) ?? []).length === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
-if (await page.getByRole('button', { name: 'All 3 slots used' }).isDisabled()) ok('4th save is blocked'); else fail('4th slot was allowed');
+if (await page.getByRole('button', { name: 'All 2 slots used' }).isDisabled()) ok('Simplified: a 3rd selection is blocked'); else fail('3rd slot was allowed');
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
 await page.reload(); await drop('sine-440.wav');
-if ((await page.locator('.slots').innerText()).match(/Selection \d/g)?.length === 3) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
+if ((await page.locator('.slots').innerText()).match(/Selection \d/g)?.length === 2) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
 await page.getByRole('button', { name: /Analyse all saved/ }).click();
-await page.waitForFunction(() => document.querySelectorAll('.tabs [role=tab]').length === 3, null, { timeout: 120000 });
-ok('Analyse all saved produced 3 result tabs');
+await page.waitForFunction(() => document.querySelectorAll('.tabs [role=tab]').length === 2, null, { timeout: 120000 });
+ok('Analyse all saved produced 2 result tabs');
 if (shots) await page.screenshot({ path: path.join(shots, 'loaded-3-slots.png'), fullPage: true });
 
 /* ---- 4. other fixtures ---- */

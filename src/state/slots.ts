@@ -17,10 +17,10 @@ export function clampRegion(r: Region, duration: number, anchor: 'start' | 'end'
   return { start, end };
 }
 
-export const isFull = (slots: Slot[]) => slots.length >= MAX_SLOTS;
+export const isFull = (slots: Slot[], cap = MAX_SLOTS) => slots.length >= cap;
 
-export function addSlot(slots: Slot[], r: Region, name?: string): Slot[] {
-  if (isFull(slots)) throw new Error(`All ${MAX_SLOTS} slots are in use. Delete one first.`);
+export function addSlot(slots: Slot[], r: Region, name?: string, cap = MAX_SLOTS): Slot[] {
+  if (isFull(slots, cap)) throw new Error(`All ${cap} slots are in use. Delete one first.`);
   const used = new Set(slots.map((s) => s.name));
   let n = 1;
   while (used.has(`Selection ${n}`)) n++;

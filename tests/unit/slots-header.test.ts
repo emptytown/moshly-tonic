@@ -4,12 +4,14 @@ import { validateFile } from '../../src/audio/decode';
 import { addSlot, clampRegion, fmtTime, removeSlot, renameSlot, updateSlot } from '../../src/state/slots';
 
 describe('slots', () => {
-  it('stores at most 3 selections', () => {
+  it('stores at most 4 selections, or fewer when a smaller cap is given (2 in the Simplified look)', () => {
     let s = addSlot([], { start: 0, end: 5 });
     s = addSlot(s, { start: 5, end: 9 });
     s = addSlot(s, { start: 9, end: 12 });
-    expect(s.map((x) => x.name)).toEqual(['Selection 1', 'Selection 2', 'Selection 3']);
-    expect(() => addSlot(s, { start: 1, end: 2 })).toThrow(/All 3 slots/);
+    s = addSlot(s, { start: 12, end: 14 });
+    expect(s.map((x) => x.name)).toEqual(['Selection 1', 'Selection 2', 'Selection 3', 'Selection 4']);
+    expect(() => addSlot(s, { start: 1, end: 2 })).toThrow(/All 4 slots/);
+    expect(() => addSlot(s.slice(0, 2), { start: 1, end: 2 }, undefined, 2)).toThrow(/All 2 slots/);
   });
   it('reuses the lowest free name after a delete, and can rename and update', () => {
     let s = addSlot(addSlot([], { start: 0, end: 5 }), { start: 5, end: 9 });

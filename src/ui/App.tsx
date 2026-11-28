@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { MAX_ANALYSIS_SECONDS, MAX_SLOTS } from '../analysis/constants';
+import { MAX_ANALYSIS_SECONDS, SLOTS_COMPLEX, SLOTS_SIMPLE } from '../analysis/constants';
 import type { AnalysisResult, Stage } from '../analysis/types';
 import { decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
 import { runAnalysis } from '../audio/runner';
@@ -8,6 +8,7 @@ import {
 } from '../state/slots';
 import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look } from '../state/plan';
+import { Explorer } from './Explorer';
 import { Results, download } from './Results';
 import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
 
@@ -110,20 +111,22 @@ export function App() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(null); }
   }
-  async function analyseAll() { for (const [i, s] of slots.entries()) { await analyse(s, `${s.name}`); void i; } }
+  async function analyseAll() { for (const [i, s] of shown.entries()) { await analyse(s, `${s.name}`); void i; } }
 
   const saveDraft = () => {
     if (!draft) return;
     try {
       if (editingId) setSlots((s) => updateSlot(s, editingId, draft));
-      else setSlots((s) => addSlot(s, draft));
+      else setSlots((s) => addSlot(s, draft, undefined, cap));
       setDraft(null); setEditingId(null);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   const editSlot = (s: Slot) => { setDraft({ start: s.start, end: s.end }); setEditingId(s.id); };
   const zoom = (f: number) => { const mid = (view.start + view.end) / 2, span = (view.end - view.start) * f; setView(clampView({ start: mid - span / 2, end: mid + span / 2 }, dec!.duration)); };
   const zoomLevel = dec ? dec.duration / (view.end - view.start) : 1;
-  const firstFree = slots.length + 1;
+  const cap = look === 'complex' ? SLOTS_COMPLEX : SLOTS_SIMPLE;
+  const shown = useMemo(() => slots.slice(0, cap), [slots, cap]);
+  const firstFree = shown.length + 1;
   const wholeRegion: Region = { start: 0, end: dec ? Math.min(dec.duration, MAX_ANALYSIS_SECONDS) : 0 };
   const onDragOver = (e: DragEvent) => { e.preventDefault(); setOver(true); };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void load(e.dataTransfer?.files?.[0]); };
@@ -154,7 +157,7 @@ export function App() {
 
         {dec && (
           <>
-            <div class="title"><h1>Pick what to analyse</h1><p>Drag on the waveform to select a region. Save up to {MAX_SLOTS} selections, then analyse any of them or all together. Selections are limited to {MAX_ANALYSIS_SECONDS} s on the free plan.</p></div>
+            <div class="title"><h1>Pick what to analyse</h1><p>Drag on the waveform to select a region. Save up to {cap} selections, then analyse any of them or all together. Selections are limited to {MAX_ANALYSIS_SECONDS} s on the free plan.</p></div>
             <section class="card audio">
               <div class="row between wrap gap">
                 <div><b class="fname" title={dec.name}>{dec.name}</b><div class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'} · {(dec.size / 1048576).toFixed(1)} MB</div></div>
@@ -168,9 +171,9 @@ export function App() {
               </div>
               {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform) is part of the Solo plan and above. <a href="https://moshly.io" rel="noopener">See plans</a></p>}
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
-              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
+              <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
-              <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={slots} draft={draft} view={view} onView={setView} />
+              <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
               <div class="row between wrap gap tools">
                 <div class="row gap center">
                   <button class="play" onClick={play} aria-label={playing ? 'Stop' : 'Play'}>{playing ? '■' : '▶'}</button>
@@ -184,10 +187,10 @@ export function App() {
               </div>
 
               <hr />
-              <div class="row between"><h3>SAVED SELECTIONS · {slots.length} OF {MAX_SLOTS}</h3><span class="muted">Saved in this browser only. Time ranges, never audio.</span></div>
-              <div class="slots">
-                {Array.from({ length: MAX_SLOTS }, (_, i) => {
-                  const s = slots[i];
+              <div class="row between"><h3>SAVED SELECTIONS · {shown.length} OF {cap}</h3><span class="muted">Saved in this browser only. Time ranges, never audio.</span></div>
+              <div class="slots" style={{ '--n': cap }}>
+                {Array.from({ length: cap }, (_, i) => {
+                  const s = shown[i];
                   if (!s) return <div class="slot empty" key={i}><b>Slot {i + 1} · empty</b><span class="muted">Drag on the waveform, then save it here.</span></div>;
                   return (
                     <div class={`slot ${editingId === s.id ? 'active' : ''}`} key={s.id} style={{ '--c': SLOT_COLORS[i] }}>
@@ -207,8 +210,8 @@ export function App() {
               <div class="row between wrap gap actions">
                 <div class="muted">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s limit<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet. Drag on the waveform to make one.'}</div>
                 <div class="row gap wrap">
-                  <button class="btn" disabled={!draft || (!editingId && isFull(slots))} onClick={saveDraft}>{editingId ? 'Update slot' : isFull(slots) ? 'All 3 slots used' : `Save to slot ${firstFree}`}</button>
-                  <button class="btn" disabled={slots.length === 0 || !!busy} onClick={() => void analyseAll()}>Analyse all saved ({slots.length})</button>
+                  <button class="btn" disabled={!draft || (!editingId && isFull(shown, cap))} onClick={saveDraft}>{editingId ? 'Update slot' : isFull(shown, cap) ? `All ${cap} slots used` : `Save to slot ${firstFree}`}</button>
+                  <button class="btn" disabled={shown.length === 0 || !!busy} onClick={() => void analyseAll()}>Analyse all saved ({shown.length})</button>
                   <button class="btn" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')}>Analyse whole file{dec.duration > MAX_ANALYSIS_SECONDS ? ' (first 60 s)' : ''}</button>
                   <button class="btn primary" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection</button>
                 </div>
@@ -221,6 +224,9 @@ export function App() {
                 <div class="tabs" role="tablist">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} class={i === tab ? 'on' : ''} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}
                   {entries.length > 1 && <button class="btn sm" onClick={() => download(`${dec.name.replace(/\.[^.]+$/, '')}.tonic.json`, { schema: 'tonic.export/1', results: entries.map((e) => ({ label: e.label, ...e.result })) })}>Export all JSON</button>}</div>
                 <Results label={entries[tab].label} r={entries[tab].result} />
+                {look === 'complex'
+                  ? <Explorer r={entries[tab].result} />
+                  : <section class="card teaser"><div><h3>EXPLORER</h3><p class="muted">Choose a mood and get the notes of the scale, chords, progressions you can hear, tempo and delay ideas, and 4 saved selections instead of 2.</p></div><button class="btn" onClick={() => chooseLook('complex')}>Try the Complicated look <span class="lock">Solo+</span></button></section>}
               </>
             )}
             <p class="muted">Your audio stays on this device. Nothing is sent to a server.</p>

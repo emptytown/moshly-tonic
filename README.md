@@ -11,6 +11,24 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
   BPM, integrated LUFS, peak, RMS, spectral centroid, estimated chords, notes outside the scale, Camelot neighbours and transpositions.
 - **Export** the full result as JSON (generated in the browser, never served as a static file).
 
+## Looks and plans
+
+Same interface, two amounts of information. The look is a toggle on the waveform card.
+
+| | **Simplified** (free) | **Complicated** (Solo plan and above) |
+|---|---|---|
+| Saved selections per file | 2 | 4 |
+| Waveform | luminous envelope, one colour | + colour that follows the brightness of the sound, spectrogram behind it, time grid, frequency scale (100 Hz, 1 kHz, 10 kHz), duration on every selection |
+| Explorer | a teaser | choose a mood: scale, the notes to lean on (tonic, stable, colour), chords of the scale, progressions you can hear, tempo range for the mood compared with your BPM, loop lengths, delay times, Camelot and related keys |
+
+Results of the analysis are the same in both looks. Plans use the Moshly names (free, solo, collective, business, major; god and semi_god count as major).
+**The gate is client-side**: the app is static, so anyone who edits the page can switch the look on. It is a product nudge, not security. Until the Moshly shell or SSO hands the app a verified plan
+(the hub's SSO verify returns `user.plan`), the app runs as free; on localhost and Pages previews `?plan=solo` unlocks Complicated for testing.
+
+The Explorer's moods are **stylistic conventions from common practice** (which scale, which chords, which tempo range people usually associate with a mood), written by hand in
+`src/music/explorer.ts`. They are not learned from data and not validated against listeners. Chord names and Roman numerals are computed from semitone offsets, never typed, and are unit-tested.
+When the key is ambiguous (A minor / C major), the Explorer lets you choose the home key from the conformal set.
+
 ## Load and privacy rules
 
 | Rule | How it is met |

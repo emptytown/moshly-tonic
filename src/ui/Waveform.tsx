@@ -5,7 +5,7 @@ import type { Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
 import { clampRegion, fmtTime, regionSeconds, type Region, type Slot } from '../state/slots';
 
-export const SLOT_COLORS = ['#6B5CFF', '#C026D3', '#00E5FF'];
+export const SLOT_COLORS = ['#6B5CFF', '#C026D3', '#00E5FF', '#FBBF24'];
 const DRAFT = '#E6E7EB';
 const TOP = 30; // lane for region labels
 
@@ -108,8 +108,9 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (let i = n - 1; i >= 0; i--) core.lineTo(i * STEP, mid - shape(loS[i]) * amp * 0.42);
     core.closePath();
     const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const A = t < 0.5 ? [124, 109, 255] : [192, 38, 211], B = t < 0.5 ? [192, 38, 211] : [0, 229, 255]; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
-    const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(brS[i], a)); return gr; };
-    const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: SLOT_COLORS[i % 3] }));
+    // Colour that follows the brightness of the sound is information, so it belongs to the Complicated look; Simplified keeps one hue.
+    const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(complex ? brS[i] : 0.03, a)); return gr; };
+    const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: SLOT_COLORS[i % SLOT_COLORS.length] }));
     g.shadowColor = 'rgba(140,120,255,0.55)'; g.shadowBlur = 14;
     g.fillStyle = hGrad(complex && spectroCanvas ? 0.34 : 0.5); g.fill(outline);
     g.shadowBlur = 0;
@@ -130,7 +131,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.fillStyle = fg; g.fillText(text, lx + 10, 14.5);
     };
     for (const [i, s] of slots.entries()) {
-      const c = SLOT_COLORS[i % 3], x0 = x(s.start), x1 = x(s.end);
+      const c = SLOT_COLORS[i % SLOT_COLORS.length], x0 = x(s.start), x1 = x(s.end);
       if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, '#0E0F14'); continue; }
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
@@ -138,7 +139,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, '#0E0F14');
     }
     if (draft) {
-      const c = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % 3] : DRAFT;
+      const c = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % SLOT_COLORS.length] : DRAFT;
       const x0 = x(draft.start), x1 = x(draft.end);
       const vg2 = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg2.addColorStop(0, c + '3a'); vg2.addColorStop(1, c + '10');
       g.fillStyle = vg2; g.fillRect(x0, bodyY, x1 - x0, bodyH);
@@ -249,7 +250,7 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
     const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.fillStyle = '#141624'; g.beginPath(); g.roundRect(0, 0, w, h, 6); g.fill();
     const x = (t: number) => (t / duration) * w;
-    for (const [i, s] of latest.current.slots.entries()) { g.fillStyle = SLOT_COLORS[i % 3] + '59'; g.fillRect(x(s.start), 0, Math.max(2, x(s.end) - x(s.start)), h); }
+    for (const [i, s] of latest.current.slots.entries()) { g.fillStyle = SLOT_COLORS[i % SLOT_COLORS.length] + '59'; g.fillRect(x(s.start), 0, Math.max(2, x(s.end) - x(s.start)), h); }
     if (latest.current.draft) { g.fillStyle = '#E6E7EB40'; g.fillRect(x(latest.current.draft.start), 0, Math.max(2, x(latest.current.draft.end) - x(latest.current.draft.start)), h); }
     // Same language as the main display: a smooth filled envelope with a soft violet-to-cyan wash.
     const env = new Path2D(), steps = Math.ceil(w / 2);

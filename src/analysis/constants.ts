@@ -6,6 +6,9 @@ export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Longest file we will decode: decoded PCM is ~21 MB per minute for stereo at 44.1 kHz. */
 export const MAX_DECODE_SECONDS = 10 * 60;
 export const ACCEPTED_EXTENSIONS = ['wav', 'mp3', 'flac', 'ogg'] as const;
-export const MAX_SLOTS = 3;
+/** Saved selections per file: 2 in the Simplified look, 4 in the Complicated look (Solo plan and above). MAX_SLOTS is what may be stored. */
+export const SLOTS_SIMPLE = 2;
+export const SLOTS_COMPLEX = 4;
+export const MAX_SLOTS = SLOTS_COMPLEX;
 export const FRAME_SIZE = 4096;
 export const HOP_SIZE = 2048;
