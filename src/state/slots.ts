@@ -17,6 +17,13 @@ export function clampRegion(r: Region, duration: number, anchor: 'start' | 'end'
   return { start, end };
 }
 
+/** Moves a region by `delta` seconds without changing its length: at the edge of the file it stops instead of shrinking. */
+export function shiftRegion(r: Region, delta: number, duration: number): Region {
+  const len = r.end - r.start;
+  const start = Math.max(0, Math.min(Math.max(0, duration - len), r.start + delta));
+  return { start, end: start + len };
+}
+
 export const isFull = (slots: Slot[], cap = MAX_SLOTS) => slots.length >= cap;
 
 export function addSlot(slots: Slot[], r: Region, name?: string, cap = MAX_SLOTS): Slot[] {
@@ -36,9 +43,12 @@ export const fingerprint = (name: string, size: number, duration: number) => `to
 export function loadSlots(key: string): Slot[] {
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(raw)
-      ? raw.filter((s) => s && typeof s.id === 'string' && Number.isFinite(s.start) && Number.isFinite(s.end)).slice(0, MAX_SLOTS)
-      : [];
+    if (!Array.isArray(raw)) return [];
+    // Stored text is not trusted: a hand-edited or older entry must not break the page (missing name) or draw backwards.
+    return raw
+      .filter((s) => s && typeof s.id === 'string' && Number.isFinite(s.start) && Number.isFinite(s.end) && s.start >= 0 && s.end > s.start)
+      .slice(0, MAX_SLOTS)
+      .map((s, i) => ({ id: s.id, name: typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 40) : `Selection ${i + 1}`, start: s.start, end: s.end }));
   } catch { return []; }
 }
 export function saveSlots(key: string, slots: Slot[]): void {
@@ -46,6 +56,9 @@ export function saveSlots(key: string, slots: Slot[]): void {
 }
 
 export const fmtTime = (t: number, decimals = 1) => {
-  const m = Math.floor(t / 60);
-  return `${m}:${(t - m * 60).toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`;
+  if (!Number.isFinite(t) || t < 0) t = 0;
+  // Round first, then split: 59.96 s must read 1:00.0, not 0:60.0.
+  const unit = 10 ** decimals, r = Math.round(t * unit) / unit;
+  const m = Math.floor(r / 60);
+  return `${m}:${(r - m * 60).toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`;
 };

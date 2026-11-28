@@ -3,7 +3,7 @@ import { minMax } from '../audio/decode';
 import { spectrogramPixels, type Spectrogram } from '../engine/spectrogram';
 import type { Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
-import { clampRegion, fmtTime, regionSeconds, type Region, type Slot } from '../state/slots';
+import { clampRegion, fmtTime, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
 
 export const SLOT_COLORS = ['#6B5CFF', '#C026D3', '#00E5FF', '#FBBF24'];
 const DRAFT = '#E6E7EB';
@@ -55,6 +55,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const complex = look === 'complex';
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth, h = c.clientHeight;
+    if (!(w > 0 && h > 0)) return; // hidden or collapsed: nothing to draw (and NaN gradient stops would throw)
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     const g = c.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -225,7 +226,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const d = latest.current.draft; if (!d) return;
     const step = e.shiftKey ? 1 : 0.1; const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return; e.preventDefault();
-    if (e.altKey) setDraft({ start: d.start, end: d.end + dir * step }, 'end'); else setDraft({ start: d.start + dir * step, end: d.end + dir * step }, 'end');
+    if (e.altKey) setDraft({ start: d.start, end: d.end + dir * step }, 'end'); else onDraft(shiftRegion(d, dir * step, duration));
   };
 
   return (
@@ -246,6 +247,7 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
   const draw = () => {
     const c = ref.current; if (!c) return;
     const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    if (!(w > 0 && h > 0)) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.fillStyle = '#141624'; g.beginPath(); g.roundRect(0, 0, w, h, 6); g.fill();
