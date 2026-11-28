@@ -89,6 +89,20 @@ await page.waitForSelector('button[aria-label=Play]', { timeout: 5000 }).then(()
 await page.mouse.dblclick(wbox.x + wbox.width * 0.9, wbox.y + 120);
 await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('double tap outside any selection clears the draft'), () => fail('draft was not cleared'));
 
+/* ---- 2c. Simplified / Complicated: the paid look is locked on the free plan and unlocks with ?plan=solo (dev and preview hosts only) ---- */
+await page.getByRole('button', { name: /^Complicated/ }).click();
+await page.waitForSelector('.notice', { timeout: 5000 }).then(() => ok('free plan: Complicated shows the upgrade note'), () => fail('no upgrade note'));
+if (await page.getByRole('button', { name: 'Simplified' }).getAttribute('aria-pressed') === 'true') ok('free plan stays on Simplified'); else fail('free plan switched to Complicated');
+const solo = await browser.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
+await solo.goto(URL + '?plan=solo');
+await solo.setInputFiles('input[type=file]', path.join(fixtures, 'c-major-chord.wav'));
+await solo.waitForSelector('canvas.wave', { timeout: 30000 });
+await solo.getByRole('button', { name: /^Complicated/ }).click();
+if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true' && (await solo.locator('.notice').count()) === 0) ok('solo plan: Complicated switches on, no upgrade note'); else fail('solo plan could not switch');
+await solo.waitForFunction(() => !document.body.innerText.includes('Rendering the spectrum'), null, { timeout: 30000 }).then(() => ok('spectrogram finished rendering'), () => fail('spectrogram never finished'));
+if (shots) await solo.locator('section.audio').screenshot({ path: path.join(shots, 'complicated.png') });
+await solo.close();
+
 /* ---- 3. zoom, pan and 3 slots ---- */
 await page.locator('canvas.wave').hover();
 await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page.keyboard.up('Control');

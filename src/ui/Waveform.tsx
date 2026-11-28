@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { minMax } from '../audio/decode';
+import { spectrogramPixels, type Spectrogram } from '../engine/spectrogram';
+import type { Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
 import { clampRegion, fmtTime, regionSeconds, type Region, type Slot } from '../state/slots';
 
@@ -20,6 +22,9 @@ interface Props {
   onSeek(t: number): void;
   /** Double tap / double click at time t. The parent decides: play the selection under it, or clear. */
   onDoubleTap(t: number): void;
+  /** Simplified: the luminous envelope on its own. Complicated: the same, plus the spectrogram behind it and a grid. */
+  look: Look;
+  spectro: Spectrogram | null;
 }
 
 const MIN_SPAN = 1;
@@ -31,16 +36,23 @@ export function clampView(v: View, duration: number): View {
 
 type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch';
 
-export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap }: Props) {
+export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, look, spectro }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ audio, slots, draft, editingId, playhead, view });
-  latest.current = { audio, slots, draft, editingId, playhead, view };
+  const spectroCanvas = useMemo(() => {
+    if (!spectro) return null;
+    const c = document.createElement('canvas'); c.width = spectro.cols; c.height = spectro.bands;
+    c.getContext('2d')!.putImageData(new ImageData(spectrogramPixels(spectro), spectro.cols, spectro.bands), 0, 0);
+    return c;
+  }, [spectro]);
+  const latest = useRef({ audio, slots, draft, editingId, playhead, view, look, spectroCanvas });
+  latest.current = { audio, slots, draft, editingId, playhead, view, look, spectroCanvas };
   const duration = audio.duration;
 
   const draw = () => {
     const c = canvas.current;
     if (!c) return;
-    const { slots, draft, editingId, playhead, view } = latest.current;
+    const { slots, draft, editingId, playhead, view, look, spectroCanvas } = latest.current;
+    const complex = look === 'complex';
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth, h = c.clientHeight;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -55,11 +67,23 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     g.fillStyle = bg; g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.fill();
     g.save(); g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.clip();
     const mid = bodyY + bodyH / 2;
+    if (complex && spectroCanvas) {
+      const dur = latest.current.audio.duration, sx = (view.start / dur) * spectroCanvas.width, sw = Math.max(1, ((view.end - view.start) / dur) * spectroCanvas.width);
+      g.imageSmoothingEnabled = true; g.globalAlpha = 0.85; g.drawImage(spectroCanvas, sx, 0, sw, spectroCanvas.height, 0, bodyY, w, bodyH); g.globalAlpha = 1;
+    }
+    if (complex && spectroCanvas) {
+      g.font = '500 10px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
+      for (const hz of [100, 1000, 10000]) {
+        const yy = bodyY + bodyH * (1 - Math.log(hz / 40) / Math.log(16000 / 40));
+        g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(34, Math.round(yy) + 0.5); g.lineTo(w, Math.round(yy) + 0.5); g.stroke();
+        g.fillStyle = 'rgba(230,231,235,0.55)'; g.fillText(hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`, 8, yy - 7);
+      }
+    }
     g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.05)';
-    for (const f of [0, -0.5, 0.5]) { const yy = Math.round(mid + f * bodyH * 0.92) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
+    if (complex) for (const f of [0, -0.5, 0.5]) { const yy = Math.round(mid + f * bodyH * 0.92) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
     const niceStep = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((st) => st * pxs >= 90) ?? 600;
     g.strokeStyle = 'rgba(255,255,255,0.035)';
-    for (let t = Math.ceil(view.start / niceStep) * niceStep; t < view.end; t += niceStep) { const xx = Math.round(x(t)) + 0.5; g.beginPath(); g.moveTo(xx, bodyY); g.lineTo(xx, bodyY + bodyH); g.stroke(); }
+    if (complex) for (let t = Math.ceil(view.start / niceStep) * niceStep; t < view.end; t += niceStep) { const xx = Math.round(x(t)) + 0.5; g.beginPath(); g.moveTo(xx, bodyY); g.lineTo(xx, bodyY + bodyH); g.stroke(); }
 
     // Envelope, one column per 2 px: smooth min/max shape coloured by brightness (zero-crossing rate: bassy = violet, bright = cyan).
     const data = latest.current.audio.getChannelData(0), sr = latest.current.audio.sampleRate;
@@ -87,7 +111,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(brS[i], a)); return gr; };
     const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: SLOT_COLORS[i % 3] }));
     g.shadowColor = 'rgba(140,120,255,0.55)'; g.shadowBlur = 14;
-    g.fillStyle = hGrad(0.5); g.fill(outline);
+    g.fillStyle = hGrad(complex && spectroCanvas ? 0.34 : 0.5); g.fill(outline);
     g.shadowBlur = 0;
     g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill(core);
     g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
@@ -111,7 +135,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
-      if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}`, '#0E0F14');
+      if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, '#0E0F14');
     }
     if (draft) {
       const c = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % 3] : DRAFT;
@@ -120,7 +144,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.fillStyle = vg2; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.save(); g.shadowColor = c; g.shadowBlur = 10; g.strokeStyle = c; g.lineWidth = 1.5; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2); g.restore();
       for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 0.75, mid - 10, 1.5, 20); }
-      label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)} · ${regionSeconds(draft).toFixed(1)} s`, '#0E0F14');
+      label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)}${complex ? ` · ${regionSeconds(draft).toFixed(1)} s` : ''}`, '#0E0F14');
     }
     if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = 'rgba(230,231,235,0.9)'; g.shadowBlur = 8; g.fillStyle = '#F2F3F7'; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
   };

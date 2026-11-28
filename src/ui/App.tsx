@@ -6,6 +6,8 @@ import { runAnalysis } from '../audio/runner';
 import {
   addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
+import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
+import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look } from '../state/plan';
 import { Results, download } from './Results';
 import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
 
@@ -26,6 +28,11 @@ export function App() {
   const [busy, setBusy] = useState<{ label: string; stage: Stage; fraction: number } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tab, setTab] = useState(0);
+  const plan = useMemo(() => getPlan(), []);
+  const [look, setLook] = useState<Look>(() => loadLook(plan));
+  const [spectro, setSpectro] = useState<Spectrogram | null>(null);
+  const [spectroBusy, setSpectroBusy] = useState(false);
+  const [lockNote, setLockNote] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const ctx = useRef<AudioContext | null>(null);
   const src = useRef<AudioBufferSourceNode | null>(null);
@@ -34,6 +41,17 @@ export function App() {
 
   useEffect(() => { if (dec) saveSlots(storeKey, slots); }, [slots, storeKey, dec]);
   useEffect(() => () => stop(), []);
+  // The spectrogram is computed only when the Complicated look is on, in small slices, and is thrown away with the file.
+  useEffect(() => {
+    if (look !== 'complex' || !dec || spectro) return;
+    let cancelled = false; setSpectroBusy(true);
+    void computeSpectrogram(dec.audio.getChannelData(0), dec.audio.sampleRate, {}, () => {}, () => cancelled).then((r) => { if (!cancelled && r) setSpectro(r); if (!cancelled) setSpectroBusy(false); });
+    return () => { cancelled = true; setSpectroBusy(false); };
+  }, [look, dec, spectro]);
+  const chooseLook = (l: Look) => {
+    if (l === 'complex' && !canUseComplicated(plan)) { setLockNote(true); return; }
+    setLockNote(false); setLook(l); saveLook(l);
+  };
 
   async function load(file: File | undefined) {
     if (!file) return;
@@ -43,7 +61,7 @@ export function App() {
     stop(); setDecoding(true);
     try {
       const d = await decodeFile(file);
-      setDec(d); setSlots(loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
+      setDec(d); setSpectro(null); setSlots(loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
       setEntries([]); setTab(0); setPlayhead(0); setView({ start: 0, end: d.duration });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setDecoding(false); }
@@ -140,9 +158,17 @@ export function App() {
             <section class="card audio">
               <div class="row between wrap gap">
                 <div><b class="fname" title={dec.name}>{dec.name}</b><div class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'} · {(dec.size / 1048576).toFixed(1)} MB</div></div>
-                <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
+                <div class="row gap center wrap">
+                  <div class="seg" role="group" aria-label="Waveform look">
+                    <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
+                    <button aria-pressed={look === 'complex'} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `Part of the ${COMPLICATED_MIN_PLAN[0].toUpperCase() + COMPLICATED_MIN_PLAN.slice(1)} plan and above`}>Complicated{!canUseComplicated(plan) && <span class="lock">Solo+</span>}</button>
+                  </div>
+                  <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
+                </div>
               </div>
-              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} />
+              {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform) is part of the Solo plan and above. <a href="https://moshly.io" rel="noopener">See plans</a></p>}
+              {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
+              <Waveform audio={dec.audio} slots={slots} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
               <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={slots} draft={draft} view={view} onView={setView} />
               <div class="row between wrap gap tools">
