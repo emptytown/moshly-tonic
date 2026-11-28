@@ -1,5 +1,5 @@
 import { classifyMaterial } from './classify';
-import { estimateChordsInKey, progressionOf } from './chords';
+import { addSevenths, estimateChordsInKey, progressionOf } from './chords';
 import { CONFORMAL_Q } from './conformal';
 import { meanChroma, normalise, windowChromas } from './pitch';
 import { integratedLoudness } from './loudness';
@@ -18,6 +18,8 @@ const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own };
 
 export interface AnalyseOptions {
+  /** Name chord sevenths (experimental, off: see addSevenths). */
+  sevenths?: boolean;
   /** Longest stretch analysed, seconds (the app's plan limit). */
   maxSeconds?: number;
   /** Options for the own chroma front-end (experiments; the defaults are what ships). */
@@ -114,7 +116,9 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
 
   /* ---- Chords, onsets, material ---- */
   progress('summary', 0);
-  const spans = estimateChordsInKey(chromaFrames, feats.frameSeconds, topId);
+  // Sevenths (addSevenths) stay off: on real songs the chroma does not separate a chord's seventh from melody notes well enough
+  // (62 % found vs 25 % false at the best average setting; see docs/own-engine.md). Triads only until the front-end improves.
+  const spans = opts.sevenths ? addSevenths(estimateChordsInKey(chromaFrames, feats.frameSeconds, topId), chromaFrames, feats.frameSeconds) : estimateChordsInKey(chromaFrames, feats.frameSeconds, topId);
   const covered = spans.filter((s) => s.chord !== 'N').reduce((a, s) => a + (s.end - s.start), 0);
   let onsets = 0;
   const meanE = energy.reduce((a, b) => a + b, 0) / Math.max(1, energy.length);

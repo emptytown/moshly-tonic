@@ -9,8 +9,8 @@
  *
  * The grammar below is theory, written by hand, not learned from recordings: a handful of weights for the textbook progressions.
  */
-import type { ChordSpan } from './chords';
-import { NOTE_NAMES, type KeyId } from './theory';
+import { parseChord, type ChordSpan } from './chords';
+import type { KeyId } from './theory';
 
 /** A chord reduced to what the grammar needs. */
 export interface Step { root: number; minor: boolean; seconds: number }
@@ -20,8 +20,9 @@ export function stepsOf(spans: ChordSpan[]): Step[] {
   const out: Step[] = [];
   for (const s of spans) {
     if (s.chord === 'N') continue;
-    const minor = s.chord.endsWith('m'), root = NOTE_NAMES.indexOf((minor ? s.chord.slice(0, -1) : s.chord) as (typeof NOTE_NAMES)[number]);
-    if (root < 0) continue;
+    const c = parseChord(s.chord);
+    if (!c) continue;
+    const { root, minor } = c;
     const last = out[out.length - 1];
     if (last && last.root === root && last.minor === minor) last.seconds += s.end - s.start; else out.push({ root, minor, seconds: s.end - s.start });
   }

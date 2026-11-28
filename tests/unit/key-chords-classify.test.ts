@@ -132,3 +132,24 @@ describe('material classification', () => {
     expect(barFit(7.1, 120).fit).toBeLessThan(0.3);
   });
 });
+
+describe('sevenths (opt-in)', () => {
+  it('parses Tonic chord symbols with sevenths', async () => {
+    const { parseChord } = await import('../../src/engine/chords');
+    expect(parseChord('Cmaj7')).toEqual({ root: 0, minor: false, seventh: 'maj7' });
+    expect(parseChord('F♯m7')).toEqual({ root: 6, minor: true, seventh: 'm7' });
+    expect(parseChord('B♭7')).toEqual({ root: 10, minor: false, seventh: '7' });
+    expect(parseChord('E♭m')).toEqual({ root: 3, minor: true, seventh: null });
+    expect(parseChord('N')).toBeNull();
+    expect(parseChord('H7')).toBeNull();
+  });
+  it('names the seventh when it sounds with the triad and leaves the triad alone', async () => {
+    const { addSevenths } = await import('../../src/engine/chords');
+    const frame = (pcs: number[]) => { const v = new Float32Array(12); pcs.forEach((p) => (v[p] = 1)); return v; };
+    const frames = [...Array(10)].map(() => frame([7, 11, 2, 5])); // G B D F = G7
+    const out = addSevenths([{ chord: 'G', start: 0, end: 1 }], frames, 0.1);
+    expect(out[0].chord).toBe('G7');
+    const plain = addSevenths([{ chord: 'C', start: 0, end: 1 }], [...Array(10)].map(() => frame([0, 4, 7])), 0.1);
+    expect(plain[0].chord).toBe('C');
+  });
+});

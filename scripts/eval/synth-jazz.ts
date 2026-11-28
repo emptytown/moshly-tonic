@@ -51,3 +51,6 @@ export function clip(p: Prog, tonic: number, seed: number, seconds: number, detu
   return out;
 }
 
+
+/** Bar length of a clip made by `clip(p, tonic, seed, ...)`: the first random draw of its generator sets the tempo. */
+export const barSecondsOf = (seed: number) => (60 / (90 + Math.round(rng(seed)() * 40))) * 4;

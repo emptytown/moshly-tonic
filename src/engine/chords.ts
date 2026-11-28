@@ -131,3 +131,64 @@ export function estimateChordsInKey(frames: ArrayLike<number>[], frameSeconds: n
   });
   return spans;
 }
+
+/* ---------- Sevenths ---------- */
+
+export type Seventh = 'maj7' | '7' | 'm7';
+/** A chord symbol as Tonic writes it ("C", "C♯m", "B♭7", "Fmaj7", "Am7", "N") split into root, triad and seventh. */
+export function parseChord(name: string): { root: number; minor: boolean; seventh: Seventh | null } | null {
+  if (name === 'N') return null;
+  const m = /^([A-G][♯♭]?)(m(?!aj))?(maj7|7)?$/.exec(name);
+  if (!m) return null;
+  const root = NOTE_NAMES.indexOf(m[1] as (typeof NOTE_NAMES)[number]);
+  if (root < 0) return null;
+  const minor = !!m[2];
+  const seventh: Seventh | null = m[3] === 'maj7' ? 'maj7' : m[3] === '7' ? (minor ? 'm7' : '7') : null;
+  return { root, minor, seventh };
+}
+
+export interface SeventhOptions {
+  /** The seventh must reach this share of the mean level of the triad's own notes to be named. */
+  minRatio: number;
+  /** ...and beat the other candidate seventh (major vs minor seventh) by this factor. */
+  overOther: number;
+  /**
+   * 0: judge the seventh on the chroma averaged over the span. Above 0: a chord's seventh sounds *with* the triad, a melody note
+   * passes by, so count the frames where the test holds and name the seventh only if at least this share of the span's frames pass.
+   */
+  minFrameShare: number;
+}
+export const DEFAULT_SEVENTHS: SeventhOptions = { minRatio: 0.3, overOther: 1.1, minFrameShare: 0 };
+
+/**
+ * Names the seventh of each chord found by the triad path, without changing the triads (so triad-level results cannot get worse).
+ * Over each span the chroma is averaged; a major triad becomes maj7 (major seventh, 11 semitones) or 7 (dominant, 10) and a minor
+ * triad m7 (10) when that note is strong next to the triad's own notes and clearly stronger than the other seventh. In jazz
+ * the seventh is what tells the functions apart: Cmaj7 rests, C7 pulls to F.
+ */
+export function addSevenths(spans: ChordSpan[], frames: ArrayLike<number>[], frameSeconds: number, o: Partial<SeventhOptions> = {}): ChordSpan[] {
+  const opt = { ...DEFAULT_SEVENTHS, ...o };
+  return spans.map((s) => {
+    const c = parseChord(s.chord);
+    if (!c) return s;
+    const a = Math.max(0, Math.floor(s.start / frameSeconds)), b = Math.min(frames.length, Math.max(a + 1, Math.round(s.end / frameSeconds)));
+    const acc = new Array(12).fill(0);
+    for (let f = a; f < b; f++) for (let k = 0; k < 12; k++) acc[k] += frames[f][k];
+    const judge = (v: ArrayLike<number>): Seventh | null => {
+      const at = (semi: number) => v[(c.root + semi) % 12];
+      const triad = (at(0) + at(c.minor ? 3 : 4) + at(7)) / 3;
+      if (!(triad > 0)) return null;
+      const min7 = at(10), maj7 = at(11);
+      if (c.minor) return min7 >= opt.minRatio * triad && min7 >= opt.overOther * maj7 ? 'm7' : null;
+      if (maj7 >= opt.minRatio * triad && maj7 >= opt.overOther * min7) return 'maj7';
+      return min7 >= opt.minRatio * triad && min7 >= opt.overOther * maj7 ? '7' : null;
+    };
+    let seventh = judge(acc);
+    if (seventh && opt.minFrameShare > 0) {
+      let pass = 0; for (let f = a; f < b; f++) pass += +(judge(frames[f]) === seventh);
+      if (pass / (b - a) < opt.minFrameShare) seventh = null;
+    }
+    if (!seventh) return s;
+    return { ...s, chord: `${NOTE_NAMES[c.root]}${seventh === 'maj7' ? 'maj7' : seventh === 'm7' ? 'm7' : '7'}` };
+  });
+}
