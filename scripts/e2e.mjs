@@ -20,7 +20,7 @@ for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch {
 
 const rss = () => { try { return Number(execSync("ps -eo rss,args | grep -i '[c]hrom' | awk '{s+=$1} END {print s+0}'").toString()) / 1024; } catch { return 0; } };
 
-const browser = await chromium.launch({ args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const browser = await chromium.launch({ args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const requests = [], sockets = [], errors = [];
 page.on('request', (r) => requests.push({ t: Date.now(), url: r.url().replace(URL, '/'), type: r.resourceType() }));
@@ -113,7 +113,7 @@ await solo.getByRole('button', { name: 'Dark', exact: true }).click();
 if (/phrygian|natural minor|harmonic/i.test(await solo.locator('section.explorer').innerText())) ok('Explorer proposes a scale for the Dark mood'); else fail('no scale text');
 await solo.getByRole('button', { name: /^Play / }).first().click();
 await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 4000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
-await solo.getByRole('button', { name: /^Stop / }).first().click();
+await solo.getByRole('button', { name: /^Stop / }).first().click({ timeout: 3000 }).catch(() => {}); // the audition may already have ended by itself
 if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullPage: true });
 await solo.close();
 /* free plan: the Explorer is a teaser */
@@ -184,6 +184,33 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   if (recRequests.length !== before) fail(`${look}: recording made requests: ` + recRequests.slice(before).join(', '));
   await rp.getByRole('button', { name: 'Record', exact: true }).waitFor({ timeout: 5000 }).then(() => ok(`${look}: Record is also there once a file is loaded`), () => fail(`${look}: no Record button with a file loaded`));
   if (recErrors.length) fail(`${look}: errors while recording: ` + recErrors.join(' | '));
+  await ctx.close();
+}
+
+/* ---- Inside Browshly (moshly.io frame): only moshly.io may frame it, it tells the bar its colours and takes the plan from the hub ---- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
+  const hub = await ctx.newPage(); const hubErrors = [];
+  hub.on('pageerror', (e) => hubErrors.push(e.message));
+  await hub.route('https://moshly.io/app', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>hub</title><iframe id="f" src="${URL}" style="width:400px;height:800px;border:0" allow="microphone"></iframe><script>window.msgs=[];addEventListener('message',(e)=>{window.msgs.push({o:e.origin,d:e.data})})</script>` }));
+  await hub.goto('https://moshly.io/app');
+  const frame = hub.frameLocator('#f');
+  await frame.locator('.drop').waitFor({ timeout: 15000 }).then(() => ok('framed by moshly.io: Tonic loads (frame-ancestors allows the hub)'), () => fail('Tonic did not load inside the hub frame'));
+  if (await frame.locator('.app.framed').count()) ok('framed: own logo hidden, privacy pill kept'); else fail('framed class missing');
+  const theme = await hub.evaluate(() => window.msgs.find((m) => m.d && m.d.type === 'moshly:theme'));
+  if (theme && theme.d.theme.background && theme.d.theme.scheme === 'dark') ok('framed: asked the Browshly bar for the app colours'); else fail('no moshly:theme message');
+  await hub.evaluate(() => document.getElementById('f').contentWindow.postMessage({ type: 'moshly:plan', plan: 'solo' }, '*'));
+  await sleep(300);
+  const strangers = await ctx.newPage(); await strangers.route('https://evil.example/', (r) => r.fulfill({ contentType: 'text/html', body: `<iframe id="f" src="${URL}"></iframe>` }));
+  await strangers.goto('https://evil.example/'); await sleep(1500);
+  if (await strangers.frames()[1]?.locator('.drop').count().catch(() => 0)) fail('another site could frame Tonic'); else ok('another site cannot frame Tonic');
+  await frame.locator('input[type=file]').setInputFiles(path.join(fixtures, 'sine-440.wav'));
+  await frame.locator('canvas.wave').waitFor({ timeout: 30000 });
+  if (await frame.getByRole('button', { name: /^Complicated/ }).locator('.lock').count()) fail('plan from the hub did not unlock Complicated'); else ok('plan sent by the hub (solo) unlocks Complicated');
+  await frame.getByRole('button', { name: /^Complicated/ }).click();
+  if (await frame.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true') ok('framed: Complicated switches on'); else fail('Complicated did not switch on');
+  const href = await frame.locator('a[href*="moshly.io/pricing"]').count();
+  if (hubErrors.length) fail('hub page errors: ' + hubErrors.join(' | ')); void href;
   await ctx.close();
 }
 

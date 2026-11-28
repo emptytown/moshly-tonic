@@ -127,3 +127,7 @@ footer { padding: 20px; text-align: center; color: var(--color-text-tertiary); f
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
 .recorder.live { flex: 1 1 100%; }
 @media (max-width: 600px) { .recorder.live { flex-wrap: wrap; } .rec-level { order: 5; flex: 1 1 100%; } .recorder.live .btn { flex: 1 1 0; justify-content: center; } }
+
+/* Inside Browshly the frame's bar already shows the app icon and name: keep only the privacy pill. */
+.app.framed .top { justify-content: center; padding-block: 10px; }
+.app.framed .logo, .app.framed .top .muted { display: none; }

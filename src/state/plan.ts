@@ -44,3 +44,21 @@ export function getPlan(): Plan {
   } catch { /* storage unavailable */ }
   return 'free';
 }
+
+/** The only page allowed to tell us the plan: Browshly, the Moshly frame, on moshly.io. */
+export const HUB_ORIGIN = 'https://moshly.io';
+
+/**
+ * Browshly knows who is signed in, so it can hand the plan to the app it frames:
+ * `window.postMessage({ type: 'moshly:plan', plan: 'solo' }, '<app origin>')`. We accept it only from the hub's origin and from the
+ * parent window itself, and read it as a plan name (anything unknown is "free"). Returns null for any other message.
+ * Still a product nudge, not security (see the note at the top of this file).
+ */
+export function planFromMessage(e: { origin: string; source: unknown; data: unknown }, parent: unknown): Plan | null {
+  if (e.origin !== HUB_ORIGIN || e.source !== parent || parent == null) return null;
+  const d = e.data as { type?: unknown; plan?: unknown } | null;
+  if (!d || typeof d !== 'object' || d.type !== 'moshly:plan') return null;
+  return normalisePlan(typeof d.plan === 'string' ? d.plan.toLowerCase() : d.plan);
+}
+
+export function rememberPlan(plan: Plan): void { try { sessionStorage.setItem('moshly.plan', plan); } catch { /* storage unavailable */ } }

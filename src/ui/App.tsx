@@ -7,11 +7,15 @@ import {
   addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
 import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
-import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look } from '../state/plan';
+import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
+import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
 import { Results, download } from './Results';
 import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
+
+/** Browshly (moshly.io/app?app=tonic): see src/lib/moshlyShell.ts. Outside the frame everything below does nothing. */
+const shell = createMoshlyShell({ app: 'tonic' });
 
 interface Entry { label: string; region: Region; result: AnalysisResult }
 const STAGES: Record<Stage, string> = { 'loading-engine': 'Loading the analysis engine', spectrum: 'Reading the spectrum', tempo: 'Finding the tempo', loudness: 'Measuring loudness', summary: 'Summarising' };
@@ -30,8 +34,18 @@ export function App() {
   const [busy, setBusy] = useState<{ label: string; stage: Stage; fraction: number } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tab, setTab] = useState(0);
-  const plan = useMemo(() => getPlan(), []);
+  const [plan, setPlan] = useState<Plan>(() => getPlan());
+  useEffect(() => {
+    if (!shell.inShell) return;
+    const on = (e: MessageEvent) => { const p = planFromMessage(e, window.parent); if (p) { rememberPlan(p); setPlan(p); } };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, []);
   const [look, setLook] = useState<Look>(() => loadLook(plan));
+  // The plan can arrive after the first paint (Browshly sends it once the frame loads): bring back a saved Complicated choice then.
+  useEffect(() => { if (canUseComplicated(plan)) setLook(loadLook(plan)); }, [plan]);
+  // Browshly paints its bar in the app's colours.
+  useEffect(() => { shell.setTheme(shell.themeFromCss(document.body)); }, []);
   const [spectro, setSpectro] = useState<Spectrogram | null>(null);
   const [spectroBusy, setSpectroBusy] = useState(false);
   const [lockNote, setLockNote] = useState(false);
@@ -141,7 +155,7 @@ export function App() {
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void load(e.dataTransfer?.files?.[0]); };
 
   return (
-    <div class="app" onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+    <div class={`app${shell.inShell ? ' framed' : ''}`} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <header class="top">
         <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
         <div class="right"><span class="muted hide-sm">A free Moshly app</span><span class="pill"><i /> Runs in your browser · nothing is uploaded</span></div>
@@ -180,7 +194,7 @@ export function App() {
                   <button class="btn" onClick={() => input.current?.click()}>Replace file</button>
                 </div>
               </div>
-              {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform) is part of the Solo plan and above. <a href="https://moshly.io" rel="noopener">See plans</a></p>}
+              {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform) is part of the Solo plan and above. <a href="https://moshly.io/pricing" target={shell.hubLinkTarget} rel="noopener">See plans</a></p>}
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
               <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>

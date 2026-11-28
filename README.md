@@ -11,6 +11,8 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
   BPM, integrated LUFS, peak, RMS, spectral centroid, estimated chords, notes outside the scale, Camelot neighbours and transpositions.
 - **Export** the full result as JSON (generated in the browser, never served as a static file).
 
+See `docs/hub-integration.md` for how Tonic plugs into the Moshly hub (Browshly frame, plan hand-over, what the hub still needs).
+
 ## Looks and plans
 
 Same interface, two amounts of information. The look is a toggle on the waveform card.
