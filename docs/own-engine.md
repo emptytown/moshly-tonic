@@ -1,5 +1,20 @@
 # Our own analysis engine
 
+> **Rule (from the product owner): what ships is our own code only.** Essentia is a reverse-engineering oracle, not a dependency of the product.
+> See `docs/provenance.md` for the clean-room discipline and the public reference behind each piece.
+
+## Exit criteria: when Essentia leaves the shipped bundle
+
+All of these on the confirmed real set (`scripts/eval/real-set.ts`) and the synthetic corpus, with Essentia still available as the oracle:
+
+1. **Key:** our engine is right on every confirmed real song Essentia gets right (today Essentia 8/8, ours 7/8; the miss is the third on *Billie Jean*), and its conformal sets cover.
+2. **Tempo:** our own tempo within 2 % of the confirmed BPM, octave-correct on the slow ballads (November Rain, Stairway), with a confidence that falls when the beat is absent.
+3. **Loudness:** within 0.1 LU of the reference on the stationary signals, and the 0.12 LU gap on dynamic music explained.
+4. **Chords:** at least Essentia's recall and precision.
+5. **Bundle:** no `.wasm` in `dist/`, `essentia.js` moved to `devDependencies` (used only by the oracle tests and `scripts/eval`), `pnpm test` still green.
+
+Only then does the licence question (the repository is AGPL-3.0 because it ships Essentia) go back to the owners.
+
 Goal: Moshly products own their analysis. Today the Tonic engine is Essentia (a C++ library compiled to WebAssembly, AGPL-3.0).
 We are replacing it piece by piece with plain TypeScript in `src/engine/`: no WASM, no third-party DSP, evolvable by us.
 
@@ -17,7 +32,7 @@ Essentia stays in the shipped bundle until every piece below is done and verifie
 | 2 | Loudness (BS.1770-4 / EBU R128) | done; matches the published reference values; within 0.1 LU of Essentia on stationary signals, 0.12 LU on dynamic music (cause not yet found; EBU Tech 3341 files still to test) |
 | 3 | Chroma front-end (tuning, harmonic explanation, bass chroma) | done, experimental (`src/engine/chroma.ts`, `analyse(..., { chroma: 'own' })`). Each peak is explained by the fundamental that produces it. Measured, see below |
 | 4 | Key (our profiles, learned from confirmed tracks) | needs real labelled audio (see below) |
-| 5 | Tempo (onset strength, tempogram, octave-error handling) | after 3 |
+| 5 | Tempo (onset strength, tempogram, octave-error handling) | **next, and required to drop Essentia**: today the shipped tempo is still Essentia's |
 | 6 | Chords and material type | chords reuse the chroma; material rules already ours |
 | 7 | Switch the worker to the new engine, drop the WASM | only when 2 to 6 pass their gates; then licence and bundle are revisited |
 
