@@ -10,7 +10,19 @@ const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] <<
 const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
 const tag = (b: Uint8Array, o: number, s: string) => s.split('').every((c, i) => b[o + i] === c.charCodeAt(0));
 
+/** Truncated or corrupt headers can yield nonsense (undefined bytes, zero or absurd rates): anything implausible becomes null. */
 export function sniffHeader(b: Uint8Array): HeaderInfo {
+  const h = sniffRaw(b);
+  const inRange = (x: number | null | undefined, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
+  return {
+    format: h.format,
+    sampleRate: inRange(h.sampleRate, 1000, 768000),
+    channels: inRange(h.channels, 1, 32),
+    durationSeconds: inRange(h.durationSeconds, Number.MIN_VALUE, 1e7),
+  };
+}
+
+function sniffRaw(b: Uint8Array): HeaderInfo {
   const none: HeaderInfo = { format: 'unknown', sampleRate: null, channels: null, durationSeconds: null };
   if (b.length < 12) return none;
 
