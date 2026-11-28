@@ -13,3 +13,5 @@ blur-song-2-cover.wav,Blur - Song 2 (guitar cover tutorial),C minor,Fm Eb Ab Bb 
 gnr-november-rain.wav,Guns N' Roses - November Rain,B major,E D#m C#m B Emaj7 C#m7,1,
 # ZZOO: key and BPM given by the author (a full MP3, so no screen recording needed). Chords not labelled.
 zzoo-before-the-world-ends.mp3,ZZOO - Before The World Ends,D minor,,0,123
+# Stairway to Heaven: chords read from the on-screen chord bar of a YouTube chord video (FCN GuitarChordsLyrics); Fmaj7 folded to F. Key A minor is the song's usual key (inferred from the chords; C major shares the notes). BPM left empty: the song starts as a slow ballad.
+zeppelin-stairway-to-heaven.wav,Led Zeppelin - Stairway to Heaven,A minor,Am C D F G E,1,
