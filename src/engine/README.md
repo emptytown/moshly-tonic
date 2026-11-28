@@ -23,6 +23,7 @@ The audio and music analysis of Tonic as a library, so other Moshly apps can reu
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |
 | Types | `types.ts` | `ChromaFeatures`, `AnalysisResult` (schema `tonic.result/1`) |
+| SPL | `spl/weighting.ts`, `spl/levels.ts`, `spl/bands.ts`, `spl/advice.ts` | A/C/Z weighting filters, F/S time weighting, Leq/LAeq (running, sliding), LCpeak, calibration offset, 1/1 and 1/3-octave bands, "lower band i by g dB" advice. Not certified, see `spl/README.md` |
 
 `index.ts` is the public surface: import from there.
 
