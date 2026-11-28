@@ -57,6 +57,8 @@ export interface KeyResult {
   tuningCents: number | null;
   /** Present when the order of the chords overruled the notes: the key the notes alone preferred. */
   function?: { notesPrefer: string };
+  /** The key over time when the region modulates (more than one section); absent otherwise. */
+  sections?: KeySection[];
   /** Smallest set of keys that holds the true key with probability `level` (conformal); size 1 means decisive. */
   set: { keys: string[]; level: number };
 }
@@ -149,7 +151,7 @@ export interface KeyPathOptions {
   /** Sections shorter than this (seconds) are merged into a neighbour: a passing chord is not a modulation. */
   minSeconds: number;
 }
-export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.97, temperature: 0.05, minSeconds: 15 };
+export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.99, temperature: 0.05, minSeconds: 20 };
 
 /**
  * The key as it moves through a piece: a Viterbi path over the 24 keys, one step per window, where each window's evidence is its
@@ -182,6 +184,13 @@ export function keyPath(windows: ArrayLike<number>[], windowSeconds: number, bas
   for (let t = T - 1; t > 0; t--) { s = back[t - 1][s]; path[t - 1] = s; }
   let sections: KeySection[] = [];
   path.forEach((j, t) => { const k = ids[j], last = sections[sections.length - 1]; if (last && last.tonic === k.tonic && last.mode === k.mode) last.end = (t + 1) * windowSeconds; else sections.push({ key: keyName(k), tonic: k.tonic, mode: k.mode, start: t * windowSeconds, end: (t + 1) * windowSeconds }); });
+  // A move between relative keys keeps the same seven notes: that is a shift of emphasis, which profiles cannot judge reliably
+  // (see docs/key-confidence-theory.md), not a modulation. Such neighbours are joined under the longer one's key.
+  const sameNotes = (a: KeySection, b: KeySection) => { const r = relativeOf(a); return r.tonic === b.tonic && r.mode === b.mode; };
+  for (let i = 1; i < sections.length; i++) if (sameNotes(sections[i - 1], sections[i])) {
+    const [a, b] = [sections[i - 1], sections[i]], keep = a.end - a.start >= b.end - b.start ? a : b;
+    sections.splice(i - 1, 2, { ...keep, start: a.start, end: b.end }); i--;
+  }
   // merge sections that are too short into the longer neighbour
   for (let changed = true; changed && sections.length > 1;) {
     changed = false;

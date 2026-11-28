@@ -6,7 +6,7 @@ import { integratedLoudness } from './loudness';
 import { estimateTempo } from './tempo';
 import { extractChromaOwn, type OwnChromaOptions } from './chroma';
 import { stepsOf } from './function';
-import { DEFAULT_KEY_OPTIONS, estimateKey, type KeyOptions } from './key';
+import { DEFAULT_KEY_OPTIONS, estimateKey, keyPath, type KeyOptions } from './key';
 import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
@@ -83,6 +83,11 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
     tuningCents: feats.tuningCents,
     steps: stepsOf(estimateChordsInKey(chromaFrames, feats.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })),
   }, keyOptions);
+  {
+    const kw = windowChromas(feats.chroma, weights, winFrames);
+    const sections = keyPath(kw, winFrames * feats.frameSeconds, windowChromas(feats.bass, weights, winFrames), keyOptions);
+    if (sections.length > 1) { key.sections = sections.map((x) => ({ ...x, start: x.start + input.regionStart, end: Math.min(x.end, seconds) + input.regionStart })); warnings.push(`The key moves: ${sections.map((x) => x.key).join(' then ')}.`); }
+  }
   const top = key.candidates[0];
   const topId = { tonic: top.tonic, mode: top.mode };
   const baseScale = scaleById(top.mode === 'major' ? 'major' : 'natural-minor');

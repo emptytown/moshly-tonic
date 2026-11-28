@@ -29,8 +29,9 @@ for (let i = 0; i + 1 < specs.length; i += 2) {
   if (a.key.tonic === b.key.tonic && a.key.mode === b.key.mode) continue;
   const x = new Float32Array(SR * 60); x.set(makeClip(a)); x.set(makeClip(b), SR * 30);
   const s = sections(x); m++;
-  const ok = s.length === 2 && s[0].tonic === a.key.tonic && s[1].tonic === b.key.tonic;
+  const fam = (x: { tonic: number; mode: string }, k: typeof a.key) => (x.tonic === k.tonic && x.mode === k.mode) || (x.tonic === (k.mode === 'minor' ? (k.tonic + 3) % 12 : (k.tonic + 9) % 12) && x.mode !== k.mode);
+  const ok = s.length === 2 && fam(s[0], a.key) && fam(s[1], b.key);
   if (ok) { found++; errSum += Math.abs(s[1].start - 30); }
   else console.log(`  synthetic ${NOTE_NAMES[a.key.tonic]} ${a.key.mode} -> ${NOTE_NAMES[b.key.tonic]} ${b.key.mode}: ${s.map((x) => `${x.key} ${x.start.toFixed(0)}-${x.end.toFixed(0)}`).join(' | ')}`);
 }
-console.log(`synthetic modulations found (both tonics right): ${found}/${m}, mean boundary error ${(errSum / Math.max(1, found)).toFixed(1)} s`);
+console.log(`synthetic modulations found (both keys right up to their relative): ${found}/${m}, mean boundary error ${(errSum / Math.max(1, found)).toFixed(1)} s`);

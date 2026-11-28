@@ -153,3 +153,26 @@ describe('sevenths (opt-in)', () => {
     expect(plain[0].chord).toBe('C');
   });
 });
+
+describe('key over time', () => {
+  it('finds a modulation from C major to E major, at the right window, and nothing when the key holds', async () => {
+    const { keyPath } = await import('../../src/engine/key');
+    const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
+    const w = [...Array(8)].map(() => prof(0)).concat([...Array(8)].map(() => prof(4)));
+    const s = keyPath(w, 5);
+    expect(s.map((x) => x.key)).toEqual(['C major', 'E major']);
+    expect(s[1].start).toBe(40);
+    expect(keyPath([...Array(16)].map(() => prof(0)), 5).map((x) => x.key)).toEqual(['C major']);
+  });
+  it('does not call a move to the relative key (same notes) a modulation', async () => {
+    const { keyPath } = await import('../../src/engine/key');
+    const c = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[d] = 1)); v[tonic] = 2.5; return v; };
+    expect(keyPath([...Array(8)].map(() => c(0)).concat([...Array(8)].map(() => c(9))), 5)).toHaveLength(1);
+  });
+  it('merges a passing section shorter than the minimum', async () => {
+    const { keyPath } = await import('../../src/engine/key');
+    const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; return v; };
+    const w = [...Array(8)].map(() => prof(0)).concat([prof(6), prof(6)], [...Array(8)].map(() => prof(0)));
+    expect(keyPath(w, 5).map((x) => x.key)).toEqual(['C major']);
+  });
+});
