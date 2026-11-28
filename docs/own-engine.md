@@ -46,3 +46,19 @@ and the key profiles absorb it. Where it should matter is chords and dense mixes
 
 The own path uses Krumhansl-Kessler profiles with square-root compression (best on the tuning corpus; the held-out run confirms it is not worse). The confidence model was fitted for the Essentia path, so it is not refitted
 yet; do not switch the default before `pnpm eval:calibrate` is run for the own path and a real-audio check has been made.
+
+## Tried and rejected: scaling the bass chroma by bass presence
+
+Hypothesis (raised by the user, who sent November Rain because long stretches have no bass guitar): the per-frame normalisation of the
+bass chroma stretches faint low-register noise to full weight in frames without a bass. Fix tried: scale each frame's bass vector by
+min(1, bassShare / 0.25), where bassShare is the part of the frame's salience below 250 Hz.
+
+Result: no gain, so it was reverted. Synthetic corpus: unchanged for the own engine, +1 point (noise) for Essentia. Real songs (4): no key changed in
+either engine. In the own engine the mean bass weight stays at ~0.99 even in November Rain, because the pianist's left hand supplies low notes: the bass
+register is not empty. In the Essentia path the scaling lowered the weight (0.55 on Blur) and cut the confidence from 77 % to 42 % on a key that was right.
+
+What does make November Rain harder is the music, not the missing bass: the song opens on IV (E) and spends long stretches on ii and vi, so the 5 s windows
+disagree (50 %) and confidence is 62-69 % against 83-97 % on the D-major songs. Both engines still find B major.
+
+Note for anyone comparing numbers: `analyse(..., { chroma: 'own' })` uses Krumhansl-Kessler profiles with square-root compression, while the default path uses
+the Temperley + Krumhansl ensemble. The same song can therefore show different confidences in different scripts.
