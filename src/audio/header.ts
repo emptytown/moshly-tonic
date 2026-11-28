@@ -11,8 +11,8 @@ const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
 const tag = (b: Uint8Array, o: number, s: string) => s.split('').every((c, i) => b[o + i] === c.charCodeAt(0));
 
 /** Truncated or corrupt headers can yield nonsense (undefined bytes, zero or absurd rates): anything implausible becomes null. */
-export function sniffHeader(b: Uint8Array): HeaderInfo {
-  const h = sniffRaw(b);
+export function sniffHeader(b: Uint8Array, totalBytes?: number): HeaderInfo {
+  const h = sniffRaw(b, totalBytes);
   const inRange = (x: number | null | undefined, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
   return {
     format: h.format,
@@ -22,7 +22,7 @@ export function sniffHeader(b: Uint8Array): HeaderInfo {
   };
 }
 
-function sniffRaw(b: Uint8Array): HeaderInfo {
+function sniffRaw(b: Uint8Array, totalBytes?: number): HeaderInfo {
   const none: HeaderInfo = { format: 'unknown', sampleRate: null, channels: null, durationSeconds: null };
   if (b.length < 12) return none;
 
@@ -59,8 +59,25 @@ function sniffRaw(b: Uint8Array): HeaderInfo {
       if (ver === 1 || layer === 0 || sri === 3) continue;
       const base = [44100, 48000, 32000][sri];
       const sr = ver === 3 ? base : ver === 2 ? base / 2 : base / 4;
-      return { format: 'mp3', sampleRate: sr, channels: ((b[i + 3] >> 6) & 3) === 3 ? 1 : 2, durationSeconds: null };
+      const mono = ((b[i + 3] >> 6) & 3) === 3;
+      return { format: 'mp3', sampleRate: sr, channels: mono ? 1 : 2, durationSeconds: mp3Duration(b, i, ver, layer, sr, mono, totalBytes) };
     }
   }
   return none;
+}
+
+const MP3_KBPS_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const MP3_KBPS_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+
+/** Layer III only. The Xing/Info frame count when there is one, else the file size over the first frame's bitrate (exact for constant bitrate, an estimate otherwise). Lets a very long MP3 be refused before it is decoded to hundreds of MB of PCM. */
+function mp3Duration(b: Uint8Array, i: number, ver: number, layer: number, sr: number, mono: boolean, totalBytes?: number): number | null {
+  if (layer !== 1 || sr <= 0) return null;
+  const perFrame = ver === 3 ? 1152 : 576;
+  const x = i + 4 + (ver === 3 ? (mono ? 17 : 32) : mono ? 9 : 17);
+  if ((tag(b, x, 'Xing') || tag(b, x, 'Info')) && x + 12 <= b.length && (b[x + 7] & 1)) {
+    const frames = ((b[x + 8] << 24) | (b[x + 9] << 16) | (b[x + 10] << 8) | b[x + 11]) >>> 0;
+    if (frames > 0) return (frames * perFrame) / sr;
+  }
+  const kbps = (ver === 3 ? MP3_KBPS_V1 : MP3_KBPS_V2)[b[i + 2] >> 4];
+  return kbps && totalBytes ? (totalBytes * 8) / (kbps * 1000) : null;
 }

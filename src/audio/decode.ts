@@ -53,7 +53,7 @@ export function makeContext(Ctor: typeof AudioContext = AudioContext): AudioCont
 
 /** Decodes bytes that are already in memory (a dropped file, or a recording made in the app). */
 export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number): Promise<Decoded> {
-  const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice());
+  const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice(), buf.byteLength);
   if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
     throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
   }

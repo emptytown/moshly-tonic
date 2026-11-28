@@ -33,3 +33,21 @@ describe('header sniffing on damaged files', () => {
     expect(sniffHeader(b)).toEqual({ format: 'wav', sampleRate: null, channels: 1, durationSeconds: null });
   });
 });
+
+
+describe('MP3 duration from the header', () => {
+  const frame = (byte2: number, mono = false) => { const b = new Uint8Array(4096); b.set([0xff, 0xfb, byte2, mono ? 0xc0 : 0x00]); return b; };
+  it('estimates a constant-bitrate file from its size (128 kbit/s, 25 MB is about 26 min)', () => {
+    const h = sniffHeader(frame(0x90), 25 * 1048576);
+    expect(h.durationSeconds).toBeCloseTo((25 * 1048576 * 8) / 128000, 0);
+  });
+  it('reads the frame count of a Xing/Info header', () => {
+    const b = frame(0x90); const x = 4 + 32;
+    b.set([0x58, 0x69, 0x6e, 0x67, 0, 0, 0, 1, 0, 0, 0x27, 0x10], x); // "Xing", frames flag, 10000 frames
+    expect(sniffHeader(b, 1000).durationSeconds).toBeCloseTo((10000 * 1152) / 44100, 3);
+  });
+  it('stays null when the size or bitrate is unknown', () => {
+    expect(sniffHeader(frame(0x90)).durationSeconds).toBeNull();
+    expect(sniffHeader(frame(0x00), 1000).durationSeconds).toBeNull();
+  });
+});
