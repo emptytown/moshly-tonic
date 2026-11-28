@@ -21,3 +21,6 @@ mj-billie-jean.wav,Michael Jackson - Billie Jean,F# minor,,1,
 eurythmics-sweet-dreams.wav,Eurythmics - Sweet Dreams (Are Made of This),C minor,Cm Ab G Fm F,0,
 # So What (Miles Davis): from a web answer the user supplied: static Dm7 for the 16 bars of section A, D Dorian (D minor with the natural 6th, B), a free (rubato) intro of about 30 s before the swing starts. Our key model only knows major and minor, so the key is D minor. BPM left empty (no fixed tempo in the intro; the swing tempo is not stated).
 miles-davis-so-what.wav,Miles Davis - So What,D minor,Dm,0,
+# NOT SCORED YET: the user paused to check this structure with another source. Uncomment the row below once the key is confirmed.
+# Blind test 3 (the user supplied the structure afterwards): Fm7 vamp with the bass line F-C-Eb-F, theme over Fm7 / Db7 / Dm7 / Fm7, melody in the F minor pentatonic, trumpet and tenor sax, Freddie Hubbard playing the first solo on the original recording. Key F minor. The title (probably Red Clay) is inferred, not stated by the user. BPM left empty.
+# blind-fm7-funk.wav,Blind test 3 - funk jazz in Fm7 (probably Hubbard's Red Clay),F minor,Fm Db Dm,0,
