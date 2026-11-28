@@ -38,6 +38,15 @@ export class FFT {
     }
   }
 
+  /** In-place inverse transform x[t] = (1/n) sum X[k] e^{+2 pi i k t / n} (conjugate, forward, conjugate, scale). */
+  inverse(re: Float64Array, im: Float64Array): void {
+    const { n } = this;
+    for (let i = 0; i < n; i++) im[i] = -im[i];
+    this.transform(re, im);
+    const s = 1 / n;
+    for (let i = 0; i < n; i++) { re[i] *= s; im[i] = -im[i] * s; }
+  }
+
   /** Magnitude spectrum (n/2 + 1 bins) of one real frame, multiplied by `window`. `out` must have n/2 + 1 entries. */
   magnitude(frame: ArrayLike<number>, window: ArrayLike<number>, out: Float32Array | Float64Array): void {
     const { n, re, im } = this;
