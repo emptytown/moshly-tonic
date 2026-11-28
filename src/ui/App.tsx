@@ -210,7 +210,7 @@ export function App() {
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
               <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
               <div class="row between wrap gap tools">
-                <div class="row gap center">
+                <div class="row gap center wrap">
                   <button class="play" onClick={play} aria-label={playing ? 'Stop' : 'Play'}>{playing ? '■' : '▶'}</button>
                   <span class="muted mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>
                   <button class="chip btn-chip" onClick={() => zoom(1.6)} aria-label="Zoom out">−</button>

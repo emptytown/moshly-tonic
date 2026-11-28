@@ -176,6 +176,21 @@ if ((await page.locator('.progress').count()) === 0 && (await page.locator('.res
 await page.getByRole('button', { name: /Analyse whole file/ }).click();
 await page.waitForSelector('.results', { timeout: 120000 }).then(() => ok('analysis works again after a Cancel (fresh worker)'), () => fail('analysis hung after Cancel'));
 
+/* ---- Narrow phone (320 px): nothing pushes the page sideways, with a file loaded and an analysis running ---- */
+{
+  const ph = await browser.newPage({ viewport: { width: 320, height: 640 } });
+  await ph.goto(URL); await ph.setInputFiles('input[type=file]', path.join(fixtures, 'clicks-120.wav')); await ph.waitForSelector('canvas.wave', { timeout: 30000 });
+  await ph.getByRole('button', { name: /Analyse whole file/ }).click(); await ph.waitForSelector('.results', { timeout: 120000 });
+  const over = await ph.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (over <= 0) ok('320 px wide: no horizontal scroll'); else fail(`320 px wide: page overflows by ${over}px`);
+  // a result for a file that was replaced while it was analysing must not appear under the new file
+  await ph.getByRole('button', { name: /Analyse whole file/ }).click();
+  await ph.setInputFiles('input[type=file]', path.join(fixtures, 'sine-440.wav')); await ph.waitForSelector('.fname:has-text("sine-440")', { timeout: 30000 });
+  await sleep(4000);
+  if ((await ph.locator('.results').count()) === 0 && (await ph.locator('.progress').count()) === 0) ok('replacing the file during an analysis drops the stale result'); else fail('stale result or progress bar after replacing the file');
+  await ph.close();
+}
+
 /* ---- Recording from the microphone (Chromium's fake device): both looks, nothing leaves the page ---- */
 for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']]) {
   const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 1280, height: 1000 } });
