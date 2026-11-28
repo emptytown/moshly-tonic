@@ -24,3 +24,5 @@ miles-davis-so-what.wav,Miles Davis - So What,D minor,Dm,0,
 # Confirmed by three independent AI answers (a web answer, ChatGPT, Haiku): tonal centre F minor, theme Fm7 / Db7 (or Db9) / Dm7 / Fm7; ChatGPT gives the BPM as about 116. They are AI answers, so this is well supported, not infallible. The BPM is approximate, so the column is left empty.
 # Blind test 3 (the user supplied the structure afterwards): Fm7 vamp with the bass line F-C-Eb-F, theme over Fm7 / Db7 / Dm7 / Fm7, melody in the F minor pentatonic, trumpet and tenor sax, Freddie Hubbard playing the first solo on the original recording. Key F minor. The title (probably Red Clay) is inferred, not stated by the user. BPM left empty.
 blind-fm7-funk.wav,Blind test 3 - funk jazz in Fm7 (probably Hubbard's Red Clay),F minor,Fm Db Dm,0,
+# Sauna (Vulfpeck), the first minute. Key, BPM and chords given by the user from Chordify, MyChords and SongBPM: Eb major / C minor (relative), 94 BPM, 4/4; Cm7 Fm7 Cm7 Fm7 Ab Eb Ab Eb G/D, repeated. The key is scored as Eb major (the relative C minor is the alternative the sources name).
+vulfpeck-sauna.wav,Vulfpeck - Sauna,Eb major,Cm Fm Ab Eb G,0,94
