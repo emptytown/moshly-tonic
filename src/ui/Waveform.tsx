@@ -5,7 +5,6 @@ import { clampRegion, fmtTime, regionSeconds, type Region, type Slot } from '../
 
 export const SLOT_COLORS = ['#6B5CFF', '#C026D3', '#00E5FF'];
 const DRAFT = '#E6E7EB';
-const IDLE = 'rgba(123,127,147,0.55)';
 const TOP = 30; // lane for region labels
 
 export interface View { start: number; end: number }
@@ -51,22 +50,55 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const span = view.end - view.start, pxs = w / span;
     const bodyY = TOP, bodyH = h - TOP;
     const x = (t: number) => (t - view.start) * pxs;
-    g.fillStyle = '#141624'; g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 10); g.fill();
-    const data = latest.current.audio.getChannelData(0), sr = latest.current.audio.sampleRate;
-    const regions: { r: Region; color: string }[] = slots.map((s, i) => ({ r: s, color: SLOT_COLORS[i % 3] }));
+    // Background: deep vertical gradient with a faint grid, clipped to a rounded panel.
+    const bg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); bg.addColorStop(0, '#11131e'); bg.addColorStop(1, '#0a0b12');
+    g.fillStyle = bg; g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.fill();
+    g.save(); g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.clip();
     const mid = bodyY + bodyH / 2;
-    for (let px = 2; px < w; px += 8) {
-      const t0 = view.start + px / pxs, t1 = view.start + (px + 5) / pxs;
-      const [lo, hi] = minMax(data, t0 * sr, t1 * sr, 160);
-      const amp = Math.max(Math.abs(lo), Math.abs(hi));
-      const bh = Math.max(3, amp * bodyH * 0.9);
-      const tc = (t0 + t1) / 2;
-      let col = IDLE;
-      const hit = regions.find(({ r }) => tc >= r.start && tc <= r.end);
-      if (hit) col = hit.color;
-      if (draft && tc >= draft.start && tc <= draft.end) col = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % 3] : DRAFT;
-      g.fillStyle = col; g.beginPath(); g.roundRect(px, mid - bh / 2, 5, bh, 2.5); g.fill();
+    g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.05)';
+    for (const f of [0, -0.5, 0.5]) { const yy = Math.round(mid + f * bodyH * 0.92) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
+    const niceStep = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((st) => st * pxs >= 90) ?? 600;
+    g.strokeStyle = 'rgba(255,255,255,0.035)';
+    for (let t = Math.ceil(view.start / niceStep) * niceStep; t < view.end; t += niceStep) { const xx = Math.round(x(t)) + 0.5; g.beginPath(); g.moveTo(xx, bodyY); g.lineTo(xx, bodyY + bodyH); g.stroke(); }
+
+    // Envelope, one column per 2 px: smooth min/max shape coloured by brightness (zero-crossing rate: bassy = violet, bright = cyan).
+    const data = latest.current.audio.getChannelData(0), sr = latest.current.audio.sampleRate;
+    const STEP = 2, n = Math.ceil(w / STEP) + 1;
+    const hiA = new Float32Array(n), loA = new Float32Array(n), brA = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t0 = view.start + (i * STEP) / pxs, t1 = t0 + STEP / pxs;
+      const [l, hh] = minMax(data, t0 * sr, t1 * sr, 96);
+      hiA[i] = hh; loA[i] = l;
+      const s0 = Math.max(0, Math.min(data.length - 193, Math.floor(t0 * sr)));
+      let zc = 0; for (let k = 1; k < 192; k++) if ((data[s0 + k] >= 0) !== (data[s0 + k - 1] >= 0)) zc++;
+      brA[i] = zc / 192;
     }
+    const smooth = (a: Float32Array, r: number) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) { let sum = 0, c = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j >= 0 && j < a.length) { sum += a[j]; c++; } } o[i] = sum / c; } return o; };
+    const hiS = smooth(hiA, 1), loS = smooth(loA, 1), brS = smooth(brA, 6);
+    const shape = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72, amp = bodyH * 0.47;
+    const outline = new Path2D(), core = new Path2D();
+    for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp; i ? outline.lineTo(xx, yy) : outline.moveTo(xx, yy); }
+    for (let i = n - 1; i >= 0; i--) outline.lineTo(i * STEP, mid - shape(loS[i]) * amp);
+    outline.closePath();
+    for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp * 0.42; i ? core.lineTo(xx, yy) : core.moveTo(xx, yy); }
+    for (let i = n - 1; i >= 0; i--) core.lineTo(i * STEP, mid - shape(loS[i]) * amp * 0.42);
+    core.closePath();
+    const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const A = t < 0.5 ? [124, 109, 255] : [192, 38, 211], B = t < 0.5 ? [192, 38, 211] : [0, 229, 255]; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
+    const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(brS[i], a)); return gr; };
+    const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: SLOT_COLORS[i % 3] }));
+    g.shadowColor = 'rgba(140,120,255,0.55)'; g.shadowBlur = 14;
+    g.fillStyle = hGrad(0.5); g.fill(outline);
+    g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill(core);
+    g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
+    // Inside a selection the same shape glows brighter, so the chosen region reads as "lit".
+    const lit = [...regions.map((q) => q.r), ...(draft ? [draft] : [])];
+    for (const r of lit) {
+      const x0 = x(r.start), x1 = x(r.end); if (x1 < 0 || x0 > w) continue;
+      g.save(); g.beginPath(); g.rect(x0, bodyY, x1 - x0, bodyH); g.clip(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill(core); g.restore();
+    }
+    g.restore();
     g.font = '600 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
     const label = (r: Region, color: string, text: string, fg: string) => {
       const tw = g.measureText(text).width + 20, lx = Math.max(0, Math.min(w - tw, x(r.start)));
@@ -76,19 +108,21 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (const [i, s] of slots.entries()) {
       const c = SLOT_COLORS[i % 3], x0 = x(s.start), x1 = x(s.end);
       if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, '#0E0F14'); continue; }
-      g.fillStyle = c + '1f'; g.fillRect(x0, bodyY, x1 - x0, bodyH);
-      g.strokeStyle = c; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
+      const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
+      g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
+      g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
       if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}`, '#0E0F14');
     }
     if (draft) {
       const c = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % 3] : DRAFT;
       const x0 = x(draft.start), x1 = x(draft.end);
-      g.fillStyle = c + '29'; g.fillRect(x0, bodyY, x1 - x0, bodyH);
-      g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2);
-      for (const hx of [x0, x1]) { g.fillStyle = c; g.beginPath(); g.roundRect(hx - 5, bodyY, 10, bodyH, 5); g.fill(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 1, mid - 11, 2, 22); }
+      const vg2 = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg2.addColorStop(0, c + '3a'); vg2.addColorStop(1, c + '10');
+      g.fillStyle = vg2; g.fillRect(x0, bodyY, x1 - x0, bodyH);
+      g.save(); g.shadowColor = c; g.shadowBlur = 10; g.strokeStyle = c; g.lineWidth = 1.5; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2); g.restore();
+      for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 0.75, mid - 10, 1.5, 20); }
       label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)} · ${regionSeconds(draft).toFixed(1)} s`, '#0E0F14');
     }
-    if (playhead >= view.start && playhead <= view.end) { g.fillStyle = '#E6E7EB'; g.fillRect(x(playhead) - 1, bodyY, 2, bodyH); }
+    if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = 'rgba(230,231,235,0.9)'; g.shadowBlur = 8; g.fillStyle = '#F2F3F7'; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
   };
   useEffect(draw);
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
@@ -193,8 +227,14 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
     const x = (t: number) => (t / duration) * w;
     for (const [i, s] of latest.current.slots.entries()) { g.fillStyle = SLOT_COLORS[i % 3] + '59'; g.fillRect(x(s.start), 0, Math.max(2, x(s.end) - x(s.start)), h); }
     if (latest.current.draft) { g.fillStyle = '#E6E7EB40'; g.fillRect(x(latest.current.draft.start), 0, Math.max(2, x(latest.current.draft.end) - x(latest.current.draft.start)), h); }
-    g.fillStyle = 'rgba(123,127,147,0.7)';
-    for (let px = 0; px < w; px += 3) { const i = Math.min(min.length - 1, Math.floor((px / w) * min.length)); const a = Math.max(Math.abs(min[i]), Math.abs(max[i])) * h * 0.85 + 1; g.fillRect(px, h / 2 - a / 2, 2, a); }
+    // Same language as the main display: a smooth filled envelope with a soft violet-to-cyan wash.
+    const env = new Path2D(), steps = Math.ceil(w / 2);
+    const amp = (px: number) => { const i = Math.min(min.length - 1, Math.floor((px / w) * min.length)); return (Math.max(Math.abs(min[i]), Math.abs(max[i])) ** 0.72) * h * 0.46 + 0.6; };
+    for (let k = 0; k <= steps; k++) { const px = Math.min(w, k * 2); k ? env.lineTo(px, h / 2 - amp(px)) : env.moveTo(px, h / 2 - amp(px)); }
+    for (let k = steps; k >= 0; k--) { const px = Math.min(w, k * 2); env.lineTo(px, h / 2 + amp(px)); }
+    env.closePath();
+    const wash = g.createLinearGradient(0, 0, w, 0); wash.addColorStop(0, 'rgba(124,109,255,0.75)'); wash.addColorStop(0.55, 'rgba(192,38,211,0.6)'); wash.addColorStop(1, 'rgba(0,229,255,0.55)');
+    g.fillStyle = wash; g.fill(env);
     const v = latest.current.view; g.strokeStyle = '#E6E7EB'; g.lineWidth = 1.5; g.fillStyle = 'rgba(230,231,235,0.08)';
     g.beginPath(); g.roundRect(x(v.start) + 0.75, 0.75, Math.max(6, x(v.end) - x(v.start)) - 1.5, h - 1.5, 4); g.fill(); g.stroke();
   };
