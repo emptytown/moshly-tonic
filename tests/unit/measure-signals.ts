@@ -42,13 +42,15 @@ export function response(num: ArrayLike<number>, den: ArrayLike<number>, f: numb
   return [(nr * dr + ni * di) / d, (ni * dr - nr * di) / d];
 }
 
-/** Circular delay by `samples` (fractional allowed) and an optional zero-phase gain per frequency, applied by FFT. length must be a power of two. */
-export function shapeCircular(x: Float64Array, samples: number, gain: (f: number) => number = () => 1, fs = 1): Float64Array {
+/** Circular delay by `samples` (fractional allowed), an optional zero-phase gain per frequency and a constant phase shift `phase` (rad) on all
+ * positive frequencies, applied by FFT. length must be a power of two. */
+export function shapeCircular(x: Float64Array, samples: number, gain: (f: number) => number = () => 1, fs = 1, phase = 0): Float64Array {
   const n = x.length, fft = new FFT(n), re = Float64Array.from(x), im = new Float64Array(n);
   fft.transform(re, im);
   for (let k = 0; k <= n / 2; k++) {
     const w = (2 * Math.PI * k) / n, g = gain((k * fs) / n);
-    const c = Math.cos(w * samples) * g, s = -Math.sin(w * samples) * g;
+    const ph = k === 0 || k === n / 2 ? -w * samples : -w * samples + phase;
+    const c = Math.cos(ph) * g, s = Math.sin(ph) * g;
     const r = re[k] * c - im[k] * s, i = re[k] * s + im[k] * c;
     if (k === 0 || k === n / 2) { re[k] = r; im[k] = 0; } else { re[k] = r; im[k] = i; re[n - k] = r; im[n - k] = -i; }
   }
