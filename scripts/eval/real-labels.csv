@@ -28,3 +28,5 @@ blind-fm7-funk.wav,Blind test 3 - funk jazz in Fm7 (probably Hubbard's Red Clay)
 vulfpeck-sauna.wav,Vulfpeck - Sauna,Eb major,Cm Fm Ab Eb G,0,94
 # BADBADNOTGOOD - Time Moves Slow, 0:00-1:30. Truth given by the user from a ChatGPT answer citing Chordify, Hooktheory, Chords & Tabs, Klangio and others (not opened by us): F# minor (relative A major), 4/4, 138-140 BPM or 69-70 felt in half-time; F#m7 Amaj7 Gmaj7 / Bm7 / Dmaj7. Scored as triads (Gmaj7 -> G). BPM column holds 139; Tonic reports 139.6 on the first 60 s and 69.9 on 30-90 s, both inside the stated ranges.
 time-moves-slow.wav,BADBADNOTGOOD - Time Moves Slow,F# minor,F#m A G Bm D,0,139
+# Bob Marley & The Wailers, Could You Be Loved (title track named by the user; album Uprising, 1980). Truth given by the user from a ChatGPT answer (not checked against sources): B minor (relative D major), 103-104 BPM, 4/4, 0:00-1:30; Bm7 Dmaj7 Gmaj7 Em7 Amaj7 with one starred F#maj7 passing chord left out. Scored as triads. BPM column holds 103.5.
+marley-uprising.wav,Bob Marley and The Wailers - Could You Be Loved,B minor,Bm D G Em A,0,103.5
