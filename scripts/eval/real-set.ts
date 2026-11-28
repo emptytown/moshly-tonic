@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyse } from '../../src/analysis/pipeline';
+import { DEFAULT_KEY_OPTIONS, rankKeys } from '../../src/analysis/key';
 import { NOTE_NAMES } from '../../src/analysis/theory';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { triadId } from './chord-names';
@@ -38,15 +39,19 @@ for (const [file, title, keyText, chordText, start, bpmText] of rows) {
   for (const chroma of ['essentia', 'own'] as const) {
     const share = new Map<string, number>();
     let totalSec = 0, first: ReturnType<typeof analyse> | null = null;
+    const chromaSum = new Array(12).fill(0);
     for (const [wa, wb] of windows) {
       const left = lAll.subarray(wa, wb), right = rAll.subarray(wa, wb);
       const r = analyse(E, { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR }, () => {}, { chroma });
       first ??= r; totalSec += r.region.seconds;
+      r.chroma.forEach((v, k) => (chromaSum[k] += v * r.region.seconds));
       for (const sp of r.chords.spans) if (sp.chord !== 'N') { const id = triadId(sp.chord)!; share.set(id, (share.get(id) ?? 0) + (sp.end - sp.start)); }
     }
     const r = first!;
     for (const [k, v] of share) share.set(k, v / totalSec);
-    const top = r.key.candidates[0], guess = { tonic: top.tonic, mode: top.mode };
+    // The truth is a property of the whole song, so the key is taken from the chroma of every window together (the first window may be a free intro).
+    const songKey = rankKeys(chromaSum, undefined, chroma === 'own' ? { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5 } : DEFAULT_KEY_OPTIONS)[0].id;
+    const top = r.key.candidates[0], guess = songKey, firstGuess = { tonic: top.tonic, mode: top.mode };
     const found = new Set([...share].filter(([, v]) => v >= minShare).map(([k]) => k));
     const keyOk = truthKey ? guess.tonic === truthKey.tonic && guess.mode === truthKey.mode : null;
     const hit = [...found].filter((c) => truthChords.has(c)), missed = [...truthChords].filter((c) => !found.has(c)), extra = [...found].filter((c) => !truthChords.has(c));
@@ -56,7 +61,7 @@ for (const [file, title, keyText, chordText, start, bpmText] of rows) {
     if (truthChords.size) { s.rec += rec; s.prec += prec; s.cn++; }
     let bpmNote = `BPM ${r.tempo.bpm?.toFixed(1) ?? '-'} (${Math.round(100 * r.tempo.confidence)}%)`;
     if (truthBpm && r.tempo.bpm) { const ratio = r.tempo.bpm / truthBpm; const err = Math.abs(ratio - 1) * 100; const oct = [0.5, 2].some((m) => Math.abs(ratio / m - 1) < 0.03); bpmNote += err < 2 ? `  = ${truthBpm} OK (${err.toFixed(1)}% off)` : oct ? `  half/double of ${truthBpm}` : `  WRONG vs ${truthBpm} (${err.toFixed(0)}% off)`; s.bn++; s.bok += +(err < 2); }
-    console.log(`  ${chroma.padEnd(8)} key ${label(guess).padEnd(10)} ${keyOk === null ? '' : keyOk ? 'OK   ' : 'WRONG'} (${Math.round(100 * r.key.confidence)}% sure, notes ${Math.round(100 * r.key.family.confidence)}%)${truthChords.size ? `   chords: recall ${(100 * rec).toFixed(0)}%  precision ${(100 * prec).toFixed(0)}%  missed [${missed.map(idName).join(' ')}] extra [${extra.map(idName).join(' ')}]` : `   chords found: ${[...found].map(idName).join(' ')}`}   ${bpmNote}   [${totalSec.toFixed(0)} s analysed]`);
+    console.log(`  ${chroma.padEnd(8)} key ${label(guess).padEnd(10)} ${keyOk === null ? '' : keyOk ? 'OK   ' : 'WRONG'} (first 40 s: ${label(firstGuess)} ${Math.round(100 * r.key.confidence)}% sure, notes ${Math.round(100 * r.key.family.confidence)}%)${truthChords.size ? `   chords: recall ${(100 * rec).toFixed(0)}%  precision ${(100 * prec).toFixed(0)}%  missed [${missed.map(idName).join(' ')}] extra [${extra.map(idName).join(' ')}]` : `   chords found: ${[...found].map(idName).join(' ')}`}   ${bpmNote}   [${totalSec.toFixed(0)} s analysed]`);
   }
 }
 console.log('\nSummary (chord vocabulary = chords holding at least ' + (100 * minShare).toFixed(0) + '% of the time):');

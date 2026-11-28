@@ -19,3 +19,5 @@ zeppelin-stairway-to-heaven.wav,Led Zeppelin - Stairway to Heaven,A minor,Am C D
 mj-billie-jean.wav,Michael Jackson - Billie Jean,F# minor,,1,
 # Sweet Dreams: key and chords from a chart the user supplied (a web answer that cites a chord site): Cm, Ab, G or G7, Fm, F; the key C minor follows from them. Treat it as a reference, not as ground truth. BPM left empty.
 eurythmics-sweet-dreams.wav,Eurythmics - Sweet Dreams (Are Made of This),C minor,Cm Ab G Fm F,0,
+# So What (Miles Davis): from a web answer the user supplied: static Dm7 for the 16 bars of section A, D Dorian (D minor with the natural 6th, B), a free (rubato) intro of about 30 s before the swing starts. Our key model only knows major and minor, so the key is D minor. BPM left empty (no fixed tempo in the intro; the swing tempo is not stated).
+miles-davis-so-what.wav,Miles Davis - So What,D minor,Dm,0,

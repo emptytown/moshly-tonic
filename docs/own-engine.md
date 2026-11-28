@@ -90,3 +90,16 @@ conformal set slightly (mean size 1.14) and then cover 7/7, which says the sets 
 Conclusion: the own chroma stays experimental; Essentia remains the default. A real fix needs a different idea for the third, not a parameter.
 
 Blind tests with no chart (the user plays them, the video frames carry no information): *Sweet Dreams*, both engines C minor and 125.1 BPM, matching the published values from memory (unconfirmed, so not scored).
+
+### Correction: the bass chroma was not the cause (Billie Jean)
+
+The first hypothesis for the failure was that the own bass chroma loses the A (0.39 against 0.93). Setting the bass weight to 0, 0.1 and 0.25 gives the same result (F# major from the first 60 s, 8/9 real songs, 79.2 % synthetic): **the bass is not the cause.**
+What does change the answer is how much of the song is analysed: the real-set scorer, which now builds the key from the chroma of **every window of the recording** (the truth is a property of the whole song), gets F# minor right with the own engine
+(9/9 keys for both engines). On the first 60 s alone the own chroma sees A and A# at the same strength (0.50), so the evidence for the minor third is weak early in the song. In the app the user analyses a selection of at most 60 s,
+so the same weakness can show up there. A real fix needs stronger evidence for the third in the first place; it is still open.
+
+### So What (Miles Davis): a case the key stage handles and the chord stage does not
+
+Truth supplied by the user: D Dorian, static Dm7, a free (rubato) intro of about 30 s. Key from the whole recording: D minor for both engines. The first 40 s alone, which is the free intro, give Bb major at 5 % (Essentia) and D minor at 15 % (own):
+the low confidence is the right answer there. Tempo: 75.3 BPM at 56 % over the whole recording, which says little because the intro has no beat. Chords: recall 100 % but precision 20-25 %: the estimator invents Am, Ab, Bb, Eb minor, G, Em over a static Dm7, because the
+walking bass and the extensions (9ths, 11ths) are read as chord changes. Open item for the chord stage: a stronger prior for staying on a chord, and less trust in the bass line as a chord root.

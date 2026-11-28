@@ -14,9 +14,10 @@ import { corpus } from './synth';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const root = path.resolve(args[args.indexOf('--root') + 1] ?? '.'), SR = 44100;
-const KEY: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own };
+const BASS = Number(process.env.BASS_WEIGHT ?? DEFAULT_KEY_OPTIONS.bassWeight);
+const KEY: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, bassWeight: BASS, conformalQ: CONFORMAL_Q.own };
 const VARIANTS: Record<string, Partial<OwnChromaOptions>> = {
-  'base': {}, 'harmonics 5': { harmonics: 5 }, 'harmonics 4': { harmonics: 4 }, 'tolerance 25 c': { toleranceCents: 25 },
+  'base': {}, ...(process.env.ONLY_BASE ? {} : {}), 'harmonics 5': { harmonics: 5 }, 'harmonics 4': { harmonics: 4 }, 'tolerance 25 c': { toleranceCents: 25 },
   'notes 10, stop .05': { maxNotes: 10, stopRatio: 0.05 }, 'fft 16384': { fftSize: 16384, hop: 4096 }, 'fft 16384 + h5': { fftSize: 16384, hop: 4096, harmonics: 5 },
   'rolloff 0.25': { rolloff: 0.25 }, 'single partial 1.0': { singlePartialFactor: 1 }, 'peak floor .005': { peakFloor: 0.005 },
 };
@@ -26,8 +27,8 @@ const songs = rows.filter((r) => r[2]).map(([file, title, keyText, , start]) => 
   return { title: title.split(' - ')[1]?.slice(0, 14) ?? title.slice(0, 14), truth: parseKey(keyText)!, mono: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) };
 });
 const specs = corpus(4, 20, 7000);
-console.log(`variant`.padEnd(20), 'real keys right'.padEnd(16), 'MIREX'.padEnd(6), 'set covers/size'.padEnd(16), 'synthetic exact', ' wrong real songs');
-for (const [name, o] of Object.entries(VARIANTS)) {
+console.log(`(bass weight ${BASS})`); console.log(`variant`.padEnd(20), 'real keys right'.padEnd(16), 'MIREX'.padEnd(6), 'set covers/size'.padEnd(16), 'synthetic exact', ' wrong real songs');
+for (const [name, o] of Object.entries(process.env.ONLY_BASE ? { base: {} } : VARIANTS)) {
   let ok = 0, mirex = 0, cover = 0, size = 0; const wrong: string[] = [];
   for (const s of songs) {
     const f = extractChromaOwn(s.mono, SR, () => {}, o), r = rankKeys(meanChroma(f.chroma, f.energy), meanChroma(f.bass, f.energy), KEY);
