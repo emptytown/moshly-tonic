@@ -35,6 +35,11 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
 | Decoded length | 10 min (the whole file is decoded to 44.1 kHz PCM to draw the waveform, about 21 MB per minute for stereo) |
 | Saved selections | 3 per file |
 
+## Shared engine
+
+The audio core lives in [`engine/`](engine/README.md) (the **Tonic engine**, versioned on its own). Hz vendors it and a bot keeps it in sync;
+changes to `engine/**` on the default branch notify Hz (`.github/workflows/notify-engine.yml`).
+
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
@@ -46,7 +51,7 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
 ### Notes on essentia.js 0.1.3
 
 - It was last published in 2022 and is not actively maintained.
-- Its "web" WASM glue is compiled for a window and reads `document.currentScript`. In a Worker that crashes, so `src/worker/document-shim.ts` installs a tiny stub first. The worker is built as a classic (IIFE) worker for the same reason.
+- Its "web" WASM glue is compiled for a window and reads `document.currentScript`. In a Worker that crashes, so `engine/src/document-shim.ts` installs a tiny stub first. The worker is built as a classic (IIFE) worker for the same reason.
 - Vectors returned by the engine are freed with `.delete()` in the analysis loop, otherwise WASM memory grows with every frame.
 
 ## Build, test, run
