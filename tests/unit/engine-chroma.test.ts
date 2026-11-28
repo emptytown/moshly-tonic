@@ -18,6 +18,13 @@ describe('own chroma: explaining peaks by their fundamentals', () => {
     const c = mean(f);
     expect(c[0] / c.reduce((a, b) => a + b, 0)).toBeGreaterThan(0.9);
   });
+  it('cancelHarmonics = 16 stops the 9th..12th partials of a rich note being credited to a wrong fundamental (G from C: partials 9 and 12 look like harmonics 6 and 8 of G)', () => {
+    // C3 with 12 partials, amplitude 1/sqrt(h): exact frequencies, so no estimation error is involved.
+    const f = Float64Array.from({ length: 12 }, (_, i) => hz(48) * (i + 1)), m = Float64Array.from(f, (_, i) => (1 / Math.sqrt(i + 1)) ** 0.5);
+    const share0 = (o: typeof DEFAULT_OWN_CHROMA) => { const [c] = explainFrame(f, m, 0, o); return c[0] / Array.from(c).reduce((a, b) => a + b, 0); };
+    expect(share0({ ...DEFAULT_OWN_CHROMA, cancelHarmonics: 16 })).toBeGreaterThan(0.99);
+    expect(share0(DEFAULT_OWN_CHROMA)).toBeLessThan(0.9); // documents the default's leak: 15 % on G
+  });
   it('a pure 440 Hz sine is an A', () => expect(argmax(mean(extractChromaOwn(sine(440, 4), SR)))).toBe(9));
   it('follows the tuning: a chord 30 cents sharp is still C, E, G and the offset is measured', () => {
     const k = 2 ** (30 / 1200);
