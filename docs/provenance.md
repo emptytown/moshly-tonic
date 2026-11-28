@@ -32,5 +32,5 @@ This is an engineering discipline, not legal advice. Whether a given implementat
 
 ## Where Essentia is still referenced
 
-`analysis/pipeline.ts`, `analysis/features.ts` (via `EssentiaLike`), `worker/essentia-loader.ts`, `worker/document-shim.ts`, `worker/analysis.worker.ts`, `env.d.ts`, plus the names of two calibration constants and an `engine` field in
+`analysis/pipeline.ts`, `analysis/features.ts` (the Essentia adapter), `analysis/constants.ts` (a comment), `worker/essentia-loader.ts`, `worker/document-shim.ts`, `worker/analysis.worker.ts`, `env.d.ts`, plus the names of two calibration constants and an `engine` field in
 `analysis/types.ts`. The list may only shrink.

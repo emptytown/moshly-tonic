@@ -5,7 +5,7 @@ export function hann(n: number): Float64Array {
   return w;
 }
 
-/** 4-term Blackman-Harris with -62 dB sidelobes (the same shape Essentia calls "blackmanharris62"). */
+/** 3-term Blackman-Harris window with -62 dB sidelobes (Harris, 1978). */
 export function blackmanHarris62(n: number): Float64Array {
   const w = new Float64Array(n);
   const a0 = 0.44959, a1 = 0.49364, a2 = 0.05677;

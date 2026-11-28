@@ -93,7 +93,7 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
   return [chroma, bass];
 }
 
-/** Whole-signal features in the same shape the Essentia path produces, so the key stage can use either. */
+/** Whole-signal features in the shape the key stage consumes (`ChromaFeatures`). */
 export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: number) => void = () => {}, opts: Partial<OwnChromaOptions> & { tune?: boolean } = {}): ChromaFeatures {
   const o = { ...DEFAULT_OWN_CHROMA, ...opts };
   const n = mono.length, N = o.fftSize;

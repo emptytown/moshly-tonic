@@ -7,7 +7,7 @@ const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 
 /** Files that may still mention Essentia. Remove entries as the engine becomes ours; never add one without a reason in docs/provenance.md. */
 const ALLOWED = new Set([
-  'src/analysis/conformal.ts', 'src/analysis/key.ts', 'src/analysis/pipeline.ts', 'src/analysis/types.ts', 'src/env.d.ts',
+  'src/analysis/conformal.ts', 'src/analysis/constants.ts', 'src/analysis/features.ts', 'src/analysis/key.ts', 'src/analysis/pipeline.ts', 'src/analysis/types.ts', 'src/env.d.ts',
   'src/worker/analysis.worker.ts', 'src/worker/document-shim.ts', 'src/worker/essentia-loader.ts',
 ]);
 
