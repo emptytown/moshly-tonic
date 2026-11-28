@@ -17,8 +17,8 @@ zzoo-before-the-world-ends.mp3,ZZOO - Before The World Ends,D minor,,0,123
 zeppelin-stairway-to-heaven.wav,Led Zeppelin - Stairway to Heaven,A minor,Am C D F G E,1,
 # Billie Jean: key F# minor confirmed by the user ("fa # menor"). The BPM column is left empty: 117 is the published value, from memory, and the user has not confirmed it. Chords not labelled.
 mj-billie-jean.wav,Michael Jackson - Billie Jean,F# minor,,1,
-# Sweet Dreams: key and chords from a chart the user supplied (a web answer that cites a chord site): Cm, Ab, G or G7, Fm, F; the key C minor follows from them. Treat it as a reference, not as ground truth. BPM left empty.
-eurythmics-sweet-dreams.wav,Eurythmics - Sweet Dreams (Are Made of This),C minor,Cm Ab G Fm F,0,
+# Sweet Dreams, corrected by the user (a compiled analysis citing the official site, Beatport, Hooktheory, a University of Waterloo track analysis and AcousticBrainz): C minor (natural minor, the G major dominant brings the leading tone B), main chords Cm Ab G Fm (the earlier F is dropped), 125 BPM (some tools say 126), 4/4.
+eurythmics-sweet-dreams.wav,Eurythmics - Sweet Dreams (Are Made of This),C minor,Cm Ab G Fm,0,125
 # So What (Miles Davis): from a web answer the user supplied: static Dm7 for the 16 bars of section A, D Dorian (D minor with the natural 6th, B), a free (rubato) intro of about 30 s before the swing starts. Our key model only knows major and minor, so the key is D minor. BPM left empty (no fixed tempo in the intro; the swing tempo is not stated).
 miles-davis-so-what.wav,Miles Davis - So What,D minor,Dm,0,
 # Confirmed by three independent AI answers (a web answer, ChatGPT, Haiku): tonal centre F minor, theme Fm7 / Db7 (or Db9) / Dm7 / Fm7; ChatGPT gives the BPM as about 116. They are AI answers, so this is well supported, not infallible. The BPM is approximate, so the column is left empty.
