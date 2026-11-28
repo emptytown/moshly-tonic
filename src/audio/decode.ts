@@ -42,13 +42,22 @@ export async function decodeFile(file: File): Promise<Decoded> {
   return decodeBuffer(await file.arrayBuffer(), file.name, file.size);
 }
 
+/** Safari (and some other browsers) reject some AudioContext sampleRate values: fall back to the device rate. The analysis reads audio.sampleRate, so it copes. */
+export function makeContext(Ctor: typeof AudioContext = AudioContext): AudioContext {
+  try { return new Ctor({ sampleRate: ANALYSIS_SAMPLE_RATE }); } catch { /* NotSupportedError */ }
+  try { return new Ctor(); } catch { /* prefixed only */ }
+  const W = (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (W) return new W();
+  throw new Error('This browser cannot decode audio.');
+}
+
 /** Decodes bytes that are already in memory (a dropped file, or a recording made in the app). */
 export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number): Promise<Decoded> {
   const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice());
   if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS) {
     throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
   }
-  const ctx = new AudioContext({ sampleRate: ANALYSIS_SAMPLE_RATE });
+  const ctx = makeContext();
   try {
     const audio = await ctx.decodeAudioData(buf);
     if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);

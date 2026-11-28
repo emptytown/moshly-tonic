@@ -34,3 +34,15 @@ describe('cancelAnalysis', () => {
     expect(() => cancelAnalysis()).not.toThrow();
   });
 });
+
+describe('makeContext', () => {
+  it('falls back to the default rate when the browser rejects the sampleRate', async () => {
+    const { makeContext } = await import('../../src/audio/decode');
+    const calls: unknown[] = [];
+    class Picky { constructor(o?: { sampleRate?: number }) { calls.push(o); if (o?.sampleRate) throw new DOMException('no', 'NotSupportedError'); } }
+    const c = makeContext(Picky as never);
+    expect(c).toBeInstanceOf(Picky);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toBeUndefined();
+  });
+});
