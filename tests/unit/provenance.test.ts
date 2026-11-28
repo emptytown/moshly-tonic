@@ -7,7 +7,7 @@ const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 
 /** Files that may still mention Essentia. Remove entries as the engine becomes ours; never add one without a reason in docs/provenance.md. */
 const ALLOWED = new Set([
-  'src/analysis/conformal.ts', 'src/analysis/constants.ts', 'src/analysis/features.ts', 'src/analysis/key.ts', 'src/analysis/pipeline.ts', 'src/analysis/types.ts', 'src/env.d.ts',
+  'src/analysis/constants.ts', 'src/analysis/features.ts', 'src/analysis/pipeline.ts', 'src/env.d.ts',
   'src/worker/analysis.worker.ts', 'src/worker/document-shim.ts', 'src/worker/essentia-loader.ts',
 ]);
 
@@ -21,6 +21,6 @@ describe('provenance: what ships is our own code', () => {
     expect(refs.filter((f) => !ALLOWED.has(f))).toEqual([]);
   });
   it('the music-theory and explorer modules are free of Essentia', () => {
-    for (const f of ['src/analysis/theory.ts', 'src/music/explorer.ts', 'src/analysis/chords.ts', 'src/analysis/chroma.ts']) expect(/essentia/i.test(fs.readFileSync(f, 'utf8'))).toBe(false);
+    for (const f of ['src/engine/theory.ts', 'src/music/explorer.ts', 'src/engine/chords.ts', 'src/engine/pitch.ts']) expect(/essentia/i.test(fs.readFileSync(f, 'utf8'))).toBe(false);
   });
 });

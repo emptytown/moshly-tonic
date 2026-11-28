@@ -1,12 +1,12 @@
 // Fit the key-confidence model (logistic regression on margin, strength, agreement) on the synthetic corpus,
-// check it with 4-fold cross-validation grouped by key, print a reliability table, and write src/analysis/calibration.ts.
+// check it with 4-fold cross-validation grouped by key, print a reliability table, and write src/engine/calibration.ts.
 //   pnpm eval:calibrate [--per 8] [--seconds 20] [--no-write]
 import fs from 'node:fs';
 import path from 'node:path';
 import { meanChroma, windowChromas } from '../../src/analysis/chroma';
 import type { ChromaFeatures } from '../../src/analysis/features';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/analysis/key';
-import { confidenceOf, type Calibration } from '../../src/analysis/calibration';
+import { confidenceOf, type Calibration } from '../../src/engine/calibration';
 import { relativeOf } from '../../src/analysis/theory';
 import { runPool } from './pool';
 import { corpus } from './synth';
@@ -86,10 +86,10 @@ for (const m of ['exact', 'family'] as Model[]) {
   console.log('fitted on all clips:', JSON.stringify(Object.fromEntries(Object.entries(finals[m]).map(([k, v]) => [k, +v.toFixed(3)]))));
 }
 if (!args.includes('--no-write')) {
-  const p = path.resolve('src/analysis/calibration.ts');
+  const p = path.resolve('src/engine/calibration.ts');
   let s = fs.readFileSync(p, 'utf8');
   const line = (name: string, c: Calibration) => `export const ${name}: Calibration = { bias: ${c.bias.toFixed(3)}, margin: ${c.margin.toFixed(3)}, strength: ${c.strength.toFixed(3)}, agreement: ${c.agreement.toFixed(3)} };`;
   s = s.replace(/export const CALIBRATION: Calibration = \{[^}]*\};/, line('CALIBRATION', finals.exact)).replace(/export const FAMILY_CALIBRATION: Calibration = \{[^}]*\};/, line('FAMILY_CALIBRATION', finals.family));
   fs.writeFileSync(p, s);
-  console.log('\nwrote src/analysis/calibration.ts');
+  console.log('\nwrote src/engine/calibration.ts');
 }

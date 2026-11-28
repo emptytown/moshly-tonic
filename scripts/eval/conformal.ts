@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { conformalQuantile, predictionSet } from '../../src/analysis/conformal';
+import { conformalQuantile, predictionSet } from '../../src/engine/conformal';
 import { meanChroma } from '../../src/analysis/chroma';
 import { extractChromaFeatures, type ChromaFeatures } from '../../src/analysis/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
@@ -48,7 +48,7 @@ for (const engine of ['essentia', 'own'] as const) {
   console.log(`   real songs: coverage ${cov}/${n}, mean set size ${(size / n).toFixed(2)}`);
 }
 if (!args.includes('--no-write')) {
-  const p = path.resolve('src/analysis/conformal.ts');
-  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/export const CONFORMAL_Q = \{[^}]*\};/, `export const CONFORMAL_Q = { essentia: ${final.essentia.toFixed(3)}, own: ${final.own.toFixed(3)} };`));
-  console.log('\nwrote src/analysis/conformal.ts');
+  const p = path.resolve('src/engine/conformal.ts');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/export const CONFORMAL_Q = \{[^}]*\};/, `export const CONFORMAL_Q = { hpcp: ${final.essentia.toFixed(3)}, own: ${final.own.toFixed(3)} };`));
+  console.log('\nwrote src/engine/conformal.ts');
 }

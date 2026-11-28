@@ -6,8 +6,8 @@
  * sit on its harmonic series, keep the best note, remove the peaks it explains, and repeat. Only the fundamentals are then
  * folded into the 12 pitch classes. The recording's tuning is estimated first, so the note grid follows the music.
  */
-import type { ChromaFeatures } from '../analysis/features';
-import { estimateTuningCents, type PeakFrame } from '../analysis/chroma';
+import type { ChromaFeatures } from './types';
+import { estimateTuningCents, type PeakFrame } from './pitch';
 import { FFT } from './fft';
 import { spectralPeaks } from './spectral';
 import { blackmanHarris62 } from './window';

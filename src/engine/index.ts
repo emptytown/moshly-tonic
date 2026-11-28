@@ -1,0 +1,31 @@
+/**
+ * Tonic Engine: the audio and music analysis of Tonic, as a library any Moshly app can reuse.
+ *
+ * What it is: plain TypeScript, no dependencies, no DOM, no network, no storage, no UI framework; deterministic (same samples in,
+ * same numbers out). It runs in a browser tab, a Web Worker or Node. What it is not: a decoder or a player. The app hands it
+ * mono Float32Array samples (use any decoder) and gets numbers back. See ./README.md for the contract.
+ *
+ * Reuse by copying this folder (`src/engine/`) whole; nothing outside it is needed. `tests/unit/engine-boundary.test.ts` keeps it so.
+ */
+
+// signal processing
+export { FFT } from './fft';
+export { hann, blackmanHarris62 } from './window';
+export { integratedLoudness, kWeighting } from './loudness';
+export { spectralCentroid, spectralPeaks, type Peak } from './spectral';
+export { computeSpectrogram, spectrogramPixels, bandBins, type Spectrogram } from './spectrogram';
+
+// pitch: chroma front-end (spectral peaks explained by their fundamentals) and the tools around it
+export { extractChromaOwn, explainFrame, DEFAULT_OWN_CHROMA, stiffnessAt, type OwnChromaOptions } from './chroma';
+export { estimateTuningCents, tunedC4, meanChroma, windowChromas, normalise, C4_HZ, type PeakFrame } from './pitch';
+export type { ChromaFeatures } from './types';
+
+// music theory and analysis
+export * from './theory';
+export { rankKeys, estimateKey, DEFAULT_KEY_OPTIONS, CLEAR_CONFIDENCE, DISAGREEMENT_CAP, type KeyOptions, type KeyResult, type KeyCandidate, type KeyEvidence } from './key';
+export { estimateChords, estimateChordsInKey, progressionOf, keyVocabulary, DEFAULT_KEY_AWARE_CHORDS, type ChordSpan } from './chords';
+export { functionScore, stepsOf, FUNCTION_LAMBDA, DEFAULT_FUNCTION_WEIGHTS, type Step } from './function';
+export { conformalQuantile, predictionSet, CONFORMAL_LEVEL, CONFORMAL_Q } from './conformal';
+export { confidenceOf, CALIBRATION, FAMILY_CALIBRATION } from './calibration';
+export * from './classify';
+export type * from './types';

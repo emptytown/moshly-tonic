@@ -1,21 +1,12 @@
 import { HOP_SIZE, FRAME_SIZE } from './constants';
-import { PeakFrame, estimateTuningCents, tunedC4, C4_HZ } from './chroma';
+import { PeakFrame, estimateTuningCents, tunedC4, C4_HZ } from '../engine/pitch';
 import type { EssentiaLike } from './pipeline';
 
 const dispose = (...xs: any[]) => { for (const x of xs) { try { x?.delete?.(); } catch { /* already freed */ } } };
 const toArray = (E: EssentiaLike, v: any): Float32Array => { try { return v.size() ? E.vectorToArray(v) : new Float32Array(0); } catch { return new Float32Array(0); } };
 
-export interface ChromaFeatures {
-  frameSeconds: number;
-  /** RMS per frame. */
-  energy: number[];
-  /** 12-bin chroma per frame, tuned to the recording (bin 0 = C). */
-  chroma: Float32Array[];
-  /** 12-bin chroma of the low register only (< BASS_MAX_HZ): where the roots of the chords live. */
-  bass: Float32Array[];
-  tuningCents: number;
-  centroidHz: number;
-}
+export type { ChromaFeatures } from '../engine/types';
+import type { ChromaFeatures } from '../engine/types';
 
 export interface ExtractOptions {
   /** Essentia HPCP `harmonics`: how many sub-harmonics each peak also votes for (0 = off). Default DEFAULT_HARMONICS. */

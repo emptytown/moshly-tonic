@@ -3,7 +3,8 @@
 //   tsx scripts/eval/synth-advanced.ts [--engine essentia|own] [--seconds 16] [--seed 1]
 import { meanChroma } from '../../src/analysis/chroma';
 import { extractChromaFeatures } from '../../src/analysis/features';
-import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
+import { DEFAULT_KEY_OPTIONS, estimateKey, type KeyOptions } from '../../src/analysis/key';
+import { stepsOf } from '../../src/analysis/function';
 import { estimateChordsInKey } from '../../src/analysis/chords';
 import { NOTE_NAMES, relativeOf, type KeyId } from '../../src/analysis/theory';
 import { extractChromaOwn } from '../../src/engine/chroma';
@@ -20,10 +21,11 @@ const triadIds = (p: Prog, tonic: number) => new Set(p.bars.map(([o, q]) => (TRI
 
 const rows: { prog: Prog; tonic: number; exact: boolean; fam: boolean; rec: number; prec: number; guess: string; note: string }[] = [];
 for (const p of PROGS) for (let tonic = 0; tonic < 12; tonic += 1) {
-  if ((tonic + PROGS.indexOf(p)) % 3) continue; // 4 keys per progression keeps the run short; the pattern differs per progression
+  if ((tonic + PROGS.indexOf(p)) % 3 && !args.includes('--all')) continue; // 4 keys per progression keeps the run short; --all runs all 12
   const detune = Math.round((rng(seed0 + tonic)() - 0.5) * 60), x = clip(p, tonic, seed0 * 1000 + tonic * 17 + PROGS.indexOf(p), seconds, detune);
   const f = engine === 'own' ? extractChromaOwn(x, SR) : extractChromaFeatures(E!, x, SR);
-  const rank = rankKeys(meanChroma(f.chroma, f.energy), meanChroma(f.bass, f.energy), OPTS), top = rank[0].id;
+  const steps = stepsOf(estimateChordsInKey(f.chroma, f.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 }));
+  const kr = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.bass, f.energy), steps: process.argv.includes('--no-function') ? undefined : steps }, OPTS), top = { tonic: kr.candidates[0].tonic, mode: kr.candidates[0].mode };
   const truth: KeyId = { tonic, mode: p.mode }, rel = relativeOf(truth);
   const exact = top.tonic === tonic && top.mode === p.mode, fam = exact || (top.tonic === rel.tonic && top.mode === rel.mode);
   const spans = estimateChordsInKey(f.chroma, f.frameSeconds, top);
