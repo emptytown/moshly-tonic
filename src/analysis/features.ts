@@ -50,14 +50,17 @@ export function extractChromaFeatures(E: EssentiaLike, mono: Float32Array, sr: n
     const rms = Math.sqrt(e / FRAME_SIZE);
     energy.push(rms);
     if (rms < 1e-4) { peaks.push(null); continue; }
-    const v = E.arrayToVector(frame);
-    const w = E.Windowing(v, true, FRAME_SIZE, 'blackmanharris62');
-    const s = E.Spectrum(w.frame);
-    const spec = E.vectorToArray(s.spectrum);
-    for (let k = 1; k < bins && k < spec.length; k++) { centroidNum += ((k * sr) / FRAME_SIZE) * spec[k] * rms; centroidDen += spec[k] * rms; }
-    const p = E.SpectralPeaks(s.spectrum, 0.001, 5000, 60, 100, 'magnitude', sr);
-    peaks.push({ f: toArray(E, p.frequencies), m: toArray(E, p.magnitudes) });
-    dispose(v, w.frame, w, s.spectrum, s, p.frequencies, p.magnitudes, p);
+    // Free the WASM vectors even if a call throws part way, so a failed analysis does not leave the engine's heap full.
+    let v: any, w: any, s: any, p: any;
+    try {
+      v = E.arrayToVector(frame);
+      w = E.Windowing(v, true, FRAME_SIZE, 'blackmanharris62');
+      s = E.Spectrum(w.frame);
+      const spec = E.vectorToArray(s.spectrum);
+      for (let k = 1; k < bins && k < spec.length; k++) { centroidNum += ((k * sr) / FRAME_SIZE) * spec[k] * rms; centroidDen += spec[k] * rms; }
+      p = E.SpectralPeaks(s.spectrum, 0.001, 5000, 60, 100, 'magnitude', sr);
+      peaks.push({ f: toArray(E, p.frequencies), m: toArray(E, p.magnitudes) });
+    } finally { dispose(v, w?.frame, w, s?.spectrum, s, p?.frequencies, p?.magnitudes, p); }
     if (f % 64 === 0) progress((0.7 * f) / frames);
   }
 
@@ -66,11 +69,12 @@ export function extractChromaFeatures(E: EssentiaLike, mono: Float32Array, sr: n
   const chroma: Float32Array[] = [], bass: Float32Array[] = [];
   const hpcp = (fr: Float32Array, mg: Float32Array, band: boolean, maxHz: number, minHz: number): Float32Array => {
     if (!fr.length) return new Float32Array(12);
-    const fv = E.arrayToVector(fr), mv = E.arrayToVector(mg);
-    const h = E.HPCP(fv, mv, band, 500, harmonics, maxHz, false, minHz, false, 'unitMax', ref, sr, 12);
-    const out = E.vectorToArray(h.hpcp);
-    dispose(fv, mv, h.hpcp, h);
-    return out;
+    let fv: any, mv: any, h: any;
+    try {
+      fv = E.arrayToVector(fr); mv = E.arrayToVector(mg);
+      h = E.HPCP(fv, mv, band, 500, harmonics, maxHz, false, minHz, false, 'unitMax', ref, sr, 12);
+      return E.vectorToArray(h.hpcp);
+    } finally { dispose(fv, mv, h?.hpcp, h); }
   };
   for (let f = 0; f < frames; f++) {
     const p = peaks[f];

@@ -12,5 +12,7 @@ export function loadEssentia(): Promise<EssentiaLike> {
     const wasm = await EssentiaWASM({ locateFile: () => wasmUrl, print: () => {}, printErr: () => {} });
     return new Essentia(wasm) as EssentiaLike;
   })();
+  // A failed load (offline for a moment, blocked fetch) must not be remembered: the next analysis gets a fresh try.
+  ready.catch(() => { ready = null; });
   return ready;
 }
