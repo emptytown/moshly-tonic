@@ -14,6 +14,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (n: string, d: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const root = path.resolve(opt('--root', '.')), labels = path.resolve(opt('--labels', 'scripts/eval/real-labels.csv')), minShare = Number(opt('--min-share', '0.04'));
 const SR = 44100;
+const ownChroma = JSON.parse(opt('--own', '{}')), engines = opt('--engines', 'essentia,own').split(',') as ('essentia' | 'own')[];
 
 const idName = (id: string) => NOTE_NAMES[parseInt(id)] + (id.endsWith('m') ? 'm' : '');
 
@@ -36,13 +37,13 @@ for (const [file, title, keyText, chordText, start, bpmText] of rows) {
   const WIN = 40 * SR, windows: [number, number][] = [];
   for (let a = 0; a < lAll.length; a += WIN) { const b = Math.min(lAll.length, a + WIN); if (b - a >= 8 * SR || a === 0) windows.push([a, b]); }
   console.log(`\n${title}   truth: ${keyText || 'key unknown'}; chords: ${[...truthChords].map(idName).join(' ') || 'unknown'}; BPM ${truthBpm ?? 'unknown'}`);
-  for (const chroma of ['essentia', 'own'] as const) {
+  for (const chroma of engines) {
     const share = new Map<string, number>();
     let totalSec = 0, first: ReturnType<typeof analyse> | null = null;
     const chromaSum = new Array(12).fill(0);
     for (const [wa, wb] of windows) {
       const left = lAll.subarray(wa, wb), right = rAll.subarray(wa, wb);
-      const r = analyse(E, { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR }, () => {}, { chroma });
+      const r = analyse(E, { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR }, () => {}, { chroma, ownChroma });
       first ??= r; totalSec += r.region.seconds;
       r.chroma.forEach((v, k) => (chromaSum[k] += v * r.region.seconds));
       for (const sp of r.chords.spans) if (sp.chord !== 'N') { const id = triadId(sp.chord)!; share.set(id, (share.get(id) ?? 0) + (sp.end - sp.start)); }

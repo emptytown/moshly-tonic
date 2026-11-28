@@ -49,6 +49,21 @@ export interface OwnChromaOptions {
    * partial (Fletcher, 1964). B is larger in the bass and the top octaves; `stiffnessAt` gives that shape.
    */
   inharmonicity: number;
+  /**
+   * Longer analysis frame for the low register (0 = off). An 8192-point frame at 44.1 kHz has 5.4 Hz bins: below about 130 Hz
+   * neighbouring semitones are 1 to 3 bins apart, peaks merge and their frequencies are off by 12 cents or more. A frame of
+   * `bassFftSize` points centred on the same instant resolves them (time resolution is not needed down there: bass notes last).
+   */
+  bassFftSize: number;
+  /** With `bassFftSize`: below this frequency the long frame's peaks replace the short frame's ones for the whole chroma, not only the bass. */
+  bassSplitHz: number;
+  /**
+   * Tolerance that follows the frequency resolution (0 = off: fixed `toleranceCents`). A peak may sit this many cents from a harmonic:
+   * max(minToleranceCents, the cents spanned by `toleranceBins` FFT bins at that frequency), capped at `toleranceCents`.
+   * At 2 kHz half a bin is 2 cents, so +-40 cents accepted a fifth of a semitone that no peak error needs, and let partials 7, 11, 13 pass as notes.
+   */
+  minToleranceCents: number;
+  toleranceBins: number;
 }
 
 /** Relative string stiffness by MIDI note: about 3x in the bass strings (short, thick) and 4x at the top, 1 in the middle. */
@@ -57,6 +72,7 @@ export const stiffnessAt = (note: number) => (note < 48 ? 3.3 : note < 72 ? 1 : 
 export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
   fftSize: 8192, hop: 4096, harmonics: 8, cancelHarmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
   peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5, inharmonicity: 0,
+  bassFftSize: 0, bassSplitHz: 160, minToleranceCents: 0, toleranceBins: 1,
 };
 
 const midiHz = (m: number, cents: number) => 440 * 2 ** ((m - 69) / 12 + cents / 1200);
@@ -76,10 +92,17 @@ function nearest(freqs: Float64Array, used: Uint8Array, hz: number, tol: number)
 }
 
 /** Pitch-class activations of one frame from its spectral peaks (sorted by frequency). Returns [chroma, bass], both un-normalised. */
-export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCents: number, o: OwnChromaOptions): [Float32Array, Float32Array] {
+export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCents: number, o: OwnChromaOptions, binHzAt: (hz: number) => number = () => 0): [Float32Array, Float32Array] {
   const chroma = new Float32Array(12), bass = new Float32Array(12);
   if (!freqs.length) return [chroma, bass];
   const tol = (o.toleranceCents / 1200) * Math.LN2;
+  /** Log-ratio tolerance at `hz`: fixed, or following the FFT resolution there (see `minToleranceCents`). */
+  const tolAt = (hz: number) => {
+    const bin = binHzAt(hz);
+    if (!(o.minToleranceCents > 0) || !(bin > 0)) return tol;
+    const cents = Math.min(o.toleranceCents, Math.max(o.minToleranceCents, 1200 * Math.log2(1 + (o.toleranceBins * bin) / hz)));
+    return (cents / 1200) * Math.LN2;
+  };
   const used = new Uint8Array(freqs.length);
   const weight = Array.from({ length: o.harmonics }, (_, i) => 1 / (i + 1) ** o.rolloff);
   let first = 0;
@@ -92,7 +115,7 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
       for (let h = 1; h <= o.harmonics; h++) {
         const hz = f0 * h * (B > 0 ? Math.sqrt(1 + B * h * h) : 1);
         if (hz > freqs[freqs.length - 1] * 1.05) break;
-        const p = nearest(freqs, used, hz, tol);
+        const p = nearest(freqs, used, hz, tolAt(hz));
         if (p >= 0) { s += weight[h - 1] * mags[p]; matches.push(p); }
       }
       if (matches.length === 1) s *= o.singlePartialFactor;
@@ -110,7 +133,7 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
     for (let h = o.harmonics + 1; h <= o.cancelHarmonics; h++) {
       const hz = f0 * h * (B > 0 ? Math.sqrt(1 + B * h * h) : 1);
       if (hz > freqs[freqs.length - 1] * 1.05) break;
-      const p = nearest(freqs, used, hz, tol);
+      const p = nearest(freqs, used, hz, tolAt(hz));
       if (p >= 0) used[p] = 1;
     }
   }
@@ -124,6 +147,9 @@ export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: n
   const frames = Math.max(1, Math.floor((n - N) / o.hop) + 1);
   const fft = new FFT(N), win = blackmanHarris62(N), mag = new Float32Array(N / 2 + 1), frame = new Float32Array(N);
   const energy: number[] = [], peaks: ({ f: Float64Array; m: Float64Array } | null)[] = [];
+  const L = o.bassFftSize > N ? o.bassFftSize : 0;
+  const lfft = L ? new FFT(L) : null, lwin = L ? blackmanHarris62(L) : null, lmag = L ? new Float32Array(L / 2 + 1) : null, lframe = L ? new Float32Array(L) : null;
+  const split = L ? o.bassSplitHz : 0;
   let centroidNum = 0, centroidDen = 0;
 
   for (let f = 0; f < frames; f++) {
@@ -136,7 +162,20 @@ export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: n
     if (rms < 1e-4) { peaks.push(null); continue; }
     fft.magnitude(frame, win, mag);
     for (let k = 1; k < mag.length; k++) { centroidNum += ((k * sr) / N) * mag[k] * rms; centroidDen += mag[k] * rms; }
-    const pk = spectralPeaks(mag, sr, N, { minHz: 40, maxHz: 5000, maxPeaks: 80, relThreshold: o.peakFloor }).sort((a, b) => a.freq - b.freq);
+    let pk = spectralPeaks(mag, sr, N, { minHz: 40, maxHz: 5000, maxPeaks: 80, relThreshold: o.peakFloor });
+    if (L) {
+      // The long frame is centred on the short one. A sine's peak grows with the window length, so its magnitudes are scaled by N / L to
+      // sit on the same scale as the short frame's before the two sets of peaks are merged at `split` Hz.
+      const start = off + N / 2 - L / 2;
+      lframe!.fill(0);
+      for (let i = 0; i < L; i++) { const j = start + i; if (j >= 0 && j < n) lframe![i] = mono[j]; }
+      lfft!.magnitude(lframe!, lwin!, lmag!);
+      const shortTop = pk.reduce((m, p) => Math.max(m, p.mag), 0);
+      const low = spectralPeaks(lmag!, sr, L, { minHz: 30, maxHz: split, maxPeaks: 40, relThreshold: 0 }).map((p) => ({ freq: p.freq, mag: (p.mag * N) / L }))
+        .filter((p) => p.mag >= o.peakFloor * shortTop);
+      pk = [...low, ...pk.filter((p) => p.freq >= split)];
+    }
+    pk.sort((a, b) => a.freq - b.freq);
     const top = pk.reduce((m, p) => Math.max(m, p.mag), 0) || 1;
     peaks.push({ f: Float64Array.from(pk, (p) => p.freq), m: Float64Array.from(pk, (p) => (p.mag / top) ** o.compress) });
     if (f % 32 === 0) progress((0.6 * f) / frames);
@@ -147,7 +186,7 @@ export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: n
   for (let f = 0; f < frames; f++) {
     const p = peaks[f];
     if (!p) { chroma.push(new Float32Array(12)); bass.push(new Float32Array(12)); continue; }
-    const [c, b] = explainFrame(p.f, p.m, tuningCents, o);
+    const [c, b] = explainFrame(p.f, p.m, tuningCents, o, (hz) => (L && hz < split * 1.05 ? sr / L : sr / N));
     chroma.push(unitMax(c)); bass.push(unitMax(b));
     if (f % 32 === 0) progress(0.6 + (0.4 * f) / frames);
   }

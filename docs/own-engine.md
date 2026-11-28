@@ -128,3 +128,31 @@ Fix: the floor was replaced by a significance test. With no tuning, `n * R^2` is
 Limits: the grammar sees triads (the chord stage has no sevenths yet), the corpus and the grammar were written by the same person, and the real set has 13 songs; treat the gain on the jazz/classical corpus as a design check, not a validation.
 
 **Stiff strings** (`inharmonicity` option, `scripts/eval/inharmonic.ts`): partial h of a stiff string sits at h f0 sqrt(1 + B h^2) (Fletcher 1964). Modelling it raises the share of chroma energy on the notes played from 87.6 % to 92.7 % (B = 5e-4, realistic piano stiffness) and costs nothing on ideal strings. On the 13 real songs it did **not** help (B = 4e-4 lost a key, 2e-4 and 7e-4 lowered chord recall), probably because real recordings mix stiff and non-stiff sources. The option stays, default 0 (off).
+
+## The three open risks of the maths audit: solutions, measured
+
+The audit (`docs/math-audit.md`) ranked three risks. Each now has an implementation or a method, measured on the 13 real songs and the 132-clip jazz/classical corpus. Two of the engine options are **built and kept off**: on today's data they do not beat the current defaults, and a 13-song set cannot tell a 1-song difference from noise.
+
+### 1. The low register (bins too wide below ~130 Hz)
+
+*Physics.* Frequency resolution of an N-point frame is sr/N: 5.4 Hz at 8192 points. A semitone at E1 is 2.45 Hz, at A2 6.5 Hz, so below about 130 Hz neighbouring notes share bins (the Rayleigh criterion for Blackman-Harris is about 2 bins). Time-frequency uncertainty forbids fixing both at once, but bass notes last: the low band can afford a long window.
+
+*Solution* (`bassFftSize`, `bassSplitHz`): a second frame of 16384 or 32768 points centred on the same instant; below the split its peaks replace the short frame's (magnitudes rescaled by N/L so a sine has the same height in both). Unit test: E1 + F1 together, the short frame puts 62 % of the bass chroma on wrong notes, the 32768 frame 32 % and splits E/F evenly (`tests/unit/engine-chroma.test.ts`).
+
+*Measured.* Real songs: 32768 points hurt (key 12 -> 11/13, chord recall 83 -> 78 %: it smears walking bass and chord changes); 16384 points with split 130 Hz is neutral (12/13, recall 82 %, precision 81 %). Kept off. Theory for later: a constant-Q front-end (window length proportional to the period, as the ear does) or reassignment (instantaneous frequency from the phase derivative) gives the low notes resolution without the long window's smear.
+
+### 2. Grid selectivity and the leak of high partials
+
+*Physics.* +-40 cents is a fixed tolerance in log frequency. Peak errors are not: with log-parabolic interpolation they are under 2 cents where partials are well separated and up to about 12 cents where two partials share a bin, i.e. they scale with bin width / frequency. A fixed 40 cents accepts 80 % of every semitone at 2 kHz and lets the 7th, 11th and 13th partials pass for notes.
+
+*Solution* (`minToleranceCents`, `toleranceBins`): the tolerance at frequency f is max(minimum, cents spanned by k bins at f), capped at 40. With a 15-cent floor and one bin, it is about 40 cents near 130 Hz and 15 cents above 350 Hz. Plus `cancelHarmonics: 16` from the audit (remove partials 9-16 of a chosen note).
+
+*Measured.* Adaptive tolerance alone: real songs key 12/13, recall 83 %, precision 80 -> 78 %; synthetic jazz/classical key 92 % (same), recall 89 -> 85 %, but **no confidently wrong key** (0 of 75 clear calls wrong, was 1 of 78) and every wrong key flagged. With deeper cancellation too, real key 11/13 (Sauna to its relative C minor). Kept off: the parameters it interacts with (`stopRatio`, `singlePartialFactor`) were tuned with the old tolerance and need re-tuning on a larger real set.
+
+### 3. Calibration fitted on synthetic music
+
+*Statistics.* A prediction set promises 90 % coverage on data exchangeable with the calibration set. Synthetic clips are not exchangeable with recordings (covariate shift), and 13 songs measure little: 13/13 covered only says the true coverage is at least 75 % (exact Clopper-Pearson 95 % interval, `scripts/eval/stats.ts`, unit-tested), and about 139 songs are needed to pin 90 % to +-5 points.
+
+*Solution, implemented* (`pnpm tsx scripts/eval/conformal.ts --root <audio> --real-only`): exact intervals on real coverage, and **real-only conformal** by leave-one-out (fit q on 12 songs, test on the 13th). Result: the q that real music asks for is *smaller* than the synthetic one (Essentia 0.110 vs 0.189; own engine 0 vs 0.050: its top key was right on all 13 first minutes). So the synthetic calibration errs on the safe side (sets a bit larger than needed); we keep it, because 13 songs are too few to shrink sets on.
+
+*Solutions, theoretical, for when there are more songs:* (a) **weighted conformal prediction** under covariate shift (Tibshirani et al. 2019): weight each synthetic calibration clip by the likelihood ratio real/synthetic of its features (estimated with a small classifier on chroma statistics, margin, length), which keeps the guarantee for real music while using the large synthetic corpus; (b) **Mondrian conformal**: a separate q per stratum (selection length, idiom, tonal clarity), which is what the selection-viability overlay needs; (c) **adaptive conformal inference** (Gibbs and Candes 2021) updating q online from confirmed songs as users and testers supply truth; (d) the data plan in the README of `scripts/eval/` (keys stated in titles, lead sheets, modal and modulating music, detuned and phone-microphone recordings) to reach the ~140 songs.

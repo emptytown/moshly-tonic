@@ -4,7 +4,7 @@ import { CONFORMAL_Q } from './conformal';
 import { ANALYSIS_SAMPLE_RATE, MAX_ANALYSIS_SECONDS } from './constants';
 import { meanChroma, normalise, windowChromas } from './chroma';
 import { extractChromaFeatures } from './features';
-import { extractChromaOwn } from '../engine/chroma';
+import { extractChromaOwn, type OwnChromaOptions } from '../engine/chroma';
 import { stepsOf } from './function';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from './key';
 import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
@@ -33,6 +33,8 @@ const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 export interface AnalyseOptions {
   /** Chroma front-end. 'essentia' is the shipped default; 'own' is our TypeScript engine (experimental, key calibration not refitted). */
   chroma?: 'essentia' | 'own';
+  /** Options for the own chroma front-end (experiments; the defaults are what ships). */
+  ownChroma?: Partial<OwnChromaOptions>;
 }
 
 export function analyse(E: EssentiaLike, input: AnalysisInput, progress: ProgressFn = () => {}, opts: AnalyseOptions = {}): AnalysisResult {
@@ -65,7 +67,7 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
 
   /* ---- Spectrum, tuning, chroma (full and bass), centroid, energy envelope ---- */
   progress('spectrum', 0);
-  const feats = opts.chroma === 'own' ? extractChromaOwn(mono, sr, (f) => progress('spectrum', f)) : extractChromaFeatures(E, mono, sr, (f) => progress('spectrum', f));
+  const feats = opts.chroma === 'own' ? extractChromaOwn(mono, sr, (f) => progress('spectrum', f), opts.ownChroma) : extractChromaFeatures(E, mono, sr, (f) => progress('spectrum', f));
   const energy = feats.energy;
   const chromaFrames = feats.chroma;
   const centroidHz = feats.centroidHz;

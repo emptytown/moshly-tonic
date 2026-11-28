@@ -24,7 +24,7 @@ const rows: { covered: boolean; clear: boolean; conf: number; prog: Prog; tonic:
 for (const p of PROGS) for (let tonic = 0; tonic < 12; tonic += 1) {
   if ((tonic + PROGS.indexOf(p)) % 3 && !args.includes('--all')) continue; // 4 keys per progression keeps the run short; --all runs all 12
   const detune = Math.round((rng(seed0 + tonic)() - 0.5) * 60), x = clip(p, tonic, seed0 * 1000 + tonic * 17 + PROGS.indexOf(p), seconds, detune);
-  const f = engine === 'own' ? extractChromaOwn(x, SR) : extractChromaFeatures(E!, x, SR);
+  const f = engine === 'own' ? extractChromaOwn(x, SR, () => {}, JSON.parse(opt('--own', '{}'))) : extractChromaFeatures(E!, x, SR);
   const steps = stepsOf(estimateChordsInKey(f.chroma, f.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 }));
   const kr = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.bass, f.energy), steps: process.argv.includes('--no-function') ? undefined : steps }, OPTS), top = { tonic: kr.candidates[0].tonic, mode: kr.candidates[0].mode };
   const truth: KeyId = { tonic, mode: p.mode }, rel = relativeOf(truth);

@@ -49,3 +49,19 @@ describe('own chroma: explaining peaks by their fundamentals', () => {
     expect(Array.from(c)).toEqual(new Array(12).fill(0));
   });
 });
+
+describe('low register and resolution options (off by default)', () => {
+  const sr = 44100, secs = 3, n = sr * secs;
+  /** E1 (41.2 Hz) and F1 (43.65 Hz): 2.45 Hz apart, less than one 5.4 Hz bin of the 8192-point frame. Each with 6 partials. */
+  const x = new Float32Array(n);
+  for (const f0 of [41.2034, 43.6535]) for (let h = 1; h <= 6; h++) for (let i = 0; i < n; i++) x[i] += (0.2 / h) * Math.sin((2 * Math.PI * f0 * h * i) / sr);
+  const bassShare = (o: Record<string, number>) => { const f = extractChromaOwn(x, sr, () => {}, { tune: false, ...o }); const b = f.bass.reduce((a, v) => a.map((s, k) => s + v[k]), new Array(12).fill(0)); const t = b.reduce((a: number, v: number) => a + v, 0) || 1; return { E: b[4] / t, F: b[5] / t }; };
+  it('a long bass frame resolves two low notes a semitone apart that the short frame merges', () => {
+    const long = bassShare({ bassFftSize: 32768, bassSplitHz: 160 });
+    expect(Math.min(long.E, long.F)).toBeGreaterThan(0.25);
+  });
+  it('the defaults are unchanged by the new options', () => {
+    const a = extractChromaOwn(x, sr), b = extractChromaOwn(x, sr, () => {}, { bassFftSize: 0, minToleranceCents: 0 });
+    expect(b.chroma.map((v) => Array.from(v))).toEqual(a.chroma.map((v) => Array.from(v)));
+  });
+});
