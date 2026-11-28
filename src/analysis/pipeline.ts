@@ -1,5 +1,6 @@
 import { classifyMaterial } from './classify';
 import { estimateChordsInKey, progressionOf } from './chords';
+import { CONFORMAL_Q } from './conformal';
 import { ANALYSIS_SAMPLE_RATE, MAX_ANALYSIS_SECONDS } from './constants';
 import { meanChroma, normalise, windowChromas } from './chroma';
 import { extractChromaFeatures } from './features';
@@ -74,7 +75,7 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
 
   /* ---- Key, scales, paths ---- */
   const winFrames = Math.max(1, Math.round(5 / feats.frameSeconds));
-  const keyOptions = opts.chroma === 'own' ? { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl' as const], compress: 0.5 } : DEFAULT_KEY_OPTIONS;
+  const keyOptions = opts.chroma === 'own' ? { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl' as const], compress: 0.5, conformalQ: CONFORMAL_Q.own } : DEFAULT_KEY_OPTIONS;
   const key = estimateKey(meanC, 5, {
     bass: meanChroma(feats.bass, weights),
     windows: windowChromas(feats.chroma, weights, winFrames),

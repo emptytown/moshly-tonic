@@ -1,4 +1,5 @@
 import { CALIBRATION, FAMILY_CALIBRATION, confidenceOf, type Calibration } from './calibration';
+import { CONFORMAL_LEVEL, CONFORMAL_Q, predictionSet } from './conformal';
 import { normalise } from './chroma';
 import { KeyId, Mode, NOTE_NAMES, Relation, keyName, relationBetween, relativeOf } from './theory';
 
@@ -17,6 +18,8 @@ export interface KeyOptions {
   compress: number;
   calibration?: Calibration;
   familyCalibration?: Calibration;
+  /** Conformal quantile for the prediction set (see conformal.ts). */
+  conformalQ?: number;
 }
 /** Chosen with scripts/eval/lab.ts on the synthetic corpus: the profile ensemble is as accurate as the best single profile and depends less on one model. */
 export const DEFAULT_KEY_OPTIONS: KeyOptions = { profiles: ['temperley', 'krumhansl'], bassWeight: 0.25, compress: 1 };
@@ -51,6 +54,8 @@ export interface KeyResult {
   agreement: number | null;
   /** Recording tuning relative to A = 440 Hz, in cents; null when not measured. */
   tuningCents: number | null;
+  /** Smallest set of keys that holds the true key with probability `level` (conformal); size 1 means decisive. */
+  set: { keys: string[]; level: number };
 }
 
 function pearson(a: number[], b: number[]): number {
@@ -108,6 +113,7 @@ export function estimateKey(chroma: ArrayLike<number>, top = 5, ev: KeyEvidence 
   const familyMargin = Math.max(all[0].r, rRel) - rOther;
   const familyConfidence = confidenceOf({ margin: familyMargin, strength, agreement: agr }, o.familyCalibration ?? FAMILY_CALIBRATION);
   return {
+    set: { keys: predictionSet(all, o.conformalQ ?? CONFORMAL_Q.essentia).map((x) => keyName(x.id)), level: CONFORMAL_LEVEL },
     candidates, margin, verdict: confidence >= CLEAR_CONFIDENCE ? 'clear' : 'ambiguous', confidence, agreement, tuningCents: ev.tuningCents ?? null,
     family: { keys: [keyName(best), keyName(rel)], confidence: Math.max(familyConfidence, confidence), margin: familyMargin },
   };

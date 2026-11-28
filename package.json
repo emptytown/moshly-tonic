@@ -14,7 +14,8 @@
     "eval": "tsx scripts/eval/run.ts",
     "eval:synth": "tsx scripts/eval/synth-eval.ts",
     "eval:calibrate": "tsx scripts/eval/calibrate.ts",
-    "analyse": "tsx scripts/analyse-file.ts"
+    "analyse": "tsx scripts/analyse-file.ts",
+    "eval:conformal": "tsx scripts/eval/conformal.ts"
   },
   "dependencies": {
     "essentia.js": "^0.1.3",

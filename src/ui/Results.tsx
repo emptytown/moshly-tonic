@@ -37,6 +37,9 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
           <p class="family" title="The winner and its relative key use exactly the same notes. Telling them apart depends on which chord feels like home.">
             Same notes: <b>{r.key.family.keys[0]}</b> / <b>{r.key.family.keys[1]}</b> · <b>{pct(r.key.family.confidence)}</b> sure
           </p>
+          <p class="family" title="A conformal prediction set: it holds the true key with the stated probability if your music resembles the synthetic audio it was calibrated on. Real-music coverage still needs checking.">
+            {r.key.set.keys.length === 1 ? <>Decisive: <b>{r.key.set.keys[0]}</b></> : <>{pct(r.key.set.level)} sure it is one of: <b>{r.key.set.keys.slice(0, 4).join(', ')}{r.key.set.keys.length > 4 ? ' …' : ''}</b></>}
+          </p>
           {ambiguous && <p class="muted">{r.key.family.confidence >= 0.8 ? 'The notes are clear, but which of the two is home is a close call.' : 'The top candidates are too close to call. Treat this as a short list, not a verdict.'}</p>}
           <ol class="cands">
             {r.key.candidates.map((c) => (
