@@ -132,3 +132,8 @@ footer { padding: 20px; text-align: center; color: var(--color-text-tertiary); f
 /* Inside Browshly the frame's bar already shows the app icon and name: keep only the privacy pill. */
 .app.framed .top { justify-content: center; padding-block: 10px; }
 .app.framed .logo, .app.framed .top .muted { display: none; }
+
+/* Chromatic notes strip: the bars glide to their new height and the lit keys fade instead of jumping when the key, mood or result changes. */
+.pc { transition: opacity .35s ease, border-color .35s ease, box-shadow .45s ease; }
+.pc i { transition: height .5s cubic-bezier(.22, .9, .3, 1), background .35s ease; will-change: height; }
+@media (prefers-reduced-motion: reduce) { .pc, .pc i { transition: none; } }
