@@ -33,3 +33,9 @@ export { conformalQuantile, predictionSet, CONFORMAL_LEVEL, CONFORMAL_Q } from '
 export { confidenceOf, CALIBRATION, FAMILY_CALIBRATION } from './calibration';
 export * from './classify';
 export type * from './types';
+
+// SPL (for "Pressure"): frequency weightings, sound levels, fractional-octave bands, band-lowering advice. Not certified; see ./spl/README.md
+export { WeightingFilter, applyWeighting, analyticWeightingDb, analyticWeightingPower, WEIGHTING_POLES_HZ, type Weighting } from './spl/weighting';
+export { TimeWeighting, RunningLeq, SlidingLeq, meanSquare, leqDb, peakDb, powerToDb, dbToPower, dbfsToSpl, splToDbfs, calibrationOffsetFor, TAU_FAST, TAU_SLOW, FLOOR_DB } from './spl/levels';
+export { fractionalOctaveBands, bandPowers, energyShares, OCTAVE_RATIO, type Band, type BandLevel, type BandOptions, type BandFraction } from './spl/bands';
+export { effectOfCut, effectOfCuts, cutNeeded, maxDropOf, planCuts, type BandCut, type CutPlan } from './spl/advice';
