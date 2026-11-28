@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { MAX_ANALYSIS_SECONDS, SLOTS_COMPLEX, SLOTS_SIMPLE } from '../analysis/constants';
 import type { AnalysisResult, Stage } from '../analysis/types';
 import { decodeBuffer, decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
-import { runAnalysis } from '../audio/runner';
+import { cancelAnalysis, isCancelled, runAnalysis } from '../audio/runner';
 import {
   addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
@@ -53,6 +53,9 @@ export function App() {
   const ctx = useRef<AudioContext | null>(null);
   const src = useRef<AudioBufferSourceNode | null>(null);
   const raf = useRef(0);
+  /** Bumped whenever the file changes or an analysis is cancelled: a result that comes back for an older value is dropped. */
+  const epoch = useRef(0);
+  const ingestId = useRef(0);
   const storeKey = useMemo(() => (dec ? fingerprint(dec.name, dec.size, dec.duration) : ''), [dec]);
 
   useEffect(() => { if (dec) saveSlots(storeKey, slots); }, [slots, storeKey, dec]);
@@ -83,12 +86,15 @@ export function App() {
   }
   async function ingest(decode: () => Promise<Decoded>) {
     stop(); setDecoding(true);
+    const mine = ++ingestId.current;
     try {
       const d = await decode();
+      if (mine !== ingestId.current) return; // a newer file was chosen while this one decoded
+      epoch.current++; cancelAnalysis(); setBusy(null);
       setDec(d); setSpectro(null); setSlots(loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
       setEntries([]); setTab(0); setPlayhead(0); setView({ start: 0, end: d.duration });
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setDecoding(false); }
+    } catch (e) { if (mine === ingestId.current) setError(e instanceof Error ? e.message : String(e)); }
+    finally { if (mine === ingestId.current) setDecoding(false); }
   }
 
   function stop() {
@@ -120,8 +126,9 @@ export function App() {
   }
 
   async function analyse(region: Region, label: string) {
-    if (!dec || busy) return;
+    if (!dec || busy) return false;
     setError(null);
+    const mine = epoch.current;
     try {
       setBusy({ label, stage: 'loading-engine', fraction: 0 });
       const r = clampRegion(region, dec.duration);
@@ -130,11 +137,14 @@ export function App() {
         { ...part, fileName: dec.name, fileDurationSeconds: dec.duration, fileSampleRate: dec.header.sampleRate, fileChannels: dec.header.channels ?? dec.audio.numberOfChannels, regionStart: r.start },
         (stage, fraction) => setBusy({ label, stage, fraction }),
       );
+      if (mine !== epoch.current) return false;
       setEntries((prev) => { const i = prev.findIndex((e) => e.label === label); const e = { label, region: r, result }; const next = i >= 0 ? prev.map((x, j) => (j === i ? e : x)) : [...prev, e]; setTab(i >= 0 ? i : next.length - 1); return next; });
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(null); }
+      return true;
+    } catch (e) { if (!isCancelled(e) && mine === epoch.current) setError(e instanceof Error ? e.message : String(e)); return false; }
+    finally { if (mine === epoch.current) setBusy(null); }
   }
-  async function analyseAll() { for (const [i, s] of shown.entries()) { await analyse(s, `${s.name}`); void i; } }
+  const cancel = () => { epoch.current++; cancelAnalysis(); setBusy(null); };
+  async function analyseAll() { for (const s of shown) { if (!(await analyse(s, `${s.name}`))) break; } }
 
   const saveDraft = () => {
     if (!draft) return;
@@ -200,7 +210,7 @@ export function App() {
               <div class="ruler" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 5, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
               <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
               <div class="row between wrap gap tools">
-                <div class="row gap center">
+                <div class="row gap center wrap">
                   <button class="play" onClick={play} aria-label={playing ? 'Stop' : 'Play'}>{playing ? '■' : '▶'}</button>
                   <span class="muted mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>
                   <button class="chip btn-chip" onClick={() => zoom(1.6)} aria-label="Zoom out">−</button>
@@ -241,7 +251,7 @@ export function App() {
                   <button class="btn primary" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection</button>
                 </div>
               </div>
-              {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span></div>}
+              {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span><button class="btn sm" onClick={cancel}>Cancel</button></div>}
             </section>
 
             {entries.length > 0 && (

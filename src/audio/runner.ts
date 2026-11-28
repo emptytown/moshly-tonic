@@ -10,11 +10,19 @@ function getWorker(): Worker {
   return worker;
 }
 
+/** Rejects the running analysis (if any) and replaces the worker. Set by runAnalysis. */
+let abortCurrent: (() => void) | null = null;
+export const CANCELLED = 'Analysis cancelled.';
+export const isCancelled = (e: unknown) => e instanceof Error && e.message === CANCELLED;
+
+/** Stops the running analysis: the worker is terminated (the next analysis starts a fresh one) and the promise rejects with CANCELLED. */
+export function cancelAnalysis(): void { abortCurrent?.(); }
+
 export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fraction: number) => void): Promise<AnalysisResult> {
   const w = getWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
-    const off = () => { w.removeEventListener('message', onMessage); w.removeEventListener('error', onError); w.removeEventListener('messageerror', onBroken); };
+    const off = () => { if (abortCurrent === abort) abortCurrent = null; w.removeEventListener('message', onMessage); w.removeEventListener('error', onError); w.removeEventListener('messageerror', onBroken); };
     /** A crashed worker may be unusable (engine out of memory, script error): drop it so the next analysis starts a fresh one. */
     const discard = () => { if (worker === w) worker = null; w.terminate(); };
     const onMessage = (ev: MessageEvent<WorkerResponse>) => {
@@ -25,6 +33,8 @@ export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fra
     };
     const onError = (e: ErrorEvent) => { off(); discard(); reject(new Error(e.message || 'The analysis worker crashed.')); };
     const onBroken = () => { off(); discard(); reject(new Error('The analysis worker sent a reply this browser could not read.')); };
+    const abort = () => { off(); discard(); reject(new Error(CANCELLED)); };
+    abortCurrent = abort;
     w.addEventListener('message', onMessage);
     w.addEventListener('error', onError);
     w.addEventListener('messageerror', onBroken);

@@ -29,7 +29,7 @@ interface Props {
 
 const MIN_SPAN = 1;
 export function clampView(v: View, duration: number): View {
-  let span = Math.max(MIN_SPAN, Math.min(duration, v.end - v.start));
+  let span = Math.min(duration, Math.max(MIN_SPAN, v.end - v.start)); // a one-shot shorter than MIN_SPAN still fits exactly
   let start = Math.max(0, Math.min(v.start, duration - span));
   return { start, end: start + span };
 }
