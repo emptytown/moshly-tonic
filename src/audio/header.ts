@@ -81,3 +81,21 @@ function mp3Duration(b: Uint8Array, i: number, ver: number, layer: number, sr: n
   const kbps = (ver === 3 ? MP3_KBPS_V1 : MP3_KBPS_V2)[b[i + 2] >> 4];
   return kbps && totalBytes ? (totalBytes * 8) / (kbps * 1000) : null;
 }
+
+/** Ogg only: the duration from the granule position of the last page (Opus counts at 48 kHz, Vorbis at its own rate). `head` is the start of the file, `tail` its last bytes. Null when it cannot be read. */
+export function oggDuration(head: Uint8Array, tail: Uint8Array): number | null {
+  if (!tag(head, 0, 'OggS')) return null;
+  const p = 27 + head[26];
+  const opus = tag(head, p, 'OpusHead');
+  const sr = opus ? 48000 : tag(head, p + 1, 'vorbis') ? u32(head, p + 12) : 0;
+  if (!(sr > 0)) return null;
+  for (let i = tail.length - 14; i >= 0; i--) {
+    if (tag(tail, i, 'OggS')) {
+      const lo = u32(tail, i + 6), hi = u32(tail, i + 10);
+      if (hi === 0xffffffff && lo === 0xffffffff) return null; // -1: no packet finishes on this page
+      const g = hi * 2 ** 32 + lo, pre = opus ? u16(head, p + 10) : 0;
+      return g > pre ? (g - pre) / sr : null;
+    }
+  }
+  return null;
+}

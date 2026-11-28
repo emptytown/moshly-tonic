@@ -51,3 +51,24 @@ describe('MP3 duration from the header', () => {
     expect(sniffHeader(frame(0x00), 1000).durationSeconds).toBeNull();
   });
 });
+
+describe('Ogg duration from the last page', () => {
+  const page = (_g: number, opus: boolean) => {
+    const b = new Uint8Array(120); w(b, 0, 'OggS'); b[26] = 1; b[27] = 19; // one segment
+    if (opus) { w(b, 28, 'OpusHead'); b[28 + 9] = 2; b[28 + 10] = 0x38; b[28 + 11] = 0x01; } // 312 samples pre-skip
+    else { b[28] = 1; w(b, 29, 'vorbis'); b[28 + 11] = 2; new DataView(b.buffer).setUint32(28 + 12, 44100, true); }
+    return b;
+  };
+  const withTail = (_h: Uint8Array, g: number) => { const t = new Uint8Array(200); w(t, 100, 'OggS'); const dv = new DataView(t.buffer); dv.setUint32(106, g % 2 ** 32, true); dv.setUint32(110, Math.floor(g / 2 ** 32), true); return t; };
+  it('reads Vorbis (own rate) and Opus (48 kHz minus pre-skip)', async () => {
+    const { oggDuration } = await import('../../src/audio/header');
+    expect(oggDuration(page(0, false), withTail(page(0, false), 44100 * 3000))).toBeCloseTo(3000, 3);
+    expect(oggDuration(page(0, true), withTail(page(0, true), 48000 * 100 + 312))).toBeCloseTo(100, 3);
+  });
+  it('gives null for garbage and for the -1 granule', async () => {
+    const { oggDuration } = await import('../../src/audio/header');
+    expect(oggDuration(new Uint8Array(50), new Uint8Array(50))).toBeNull();
+    const t = new Uint8Array(200); w(t, 10, 'OggS'); t.fill(0xff, 16, 24);
+    expect(oggDuration(page(0, false), t)).toBeNull();
+  });
+});
