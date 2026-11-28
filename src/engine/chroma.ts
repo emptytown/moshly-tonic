@@ -64,6 +64,14 @@ export interface OwnChromaOptions {
    */
   minToleranceCents: number;
   toleranceBins: number;
+  /**
+   * Spectral whitening, 0..1 (0 = off). The magnitude spectrum is divided by its own envelope (a moving average over +-1/6 octave)
+   * raised to this power before peaks are picked, so a soft high note is not drowned by a loud low one and the timbre of the
+   * instrument weighs less than its pitches (Mauch and Dixon 2010 use a similar standardisation for NNLS chroma).
+   */
+  whiten: number;
+  /** Leave the bass notes (fundamental below `bassMaxHz`) out of `chroma`, so chroma (treble) and bass are separate evidence. */
+  trebleOnly: boolean;
 }
 
 /** Relative string stiffness by MIDI note: about 3x in the bass strings (short, thick) and 4x at the top, 1 in the middle. */
@@ -72,7 +80,7 @@ export const stiffnessAt = (note: number) => (note < 48 ? 3.3 : note < 72 ? 1 : 
 export const DEFAULT_OWN_CHROMA: OwnChromaOptions = {
   fftSize: 8192, hop: 4096, harmonics: 8, cancelHarmonics: 8, rolloff: 0.5, compress: 0.5, toleranceCents: 40, maxNotes: 6, stopRatio: 0.15,
   peakFloor: 0.02, bassMaxHz: 250, lowNote: 33, highNote: 88, singlePartialFactor: 0.5, inharmonicity: 0,
-  bassFftSize: 0, bassSplitHz: 160, minToleranceCents: 0, toleranceBins: 1,
+  bassFftSize: 0, bassSplitHz: 160, minToleranceCents: 0, toleranceBins: 1, whiten: 0, trebleOnly: false,
 };
 
 const midiHz = (m: number, cents: number) => 440 * 2 ** ((m - 69) / 12 + cents / 1200);
@@ -125,8 +133,9 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
     if (round === 0) first = bestS;
     else if (bestS < o.stopRatio * first) break;
     const pc = ((bestNote % 12) + 12) % 12;
-    chroma[pc] += bestS;
-    if (midiHz(bestNote, tuningCents) < o.bassMaxHz) bass[pc] += bestS;
+    const isBass = midiHz(bestNote, tuningCents) < o.bassMaxHz;
+    if (!(o.trebleOnly && isBass)) chroma[pc] += bestS;
+    if (isBass) bass[pc] += bestS;
     for (const p of bestMatches) used[p] = 1;
     // Cancel the partials beyond the scored ones too (see `cancelHarmonics`).
     const f0 = midiHz(bestNote, tuningCents), B = o.inharmonicity * stiffnessAt(bestNote);
@@ -140,12 +149,22 @@ export function explainFrame(freqs: Float64Array, mags: Float64Array, tuningCent
   return [chroma, bass];
 }
 
+/** Divide a magnitude spectrum by its envelope (mean over +-1/6 octave around each bin) to the power `w`. */
+export function whitenInPlace(mag: Float32Array | Float64Array, w: number, env = new Float64Array(mag.length), csum = new Float64Array(mag.length + 1)): void {
+  const n = mag.length, r = 2 ** (1 / 6);
+  csum[0] = 0; for (let k = 0; k < n; k++) csum[k + 1] = csum[k] + mag[k];
+  for (let k = 1; k < n; k++) { const a = Math.max(1, Math.floor(k / r)), b = Math.min(n - 1, Math.ceil(k * r)); env[k] = (csum[b + 1] - csum[a]) / (b - a + 1); }
+  let floor = 0; for (let k = 1; k < n; k++) floor = Math.max(floor, env[k]); floor *= 1e-4;
+  for (let k = 1; k < n; k++) mag[k] = mag[k] / Math.pow(env[k] + floor, w);
+}
+
 /** Whole-signal features in the shape the key stage consumes (`ChromaFeatures`). */
 export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: number) => void = () => {}, opts: Partial<OwnChromaOptions> & { tune?: boolean } = {}): ChromaFeatures {
   const o = { ...DEFAULT_OWN_CHROMA, ...opts };
   const n = mono.length, N = o.fftSize;
   const frames = Math.max(1, Math.floor((n - N) / o.hop) + 1);
   const fft = new FFT(N), win = blackmanHarris62(N), mag = new Float32Array(N / 2 + 1), frame = new Float32Array(N);
+  const env = new Float64Array(N / 2 + 1), csum = new Float64Array(N / 2 + 2);
   const energy: number[] = [], peaks: ({ f: Float64Array; m: Float64Array } | null)[] = [];
   const L = o.bassFftSize > N ? o.bassFftSize : 0;
   const lfft = L ? new FFT(L) : null, lwin = L ? blackmanHarris62(L) : null, lmag = L ? new Float32Array(L / 2 + 1) : null, lframe = L ? new Float32Array(L) : null;
@@ -162,6 +181,7 @@ export function extractChromaOwn(mono: Float32Array, sr: number, progress: (f: n
     if (rms < 1e-4) { peaks.push(null); continue; }
     fft.magnitude(frame, win, mag);
     for (let k = 1; k < mag.length; k++) { centroidNum += ((k * sr) / N) * mag[k] * rms; centroidDen += mag[k] * rms; }
+    if (o.whiten > 0) whitenInPlace(mag, o.whiten, env, csum); // after the centroid, which must describe the real spectrum
     let pk = spectralPeaks(mag, sr, N, { minHz: 40, maxHz: 5000, maxPeaks: 80, relThreshold: o.peakFloor });
     if (L) {
       // The long frame is centred on the short one. A sine's peak grows with the window length, so its magnitudes are scaled by N / L to

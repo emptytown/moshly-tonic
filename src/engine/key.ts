@@ -137,3 +137,62 @@ export function estimateKey(chroma: ArrayLike<number>, top = 5, ev: KeyEvidence 
 }
 
 export const tonicName = (pc: number) => NOTE_NAMES[pc];
+
+/* ---------- Key over time (modulations) ---------- */
+
+export interface KeySection { key: string; tonic: number; mode: Mode; start: number; end: number }
+export interface KeyPathOptions {
+  /** Chance of staying in the same key from one window to the next. A modulation must be worth -log(1 - stay) of evidence. */
+  stay: number;
+  /** Softmax temperature turning profile correlations into evidence. */
+  temperature: number;
+  /** Sections shorter than this (seconds) are merged into a neighbour: a passing chord is not a modulation. */
+  minSeconds: number;
+}
+export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.97, temperature: 0.05, minSeconds: 15 };
+
+/**
+ * The key as it moves through a piece: a Viterbi path over the 24 keys, one step per window, where each window's evidence is its
+ * own profile ranking. A high `stay` means a piece is assumed to keep its key unless several windows in a row say otherwise
+ * (modulations are rare and last). Returns one section when the piece does not modulate.
+ */
+export function keyPath(windows: ArrayLike<number>[], windowSeconds: number, bassWindows?: ArrayLike<number>[], o: KeyOptions = DEFAULT_KEY_OPTIONS, p: Partial<KeyPathOptions> = {}): KeySection[] {
+  const opt = { ...DEFAULT_KEY_PATH, ...p };
+  const T = windows.length; if (!T) return [];
+  const ids: KeyId[] = []; for (let t = 0; t < 12; t++) for (const mode of ['major', 'minor'] as Mode[]) ids.push({ tonic: t, mode });
+  const idx = (k: KeyId) => k.tonic * 2 + (k.mode === 'major' ? 0 : 1);
+  const emit = windows.map((w, i) => {
+    const e = new Array(24).fill(-Infinity), r = rankKeys(w, bassWindows?.[i], o);
+    if (!Array.from(w).some((x) => x > 0)) return new Array(24).fill(0); // silent window: no evidence
+    const m = Math.max(...r.map((x) => x.r));
+    let z = 0; for (const x of r) z += Math.exp((x.r - m) / opt.temperature);
+    for (const x of r) e[idx(x.id)] = (x.r - m) / opt.temperature - Math.log(z);
+    return e;
+  });
+  const stay = Math.log(opt.stay), move = Math.log((1 - opt.stay) / 23);
+  let score = emit[0].slice(); const back: Int8Array[] = [];
+  for (let t = 1; t < T; t++) {
+    let best = 0; for (let j = 1; j < 24; j++) if (score[j] > score[best]) best = j;
+    const next = new Array(24), from = new Int8Array(24);
+    for (let j = 0; j < 24; j++) { const a = score[j] + stay, b = score[best] + move; next[j] = Math.max(a, b) + emit[t][j]; from[j] = a >= b ? j : best; }
+    score = next; back.push(from);
+  }
+  let s = 0; for (let j = 1; j < 24; j++) if (score[j] > score[s]) s = j;
+  const path = new Array<number>(T); path[T - 1] = s;
+  for (let t = T - 1; t > 0; t--) { s = back[t - 1][s]; path[t - 1] = s; }
+  let sections: KeySection[] = [];
+  path.forEach((j, t) => { const k = ids[j], last = sections[sections.length - 1]; if (last && last.tonic === k.tonic && last.mode === k.mode) last.end = (t + 1) * windowSeconds; else sections.push({ key: keyName(k), tonic: k.tonic, mode: k.mode, start: t * windowSeconds, end: (t + 1) * windowSeconds }); });
+  // merge sections that are too short into the longer neighbour
+  for (let changed = true; changed && sections.length > 1;) {
+    changed = false;
+    const i = sections.findIndex((x) => x.end - x.start < opt.minSeconds);
+    if (i < 0) break;
+    const prev = sections[i - 1], next = sections[i + 1];
+    const into = !prev ? next : !next ? prev : prev.end - prev.start >= next.end - next.start ? prev : next;
+    into.start = Math.min(into.start, sections[i].start); into.end = Math.max(into.end, sections[i].end);
+    sections.splice(i, 1);
+    sections = sections.reduce<KeySection[]>((acc, x) => { const l = acc[acc.length - 1]; if (l && l.key === x.key) l.end = x.end; else acc.push({ ...x }); return acc; }, []);
+    changed = true;
+  }
+  return sections;
+}
