@@ -71,6 +71,15 @@ describe('synthetic fixtures', () => {
     expect(r.warnings.join(' ')).toMatch(/first 60 s/);
   });
 
+  it('keeps key, chords and loudness when the rhythm engine throws', () => {
+    const broken = new Proxy(E, { get: (t, k) => (k === 'RhythmExtractor2013' ? () => { throw new Error('boom'); } : (t as any)[k].bind?.(t) ?? (t as any)[k]) });
+    const r = analyse(broken, asInput(clicks(120, 20)));
+    expect(r.tempo.bpm).toBeNull();
+    expect(r.tempo.note).toMatch(/could not be measured/);
+    expect(r.key.candidates.length).toBeGreaterThan(0);
+    expect(r.levels.integratedLufs).not.toBeNull();
+  });
+
   it('refuses a selection that is too short', () => {
     expect(() => analyse(E, asInput(sine(440, 0.1)))).toThrow(/too short/);
   });

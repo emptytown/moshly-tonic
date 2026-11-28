@@ -97,11 +97,16 @@ export function analyse(E: EssentiaLike, input: AnalysisInput, progress: Progres
   let bpm: number | null = null, bpmConfidence = 0, tempoNote: string | null = null;
   if (seconds < 3) tempoNote = 'Too short for a reliable tempo estimate (needs at least 3 s).';
   else if (peak >= 1e-4) {
-    const sig = E.arrayToVector(mono);
-    const r = E.RhythmExtractor2013(sig, 208, 'multifeature', 40);
-    bpm = r.bpm > 0 ? r.bpm : null;
-    bpmConfidence = Math.max(0, Math.min(1, r.confidence / 3.5));
-    dispose(sig, r.ticks, r.estimates, r.bpmIntervals, r);
+    // The tempo is one number among many: if the rhythm engine fails, keep the key, chords and loudness.
+    let sig: any, r: any;
+    try {
+      sig = E.arrayToVector(mono);
+      r = E.RhythmExtractor2013(sig, 208, 'multifeature', 40);
+      bpm = r.bpm > 0 && Number.isFinite(r.bpm) ? r.bpm : null;
+      bpmConfidence = Number.isFinite(r.confidence) ? Math.max(0, Math.min(1, r.confidence / 3.5)) : 0;
+      dispose(r.ticks, r.estimates, r.bpmIntervals);
+    } catch { bpm = null; bpmConfidence = 0; tempoNote = 'The tempo could not be measured.'; }
+    finally { dispose(sig, r); }
     if (bpm !== null && bpmConfidence < 0.3) tempoNote = 'Low confidence: the beat is weak or irregular.';
   }
   progress('tempo', 1);
