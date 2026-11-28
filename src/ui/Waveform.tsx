@@ -223,7 +223,17 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
 
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { onDraft(null); return; }
-    const d = latest.current.draft; if (!d) return;
+    const d = latest.current.draft;
+    if (!d) {
+      // No selection yet: Enter or Space starts one (5 s from the playhead, or from the left edge of the view), so the keyboard can do what a drag does.
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const { playhead: ph, view: v } = latest.current;
+        const from = ph >= v.start && ph < v.end ? ph : v.start;
+        onDraft(clampRegion({ start: from, end: from + 5 }, duration, 'end'));
+      }
+      return;
+    }
     const step = e.shiftKey ? 1 : 0.1; const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir) return; e.preventDefault();
     if (e.altKey) setDraft({ start: d.start, end: d.end + dir * step }, 'end'); else onDraft(shiftRegion(d, dir * step, duration));
@@ -232,7 +242,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   return (
     <canvas
       ref={canvas} class="wave" tabIndex={0} role="application"
-      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it, double-tap elsewhere to clear. Escape clears.`}
+      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it, double-tap elsewhere to clear. Escape clears.`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={key}
     />
@@ -271,7 +281,14 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
   const span = view.end - view.start;
   const moveTo = (cx: number) => { const c = t(cx); onView(clampView({ start: c - span / 2, end: c + span / 2 }, duration)); };
   return (
-    <canvas ref={ref} class="overview" aria-label="Overview of the whole file. Drag to move the visible window."
+    <canvas ref={ref} class="overview" role="slider" tabIndex={0} aria-label="Overview of the whole file. Drag, or use the arrow keys, to move the visible window."
+      aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={Math.round(Math.max(0, duration - span))} aria-valuenow={Math.round(view.start)} aria-valuetext={`Showing ${view.start.toFixed(1)} to ${view.end.toFixed(1)} seconds`}
+      onKeyDown={(e) => {
+        const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+        if (dir) { e.preventDefault(); const dt = dir * span * (e.shiftKey ? 1 : 0.25); onView(clampView({ start: view.start + dt, end: view.end + dt }, duration)); }
+        else if (e.key === 'Home') { e.preventDefault(); onView(clampView({ start: 0, end: span }, duration)); }
+        else if (e.key === 'End') { e.preventDefault(); onView(clampView({ start: duration - span, end: duration }, duration)); }
+      }}
       onPointerDown={(e) => { ref.current!.setPointerCapture(e.pointerId); drag.current = e.pointerId; moveTo(e.clientX); }}
       onPointerMove={(e) => { if (drag.current === e.pointerId) moveTo(e.clientX); }}
       onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} />
