@@ -12,7 +12,7 @@ import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
 import { Results, download } from './Results';
-import { Overview, SLOT_COLORS, Waveform, clampView, type View } from './Waveform';
+import { Overview, Waveform, clampView, type View } from './Waveform';
 
 /** Browshly (moshly.io/app?app=tonic): see src/lib/moshlyShell.ts. Outside the frame everything below does nothing. */
 const shell = createMoshlyShell({ app: 'tonic' });
@@ -47,7 +47,11 @@ export function App() {
   // The plan can arrive after the first paint (Browshly sends it once the frame loads): bring back a saved Complicated choice then.
   useEffect(() => { if (canUseComplicated(plan)) setLook(loadLook(plan)); }, [plan]);
   // Browshly paints its bar in the app's colours.
-  useEffect(() => { shell.setTheme(shell.themeFromCss(document.body)); }, []);
+  useEffect(() => { // the Browshly bar takes the app's colours; send them again when the skin's mode changes (light / dark)
+    const send = () => shell.setTheme(shell.themeFromCss(document.body));
+    send(); window.addEventListener('moshly:skin', send);
+    return () => window.removeEventListener('moshly:skin', send);
+  }, []);
   const [spectro, setSpectro] = useState<Spectrogram | null>(null);
   const [spectroBusy, setSpectroBusy] = useState(false);
   const [lockNote, setLockNote] = useState(false);
@@ -240,7 +244,7 @@ export function App() {
                   }
                   const active = editingId === s.id;
                   return (
-                    <div class={`slot tile ${active ? 'active' : ''}`} key={s.id} style={{ '--c': SLOT_COLORS[i] }}>
+                    <div class={`slot tile ${active ? 'active' : ''}`} key={s.id} style={{ '--c': `var(--tonic-slot-${(i % 4) + 1})` }}>
                       {!active && <button class="tile-main" onClick={() => editSlot(s)} aria-label={`Open ${s.name}`}><b><i class="dot" />{s.name}</b><span class="sub">{fmtTime(s.start)} – {fmtTime(s.end)}</span><span class="dur">{regionSeconds(s).toFixed(1)} s</span></button>}
                       {active && <>
                         <div class="tile-head"><b><i class="dot" />{s.name}</b><span class="sub">editing · {regionSeconds(draft ?? s).toFixed(1)} s</span></div>

@@ -1,3 +1,4 @@
+import { hex6, rgbOf, skinColor } from '../lib/skin';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { minMax } from '../audio/decode';
 import { spectrogramPixels, type Spectrogram } from '../engine/spectrogram';
@@ -5,8 +6,22 @@ import type { Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
 import { clampRegion, fmtTime, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
 
-export const SLOT_COLORS = ['#6B5CFF', '#C026D3', '#00E5FF', '#FBBF24'];
-const DRAFT = '#E6E7EB';
+/** Colours of the canvases, from the Neo Brut Tonic skin (skins/tonic.css); re-read when the skin or its mode changes. */
+let palCache: ReturnType<typeof readPalette> | null = null;
+function readPalette() {
+  const c = (n: string, f: string) => hex6(skinColor(n, f), f);
+  const ink = c('--nb-ink', '#E6E7EB');
+  return {
+    slots: [c('--tonic-slot-1', '#C575F8'), c('--tonic-slot-2', '#6FE3FF'), c('--tonic-slot-3', '#FFC24D'), c('--tonic-slot-4', '#FF8FB1')],
+    draft: c('--tonic-draft', ink), ink, inkRgb: rgbOf(ink, [230, 231, 235]), on: c('--nb-on', '#111111'),
+    bg: c('--tonic-wave-bg', '#111111'), low: rgbOf(c('--tonic-wave-low', '#8C7BFF')), mid: rgbOf(c('--tonic-wave-mid', '#C575F8')), high: rgbOf(c('--tonic-wave-high', '#6FE3FF')),
+  };
+}
+if (typeof window !== 'undefined') window.addEventListener('moshly:skin', () => { palCache = null; });
+const pal = () => (palCache ??= readPalette());
+const rgba = (rgb: [number, number, number], a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+/** Slot colours (hex) in slot order. */
+export const slotColor = (i: number) => pal().slots[i % 4];
 const TOP = 30; // lane for region labels
 
 export interface View { start: number; end: number }
@@ -84,7 +99,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const bodyY = TOP, bodyH = h - TOP;
     const x = (t: number) => (t - view.start) * pxs;
     // Background: deep vertical gradient with a faint grid, clipped to a rounded panel.
-    const bg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); bg.addColorStop(0, '#11131e'); bg.addColorStop(1, '#0a0b12');
+    const bg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); bg.addColorStop(0, pal().bg); bg.addColorStop(1, pal().bg);
     g.fillStyle = bg; g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.fill();
     g.save(); g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.clip();
     const mid = bodyY + bodyH / 2;
@@ -96,14 +111,14 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.font = '500 10px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
       for (const hz of [100, 1000, 10000]) {
         const yy = bodyY + bodyH * (1 - Math.log(hz / 40) / Math.log(16000 / 40));
-        g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(34, Math.round(yy) + 0.5); g.lineTo(w, Math.round(yy) + 0.5); g.stroke();
-        g.fillStyle = 'rgba(230,231,235,0.55)'; g.fillText(hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`, 8, yy - 7);
+        g.strokeStyle = rgba(pal().inkRgb, 0.07); g.lineWidth = 1; g.beginPath(); g.moveTo(34, Math.round(yy) + 0.5); g.lineTo(w, Math.round(yy) + 0.5); g.stroke();
+        g.fillStyle = rgba(pal().inkRgb, 0.55); g.fillText(hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`, 8, yy - 7);
       }
     }
-    g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.05)';
+    g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.05);
     if (complex) for (const f of [0, -0.5, 0.5]) { const yy = Math.round(mid + f * bodyH * 0.92) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
     const niceStep = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((st) => st * pxs >= 90) ?? 600;
-    g.strokeStyle = 'rgba(255,255,255,0.035)';
+    g.strokeStyle = rgba(pal().inkRgb, 0.035);
     if (complex) for (let t = Math.ceil(view.start / niceStep) * niceStep; t < view.end; t += niceStep) { const xx = Math.round(x(t)) + 0.5; g.beginPath(); g.moveTo(xx, bodyY); g.lineTo(xx, bodyY + bodyH); g.stroke(); }
 
     // Envelope, one column per 2 px: smooth min/max shape coloured by brightness (zero-crossing rate: bassy = violet, bright = cyan).
@@ -128,47 +143,48 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp * 0.42; i ? core.lineTo(xx, yy) : core.moveTo(xx, yy); }
     for (let i = n - 1; i >= 0; i--) core.lineTo(i * STEP, mid - shape(loS[i]) * amp * 0.42);
     core.closePath();
-    const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const A = t < 0.5 ? [124, 109, 255] : [192, 38, 211], B = t < 0.5 ? [192, 38, 211] : [0, 229, 255]; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
+    const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const P = pal(), A = t < 0.5 ? P.low : P.mid, B = t < 0.5 ? P.mid : P.high; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
     // Colour that follows the brightness of the sound is information, so it belongs to the Complicated look; Simplified keeps one hue.
     const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(complex ? brS[i] : 0.03, a)); return gr; };
-    const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: SLOT_COLORS[i % SLOT_COLORS.length] }));
-    g.shadowColor = 'rgba(140,120,255,0.55)'; g.shadowBlur = 14;
+    const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: slotColor(i) }));
+    g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
     g.fillStyle = hGrad(complex && spectroCanvas ? 0.34 : 0.5); g.fill(outline);
     g.shadowBlur = 0;
-    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill(core);
+    g.fillStyle = rgba(pal().inkRgb, 0.10); g.fill(core);
     g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
     // Inside a selection the same shape glows brighter, so the chosen region reads as "lit".
     const lit = [...regions.map((q) => q.r), ...(draft ? [draft] : [])];
     for (const r of lit) {
       const x0 = x(r.start), x1 = x(r.end); if (x1 < 0 || x0 > w) continue;
       g.save(); g.beginPath(); g.rect(x0, bodyY, x1 - x0, bodyH); g.clip(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill(core); g.restore();
+      g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = rgba(pal().inkRgb, 0.08); g.fill(core); g.restore();
     }
     g.restore();
     g.font = '600 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
     const label = (r: Region, color: string, text: string, fg: string) => {
       const tw = g.measureText(text).width + 20, lx = Math.max(0, Math.min(w - tw, x(r.start)));
       g.fillStyle = color; g.beginPath(); g.roundRect(lx, 3, tw, 22, 6); g.fill();
-      g.fillStyle = fg; g.fillText(text, lx + 10, 14.5);
+      // dark text on light label colours, white on dark ones (the draft is ink-coloured: black in the light mode)
+      const [r0, g0, b0] = rgbOf(color); g.fillStyle = (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0) / 255 > 0.5 ? fg : '#ffffff'; g.fillText(text, lx + 10, 14.5);
     };
     for (const [i, s] of slots.entries()) {
-      const c = SLOT_COLORS[i % SLOT_COLORS.length], x0 = x(s.start), x1 = x(s.end);
-      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, '#0E0F14'); continue; }
+      const c = slotColor(i), x0 = x(s.start), x1 = x(s.end);
+      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
-      if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, '#0E0F14');
+      if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on);
     }
     if (draft) {
-      const c = editingId ? SLOT_COLORS[slots.findIndex((s) => s.id === editingId) % SLOT_COLORS.length] : DRAFT;
+      const c = editingId ? slotColor(slots.findIndex((s) => s.id === editingId)) : pal().draft;
       const x0 = x(draft.start), x1 = x(draft.end);
       const vg2 = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg2.addColorStop(0, c + '3a'); vg2.addColorStop(1, c + '10');
       g.fillStyle = vg2; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.save(); g.shadowColor = c; g.shadowBlur = 10; g.strokeStyle = c; g.lineWidth = 1.5; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2); g.restore();
-      for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = c; g.beginPath(); g.arc(hx, mid, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 0.75, mid - 5, 1.5, 10); }
-      label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)}${complex ? ` · ${regionSeconds(draft).toFixed(1)} s` : ''}`, '#0E0F14');
+      for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = c; g.beginPath(); g.arc(hx, mid, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = pal().on + 'b3'; g.fillRect(hx - 0.75, mid - 5, 1.5, 10); }
+      label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)}${complex ? ` · ${regionSeconds(draft).toFixed(1)} s` : ''}`, pal().on);
     }
-    if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = 'rgba(230,231,235,0.9)'; g.shadowBlur = 8; g.fillStyle = '#F2F3F7'; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
+    if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = rgba(pal().inkRgb, 0.9); g.shadowBlur = 8; g.fillStyle = pal().ink; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
   };
   useEffect(draw);
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
@@ -283,19 +299,19 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
     if (!(w > 0 && h > 0)) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    g.fillStyle = '#141624'; g.beginPath(); g.roundRect(0, 0, w, h, 6); g.fill();
+    g.fillStyle = pal().bg; g.beginPath(); g.roundRect(0, 0, w, h, 6); g.fill();
     const x = (t: number) => (t / duration) * w;
-    for (const [i, s] of latest.current.slots.entries()) { g.fillStyle = SLOT_COLORS[i % SLOT_COLORS.length] + '59'; g.fillRect(x(s.start), 0, Math.max(2, x(s.end) - x(s.start)), h); }
-    if (latest.current.draft) { g.fillStyle = '#E6E7EB40'; g.fillRect(x(latest.current.draft.start), 0, Math.max(2, x(latest.current.draft.end) - x(latest.current.draft.start)), h); }
+    for (const [i, s] of latest.current.slots.entries()) { g.fillStyle = slotColor(i) + '59'; g.fillRect(x(s.start), 0, Math.max(2, x(s.end) - x(s.start)), h); }
+    if (latest.current.draft) { g.fillStyle = pal().draft + '40'; g.fillRect(x(latest.current.draft.start), 0, Math.max(2, x(latest.current.draft.end) - x(latest.current.draft.start)), h); }
     // Same language as the main display: a smooth filled envelope with a soft violet-to-cyan wash.
     const env = new Path2D(), steps = Math.ceil(w / 2);
     const amp = (px: number) => { const i = Math.min(min.length - 1, Math.floor((px / w) * min.length)); return (Math.max(Math.abs(min[i]), Math.abs(max[i])) ** 0.72) * h * 0.46 + 0.6; };
     for (let k = 0; k <= steps; k++) { const px = Math.min(w, k * 2); k ? env.lineTo(px, h / 2 - amp(px)) : env.moveTo(px, h / 2 - amp(px)); }
     for (let k = steps; k >= 0; k--) { const px = Math.min(w, k * 2); env.lineTo(px, h / 2 + amp(px)); }
     env.closePath();
-    const wash = g.createLinearGradient(0, 0, w, 0); wash.addColorStop(0, 'rgba(124,109,255,0.75)'); wash.addColorStop(0.55, 'rgba(192,38,211,0.6)'); wash.addColorStop(1, 'rgba(0,229,255,0.55)');
+    const wash = g.createLinearGradient(0, 0, w, 0); wash.addColorStop(0, rgba(pal().low, 0.75)); wash.addColorStop(0.55, rgba(pal().mid, 0.6)); wash.addColorStop(1, rgba(pal().high, 0.55));
     g.fillStyle = wash; g.fill(env);
-    const v = latest.current.view; g.strokeStyle = '#E6E7EB'; g.lineWidth = 1.5; g.fillStyle = 'rgba(230,231,235,0.08)';
+    const v = latest.current.view; g.strokeStyle = pal().ink; g.lineWidth = 1.5; g.fillStyle = rgba(pal().inkRgb, 0.08);
     g.beginPath(); g.roundRect(x(v.start) + 0.75, 0.75, Math.max(6, x(v.end) - x(v.start)) - 1.5, h - 1.5, 4); g.fill(); g.stroke();
   };
   useEffect(draw);

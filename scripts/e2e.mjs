@@ -33,6 +33,16 @@ await page.goto(URL);
 await page.waitForSelector('.drop');
 const csp = (await page.request.get(URL)).headers()['content-security-policy'] ?? '';
 if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is not strict: ' + csp); else ok('page CSP is strict (no eval)');
+{ // Neo Brut skin: dark by default, light with the system or ?theme=light, lime primary action with dark text
+  const skin = await page.evaluate(() => ({ cls: document.documentElement.className, app: document.documentElement.dataset.app }));
+  if (/skin-brutal/.test(skin.cls) && skin.app === 'tonic') ok(`Neo Brut Tonic skin applied (${skin.cls})`); else fail('Neo Brut skin missing: ' + JSON.stringify(skin));
+  const p2 = await browser.newPage({ colorScheme: 'dark' }); await p2.goto(URL); await p2.waitForSelector('.drop');
+  const dark = await p2.evaluate(() => ({ light: document.documentElement.classList.contains('theme-light'), bg: getComputedStyle(document.body).backgroundColor }));
+  await p2.goto(URL + '?theme=light'); await p2.waitForSelector('.drop');
+  const forced = await p2.evaluate(() => ({ light: document.documentElement.classList.contains('theme-light'), bg: getComputedStyle(document.body).backgroundColor }));
+  await p2.close();
+  if (!dark.light && dark.bg === 'rgb(24, 24, 24)' && forced.light && forced.bg === 'rgb(255, 243, 221)') ok('skin modes: dark with a dark system, light with ?theme=light'); else fail('skin modes wrong: ' + JSON.stringify({ dark, forced }));
+}
 const initial = requests.map((r) => r.url);
 console.log('initial load requests:', initial.join(', '));
 if (initial.some((u) => /wasm|worker/.test(u))) fail('the engine was loaded before a file was dropped'); else ok('the engine worker is lazy (not requested on first load)');
@@ -253,7 +263,8 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   await frame.locator('.drop').waitFor({ timeout: 15000 }).then(() => ok('framed by moshly.io: Tonic loads (frame-ancestors allows the hub)'), () => fail('Tonic did not load inside the hub frame'));
   if (await frame.locator('.app.framed').count()) ok('framed: own logo hidden, privacy pill kept'); else fail('framed class missing');
   const theme = await hub.evaluate(() => window.msgs.find((m) => m.d && m.d.type === 'moshly:theme'));
-  if (theme && theme.d.theme.background && theme.d.theme.scheme === 'dark') ok('framed: asked the Browshly bar for the app colours'); else fail('no moshly:theme message');
+  const frameLight = await frame.locator('html').evaluate((h) => h.classList.contains('theme-light'));
+  if (theme && theme.d.theme.background && theme.d.theme.scheme === (frameLight ? 'light' : 'dark')) ok(`framed: asked the Browshly bar for the app colours (${theme.d.theme.scheme})`); else fail('no moshly:theme message, or its scheme does not match the skin mode');
   await hub.evaluate(() => document.getElementById('f').contentWindow.postMessage({ type: 'moshly:plan', plan: 'solo' }, '*'));
   await sleep(300);
   const strangers = await ctx.newPage(); await strangers.route('https://evil.example/', (r) => r.fulfill({ contentType: 'text/html', body: `<iframe id="f" src="${URL}"></iframe>` }));

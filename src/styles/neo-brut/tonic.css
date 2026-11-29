@@ -1,0 +1,52 @@
+/* Vendored from emptytown/moshly-design-tokens@a8df5c0 — skins/tonic.css. Do not edit here: change it in that repo and copy it over. */
+/* ============================================================
+   MOSHLY NEO BRUT — Tonic (key, BPM and chord analyser)
+   Apply: <html class="skin-brutal" data-app="tonic">   (+ theme-light for the light mode)
+   Load after dist/neo-brut.css (and skins/neo-brut-bridge.css if the app still uses --color-*).
+   Data colours only: chrome, type, radii and shadows come from Neo Brut. Lime stays for actions and "you are here".
+   ============================================================ */
+
+.skin-brutal[data-app="tonic"] {
+  /* Selection slots 1-4 on the waveform and their tiles (one colour per saved slot, text on them is --nb-on). */
+  --tonic-slot-1: #C575F8;
+  --tonic-slot-2: #6FE3FF;
+  --tonic-slot-3: #FFC24D;
+  --tonic-slot-4: #FF8FB1;
+  /* The selection being drawn, before it is saved. */
+  --tonic-draft: var(--nb-ink);
+  /* Waveform: background and the three colours its brightness runs through (dull -> bright sound). */
+  --tonic-wave-bg: var(--nb-paper-2);
+  --tonic-wave-low: #8C7BFF;
+  --tonic-wave-mid: #C575F8;
+  --tonic-wave-high: #6FE3FF;
+  --tonic-wave-grid: color-mix(in srgb, var(--nb-ink) 6%, transparent);
+  --tonic-wave-label: color-mix(in srgb, var(--nb-ink) 55%, transparent);
+  --tonic-playhead: var(--nb-ink);
+  /* "Notes in the audio" LED strip: the tonic, notes of the key, notes outside it. */
+  --tonic-led-tonic: var(--nb-lime);
+  --tonic-led-in: var(--nb-ink);
+  --tonic-led-out: var(--nb-line-strong);
+  --tonic-led-hot: #FFC24D;
+  /* Chord timeline: the home chord, the others. */
+  --tonic-chord-home: var(--nb-lime);
+  --tonic-chord: var(--nb-card);
+  /* Recording: the record button and the live level bars. */
+  --tonic-rec: var(--nb-red);
+  --tonic-level: var(--nb-lime);
+  --tonic-level-hot: var(--nb-red);
+}
+
+.skin-brutal.theme-light[data-app="tonic"] {
+  --tonic-slot-1: #5B3DF5;
+  --tonic-slot-2: #0E7490;
+  --tonic-slot-3: #B45309;
+  --tonic-slot-4: #BE185D;
+  --tonic-wave-bg: var(--nb-card);
+  --tonic-wave-low: #5B3DF5;
+  --tonic-wave-mid: #9333EA;
+  --tonic-wave-high: #0E7490;
+  --tonic-led-tonic: #3F7D00;
+  --tonic-led-hot: #B45309;
+  --tonic-chord-home: var(--nb-lime);
+  --tonic-level: #3F7D00;
+}

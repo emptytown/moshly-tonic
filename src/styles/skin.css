@@ -1,0 +1,51 @@
+/* Tonic on Neo Brut (<html class="skin-brutal" data-app="tonic">, + theme-light). Loaded after app.css: it only restyles,
+   the layout stays in app.css. Rules from the design tokens: lime = actions and "you are here", text on lime/purple/red is
+   --nb-on, quiet boxes and loud numbers, section labels are type (uppercase 800, tracked), targets >= 44 px on touch. */
+
+.skin-brutal body { font-family: var(--nb-font-family-base); font-weight: var(--nb-font-weight-body); background-image: linear-gradient(var(--nb-grid) 1px, transparent 1px), linear-gradient(90deg, var(--nb-grid) 1px, transparent 1px); background-size: 32px 32px; }
+.skin-brutal a, .skin-brutal .chip.accent { color: var(--color-accent-text); }
+.skin-brutal :focus-visible { outline-color: var(--nb-focus); }
+
+/* Type */
+.skin-brutal .hero h1, .skin-brutal .keyhero .big { font-family: var(--nb-font-family-display); font-weight: var(--nb-font-weight-display); letter-spacing: calc(var(--nb-font-tracking-display) * 1em); }
+.skin-brutal .keyhero small, .skin-brutal .tile small, .skin-brutal .lk b { font-size: var(--nb-font-size-label); font-weight: var(--nb-font-weight-label); letter-spacing: calc(var(--nb-font-tracking-label) * 1em); text-transform: uppercase; }
+.skin-brutal .tile b, .skin-brutal .tile-main .dur { font-weight: var(--nb-font-weight-display); }
+.skin-brutal h2, .skin-brutal h3 { font-weight: var(--nb-font-weight-label); }
+
+/* Actions: lime fills with dark text, pill/rounded controls, a hard shadow in light mode */
+.skin-brutal :is(.mark, .btn.primary, .play, .chip.note.tonic, .chip.chord.now, .cb.home) { color: var(--nb-on); }
+.skin-brutal .chip.note.tonic small { color: var(--nb-on); }
+.skin-brutal .btn { border-radius: var(--nb-radius-control); border-width: var(--nb-border-width); font-weight: var(--nb-font-weight-strong); }
+.skin-brutal .btn.primary { box-shadow: var(--nb-shadow-sm); }
+.skin-brutal .btn.primary:hover:not(:disabled) { box-shadow: var(--nb-shadow-elevate); }
+.skin-brutal .btn.primary:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+.skin-brutal .chip { border-width: var(--nb-border-width); }
+@media (pointer: coarse) { .skin-brutal .btn { min-height: var(--nb-size-target-touch); } }
+
+/* Surfaces: quiet blocks with the mode's radius, border and shadow */
+.skin-brutal :is(.wavecard, .keyhero, .tile, .card, .recorder) { border-radius: var(--nb-radius-block); border: var(--nb-border-width) solid var(--nb-line); box-shadow: var(--nb-shadow-md); }
+.skin-brutal .keyhero { background: var(--nb-card); }
+.skin-brutal .keyhero .big { color: var(--nb-ink); }
+
+/* Slot tiles take their slot colour from the skin */
+.skin-brutal .tile-btn.save { border: 2px dashed var(--nb-line-strong); background: transparent; }
+.skin-brutal .tile-btn.save .plus { color: var(--color-accent-text); }
+.skin-brutal .tile.active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), var(--nb-shadow-md); }
+
+/* Notes in the audio (LED strip) */
+.skin-brutal .lk { border-radius: calc(var(--nb-radius-control) / 2); border-width: var(--nb-border-width); }
+.skin-brutal .lk.tonic { border-color: var(--tonic-led-tonic); box-shadow: none; }
+.skin-brutal .lk.in { border-color: var(--nb-line-strong); }
+.skin-brutal .segs i { background: color-mix(in srgb, var(--tonic-led-in) 10%, transparent); }
+.skin-brutal .segs i.on { background: var(--tonic-led-in); } .skin-brutal .segs i.on.hot { background: var(--tonic-led-hot); }
+.skin-brutal .lk.tonic .segs i.on { background: var(--tonic-led-tonic); }
+
+/* Chord timeline */
+.skin-brutal .cb { background: var(--tonic-chord); border: var(--nb-border-width) solid var(--nb-line); }
+.skin-brutal .cb.home { background: var(--tonic-chord-home); border-color: transparent; } .skin-brutal .cb.home small { color: var(--nb-on); }
+
+/* Recording */
+.skin-brutal .rec-stop { background: var(--tonic-rec); border-color: var(--tonic-rec); color: var(--nb-on); }
+
+/* Result tiles (BPM, loudness...) carry no slot colour: plain card */
+.skin-brutal .tiles .tile { background: var(--nb-card); border-color: var(--nb-line); }

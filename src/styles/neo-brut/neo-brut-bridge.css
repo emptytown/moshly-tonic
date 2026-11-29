@@ -1,0 +1,57 @@
+/* Vendored from emptytown/moshly-design-tokens@a8df5c0 — skins/neo-brut-bridge.css. Do not edit here: change it in that repo and copy it over. */
+/* ============================================================
+   MOSHLY NEO BRUT — bridge for apps written on the older --color-* tokens (tokens/colors.css)
+   Load after dist/neo-brut.css. On <html class="skin-brutal"> every --color-* follows Neo Brut, dark or light,
+   so an app switches skin without touching its stylesheets. New code should use --nb-* directly.
+   Hand-written (not generated): keep it in step with tokens/neo-brut/*.tokens.json.
+   ============================================================ */
+
+.skin-brutal {
+  --color-bg-primary: var(--nb-paper);
+  --color-bg-secondary: var(--nb-paper-2);
+  --color-bg-surface: var(--nb-card);
+  --color-bg-overlay: color-mix(in srgb, var(--nb-paper) 85%, transparent);
+
+  --color-text-primary: var(--nb-ink);
+  --color-text-secondary: var(--nb-muted);
+  --color-text-tertiary: color-mix(in srgb, var(--nb-muted) 78%, var(--nb-paper));
+  --color-text-inverted: var(--nb-on);
+
+  /* Lime is for primary actions and "you are here" only (60-30-10). */
+  --color-accent-primary: var(--nb-lime);
+  --color-accent-hover: var(--nb-lime-hover);
+  --color-accent-muted: color-mix(in srgb, var(--nb-lime) 40%, var(--nb-card));
+  --color-accent-subtle: color-mix(in srgb, var(--nb-lime) 12%, transparent);
+  --color-accent-glow: color-mix(in srgb, var(--nb-lime) 30%, transparent);
+  /* Accent used as text: lime on dark, purple ink on light (lime on cream fails contrast). */
+  --color-accent-text: var(--nb-lime);
+
+  --color-magenta: var(--nb-purple);
+  --color-magenta-hover: var(--nb-purple);
+  --color-magenta-subtle: color-mix(in srgb, var(--nb-purple) 12%, transparent);
+  --color-cyan: #6FE3FF;
+  --color-cyan-subtle: color-mix(in srgb, #6FE3FF 10%, transparent);
+
+  --color-border-subtle: var(--nb-line);
+  --color-border-strong: var(--nb-line-strong);
+  --color-border-accent: color-mix(in srgb, var(--nb-lime) 55%, transparent);
+
+  --color-success: var(--nb-lime);
+  --color-success-subtle: color-mix(in srgb, var(--nb-lime) 14%, transparent);
+  --color-warning: #FFC24D;
+  --color-warning-subtle: color-mix(in srgb, #FFC24D 14%, transparent);
+  --color-error: var(--nb-red);
+  --color-error-subtle: color-mix(in srgb, var(--nb-red) 14%, transparent);
+  --color-info: var(--nb-purple);
+  --color-info-subtle: color-mix(in srgb, var(--nb-purple) 14%, transparent);
+}
+
+.skin-brutal.theme-light {
+  --color-accent-text: var(--nb-purple-ink);
+  --color-border-accent: var(--nb-ink);
+  --color-cyan: #0E7490;
+  --color-success: #3F7D00;
+  --color-warning: #A15C00;
+  --color-error: var(--nb-red-ink);
+  --color-info: var(--nb-purple-ink);
+}

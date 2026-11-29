@@ -178,8 +178,18 @@ export interface KeyPathOptions {
   /** Share of a section's windows whose strongest bass note is the same for that note to count as a pedal. A section standing on
    * the dominant of the key that follows it is a preparation of that key, not a key of its own. 1 turns the rule off. */
   pedalShare: number;
+  /** How fast a modulation's prior falls with distance on the circle of fifths (key signatures apart; relatives are 0 apart):
+   * a move d > 1 signatures away costs fifthsDecay * (d - 1) more log-evidence (after Noland and Sandler 2006). 0 = flat. */
+  fifthsDecay: number;
 }
-export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.99, temperature: 0.05, minSeconds: 20, regionSeconds: 90, pedalShare: 0.5 };
+export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.99, temperature: 0.05, minSeconds: 20, regionSeconds: 90, pedalShare: 0.5, fifthsDecay: 0 };
+
+/** Key signatures apart on the circle of fifths (0..6); a minor key counts as its relative major. */
+export function fifthsApart(a: KeyId, b: KeyId): number {
+  const sig = (k: KeyId) => (((k.mode === 'major' ? k.tonic : (k.tonic + 3) % 12) * 7) % 12);
+  const d = Math.abs(sig(a) - sig(b)) % 12;
+  return Math.min(d, 12 - d);
+}
 
 /** Does the tonic chord of `k` belong to key `home` (a diatonic triad of its major, or harmonic minor for V)? */
 function inKey(k: KeyId, home: KeyId): boolean {
@@ -207,12 +217,19 @@ export function keyPath(windows: ArrayLike<number>[], windowSeconds: number, bas
     for (const x of r) e[idx(x.id)] = (x.r - m) / opt.temperature - Math.log(z);
     return e;
   });
-  const stay = Math.log(opt.stay), move = Math.log((1 - opt.stay) / 23);
+  // transition log-probabilities: stay, or move with a weight that falls with distance on the circle of fifths
+  const trans = ids.map((a, i) => {
+    // near moves keep the flat cost (1 - stay) / 23; each step further on the circle costs exp(-fifthsDecay) more
+    return ids.map((b, j) => (i === j ? Math.log(opt.stay) : Math.log((1 - opt.stay) / 23) - opt.fifthsDecay * Math.max(0, fifthsApart(a, b) - 1)));
+  });
   let score = emit[0].slice(); const back: Int8Array[] = [];
   for (let t = 1; t < T; t++) {
-    let best = 0; for (let j = 1; j < 24; j++) if (score[j] > score[best]) best = j;
     const next = new Array(24), from = new Int8Array(24);
-    for (let j = 0; j < 24; j++) { const a = score[j] + stay, b = score[best] + move; next[j] = Math.max(a, b) + emit[t][j]; from[j] = a >= b ? j : best; }
+    for (let j = 0; j < 24; j++) {
+      let bi = 0, bv = -Infinity;
+      for (let i = 0; i < 24; i++) { const v = score[i] + trans[i][j]; if (v > bv) { bv = v; bi = i; } }
+      next[j] = bv + emit[t][j]; from[j] = bi;
+    }
     score = next; back.push(from);
   }
   let s = 0; for (let j = 1; j < 24; j++) if (score[j] > score[s]) s = j;

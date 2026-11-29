@@ -191,3 +191,6 @@ scripts/eval/key-sections.ts. Research behind it: docs/research-pedal-and-minor.
   Moonlight per-minute keys 2/6 -> 4/6 (minutes 3-6 C-sharp minor), synthetic corpus 86.5 -> 87.5 %.
 - The real-set harness now also prints the shipped engine's key for the whole region in one go ("whole-region engine key"): 17/18,
   both classical pieces right; the older per-window "key exact" column reads the summed chroma without bass (15/18).
+- Tried and kept OFF: a circle-of-fifths prior on key moves (`fifthsDecay`, after Noland and Sandler 2006). Normalised, it makes
+  near excursions cheaper (key path 82 -> 65 %); penalising only distant moves (d > 1) turns Moonlight's pedal section into
+  G-sharp minor, which then escapes the pedal rule (82 -> 63-69 %). The pedal and monotonality rules already do this job.
