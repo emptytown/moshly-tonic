@@ -94,7 +94,7 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
   const top = key.candidates[0];
   const topId = { tonic: top.tonic, mode: top.mode };
   const baseScale = scaleById(top.mode === 'major' ? 'major' : 'natural-minor');
-  const compatible = compatibleScales(top.tonic, chromaNorm, 0.9);
+  const compatible = compatibleScales(top.tonic, chromaNorm);
   if (key.function) warnings.push(`The order of the chords points to ${key.candidates[0].key}; the notes alone would say ${key.function.notesPrefer}. Treat it as a close call.`);
   else if (key.verdict === 'ambiguous') {
     warnings.push(key.family.confidence >= 0.8

@@ -30,3 +30,5 @@ vulfpeck-sauna.wav,Vulfpeck - Sauna,Eb major,Cm Fm Ab Eb G,0,94
 time-moves-slow.wav,BADBADNOTGOOD - Time Moves Slow,F# minor,F#m A G Bm D,0,139
 # Bob Marley & The Wailers, Could You Be Loved (title track named by the user; album Uprising, 1980). Truth given by the user from a ChatGPT answer (not checked against sources): B minor (relative D major), 103-104 BPM, 4/4, 0:00-1:30; Bm7 Dmaj7 Gmaj7 Em7 Amaj7 with one starred F#maj7 passing chord left out. Scored as triads. BPM column holds 103.5.
 marley-uprising.wav,Bob Marley and The Wailers - Could You Be Loved,B minor,Bm D G Em A,0,103.5
+# Blur - Tender (13, 1999), the first 1:26 of the user's clip (intro, verse 1, start of chorus 1). Truth given by the user from a compiled analysis citing Hooktheory, Songparts, an Oktav score, GTR Institute and others: tonal centre A, key A major with the verse in A mixolydian (G natural), ~78 BPM, 4/4; intro A E A, verse A G, chorus A D C A / A D C#m D, post-chorus C#m D, E7. Scored as A major; chords as triads present in the clip.
+blur-tender.wav,Blur - Tender,A major,A E G D C C#m,0,78

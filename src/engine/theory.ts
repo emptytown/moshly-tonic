@@ -118,9 +118,20 @@ const normalise = (c: ArrayLike<number>): number[] => {
   return s > 0 ? a.map((x) => x / s) : a.map(() => 0);
 };
 
-/** Scales on the given tonic whose notes account for at least `minCoverage` of the detected pitch-class energy. */
-export function compatibleScales(tonic: number, chroma: ArrayLike<number>, minCoverage = 0.9): ScaleFit[] {
+/**
+ * The chroma above its noise floor: a seven-note scale leaves five pitch classes out, so the mean of the five weakest values is
+ * what every note gets from overtones, reverb and noise. Without removing it no scale reaches a high coverage on a real mix
+ * (the own engine's chroma has a ~4-5 % floor on every note), and the comparison between modes is dominated by that floor.
+ */
+export function aboveFloor(chroma: ArrayLike<number>): number[] {
   const c = normalise(chroma);
+  const floor = [...c].sort((a, b) => a - b).slice(0, 5).reduce((p, q) => p + q, 0) / 5;
+  return normalise(c.map((x) => Math.max(0, x - floor)));
+}
+
+/** Scales on the given tonic whose notes account for at least `minCoverage` of the detected pitch-class energy above the noise floor. */
+export function compatibleScales(tonic: number, chroma: ArrayLike<number>, minCoverage = 0.85): ScaleFit[] {
+  const c = aboveFloor(chroma);
   return SCALES.map((s) => ({
     id: s.id,
     name: `${NOTE_NAMES[tonic]} ${s.name}`,
