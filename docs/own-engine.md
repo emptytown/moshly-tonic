@@ -184,10 +184,10 @@ scripts/eval/key-sections.ts. Research behind it: docs/research-pedal-and-minor.
   minor), at most 90 s, with that key on both sides, is a region of it. `regionSeconds` (0 = off).
 - No regressions: real songs with one key section 15/18 (the two classical pieces and Whitney, which really modulates, are the
   others), Whitney's +2 modulation still found, synthetic modulations 12/12.
-- Tried and kept OFF: a leading-tone bonus for minor keys (`leadingTone`, raised seventh above the notes foreign to both relatives,
-  measured in units of the mean pitch-class level). At 0.08 it lifts the key path to 82 % and Moonlight's per-minute keys from 2/6 to
-  4/6 right, and the synthetic corpus from 86.5 to 87.5 %, but it turns Vulfpeck's Sauna (E-flat major, with B natural from V7/vi)
-  into C minor; whole-region engine key 17/18 -> 16/18. It needs the gate the research proposes (raised seventh counted only over a
-  bass on degrees 5 or 1, and agreement with the bass/ending cue) before it can ship.
+- Leading tone, gated (ON, `leadingTone` 0.16): a minor key gains up to 0.16 correlation for its raised seventh standing above the
+  notes foreign to both relatives (in units of the mean pitch-class level), but only when the bass leans to the minor tonic at least
+  as much as to the relative major's tonic. Ungated it turned Vulfpeck's Sauna (E-flat major, B natural from V7/vi) into C minor;
+  with the bass gate the whole-region key stays 17/18 at every weight tried (0.08-0.32). Effect at 0.16: key path 79 -> 82 %,
+  Moonlight per-minute keys 2/6 -> 4/6 (minutes 3-6 C-sharp minor), synthetic corpus 86.5 -> 87.5 %.
 - The real-set harness now also prints the shipped engine's key for the whole region in one go ("whole-region engine key"): 17/18,
   both classical pieces right; the older per-window "key exact" column reads the summed chroma without bass (15/18).

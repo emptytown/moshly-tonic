@@ -16,7 +16,7 @@ import {
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 
 /** Key settings for this engine's chroma (Krumhansl profiles, square-root compression), and its conformal quantile. */
-export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own, conformalQByMode: CONFORMAL_Q_BY_MODE.own };
+export const OWN_KEY_OPTIONS: KeyOptions = { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own, conformalQByMode: CONFORMAL_Q_BY_MODE.own, leadingTone: 0.16 };
 
 export interface AnalyseOptions {
   /** Also return the notes in Hz (trackNotes): a tuner's view of the lowest clear line, for apps that want it. */

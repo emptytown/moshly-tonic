@@ -196,3 +196,18 @@ describe('key over time', () => {
     expect(keyPath(w(2, 8), 5).map((x) => x.key)).toEqual(['C major', 'D major', 'C major']); // D major is not in C: a modulation
   });
 });
+
+describe('leading tone of the minor (gated by the bass)', () => {
+  it('lets a raised seventh decide C-sharp minor over E major only when the bass leans to C-sharp', async () => {
+    const { rankKeys } = await import('../../src/engine/key');
+    const { OWN_KEY_OPTIONS } = await import('../../src/engine/analyse');
+    // the seven shared notes of E major / C-sharp minor, both tonics equally loud, plus B-sharp (C) as the leading tone
+    const v = new Array(12).fill(0.05); [4, 6, 8, 9, 11, 1, 3].forEach((p) => (v[p] = 1)); v[1] = 1.6; v[4] = 1.6; v[0] = 0.7;
+    const bass = (pc: number) => { const b = new Array(12).fill(0.05); b[pc] = 1; return b; };
+    const top = (b: number[], lt: number) => rankKeys(v, b, { ...OWN_KEY_OPTIONS, bassWeight: 0, leadingTone: lt })[0].id;
+    expect(top(bass(1), 0.16)).toEqual({ tonic: 1, mode: 'minor' });
+    const rC = rankKeys(v, bass(4), { ...OWN_KEY_OPTIONS, bassWeight: 0, leadingTone: 0.16 }), r0 = rankKeys(v, bass(4), { ...OWN_KEY_OPTIONS, bassWeight: 0, leadingTone: 0 });
+    const cm = (r: typeof rC) => r.find((x) => x.id.tonic === 1 && x.id.mode === 'minor')!.r;
+    expect(cm(rC)).toBeCloseTo(cm(r0), 10); // bass on E: no bonus
+  });
+});

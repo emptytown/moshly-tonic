@@ -92,7 +92,11 @@ export function rankKeys(chroma: ArrayLike<number>, bass: ArrayLike<number> | un
       // how far the leading tone stands above the foreign notes, in units of the mean pitch-class level (sparse windows, where
       // every note is near zero, earn nothing)
       const foreign = [1, 4, 6, 9].reduce((a, d) => a + v[(t + d) % 12], 0) / 4, lt = v[(t + 11) % 12], mean = v.reduce((a, b) => a + b, 0) / 12;
-      if (mean > 0) r += o.leadingTone * Math.max(0, Math.min(1, (lt - foreign) / mean));
+      // Gate (the bass cue): the leading tone only counts when the bass leans to this minor tonic rather than to the relative major's.
+      // A B natural in E-flat major usually comes from V7/vi over a bass that still favours E-flat; in C-sharp minor the bass sits on
+      // C-sharp and G-sharp far more than on E.
+      const bassOk = !bass || bass[t] >= bass[(t + 3) % 12];
+      if (mean > 0 && bassOk) r += o.leadingTone * Math.max(0, Math.min(1, (lt - foreign) / mean));
     }
     out.push({ id: { tonic: t, mode }, r });
   }
