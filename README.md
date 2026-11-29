@@ -37,8 +37,10 @@ A free app in the [Moshly](https://moshly.io) set. Licensed AGPL-3.0 (see [Licen
 
 ## Shared engine
 
-The audio core lives in [`engine/`](engine/README.md) (the **Tonic engine**, versioned on its own). Hz vendors it and a bot keeps it in sync;
-changes to `engine/**` on the default branch notify Hz (`.github/workflows/notify-engine.yml`).
+The audio core is the **Tonic engine**, which lives in [`emptytown/moshly-modules`](https://github.com/emptytown/moshly-modules)
+under `modules/TonicEngine` (engine only, versioned on its own, shared with Hz and LINEOUT). Tonic vendors a copy into
+`src/engine/tonic/` (never edit it there) with `pnpm sync-engine`; a bot (`.github/workflows/sync-tonic-engine.yml`) opens a PR
+when the engine changes and Tonic's tests and build pass on it.
 
 ## Stack
 
@@ -51,7 +53,7 @@ changes to `engine/**` on the default branch notify Hz (`.github/workflows/notif
 ### Notes on essentia.js 0.1.3
 
 - It was last published in 2022 and is not actively maintained.
-- Its "web" WASM glue is compiled for a window and reads `document.currentScript`. In a Worker that crashes, so `engine/src/document-shim.ts` installs a tiny stub first. The worker is built as a classic (IIFE) worker for the same reason.
+- Its "web" WASM glue is compiled for a window and reads `document.currentScript`. In a Worker that crashes, so `src/engine/tonic/document-shim.ts` installs a tiny stub first. The worker is built as a classic (IIFE) worker for the same reason.
 - Vectors returned by the engine are freed with `.delete()` in the analysis loop, otherwise WASM memory grows with every frame.
 
 ## Build, test, run

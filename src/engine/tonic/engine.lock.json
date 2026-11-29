@@ -1,0 +1,22 @@
+{
+  "repo": "emptytown/moshly-modules",
+  "path": "modules/TonicEngine",
+  "ref": "local:claude/moshly-lineout-repo-connect-j1b13r",
+  "sha": "0033f552b7ab360baccf7411ee593d7d4d3e2418",
+  "version": "0.3.0",
+  "essentia": "^0.1.3",
+  "files": [
+    "align.ts",
+    "calibration.ts",
+    "document-shim.ts",
+    "essentia.d.ts",
+    "fft.ts",
+    "index.ts",
+    "loader.ts",
+    "measure.ts",
+    "pitch.ts",
+    "signals.ts",
+    "types.ts",
+    "version.ts"
+  ]
+}

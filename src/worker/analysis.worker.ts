@@ -1,7 +1,7 @@
-import '../../engine/src/document-shim'; // must stay the first import
+import '../engine/tonic/document-shim'; // must stay the first import
 import { analyse } from '../analysis/pipeline';
 import type { AnalysisInput, AnalysisResult, Stage } from '../analysis/types';
-import { loadEssentia } from '../../engine/src/loader';
+import { loadEssentia } from '../engine/tonic/loader';
 
 export type WorkerRequest = { id: number; input: AnalysisInput };
 export type WorkerResponse =

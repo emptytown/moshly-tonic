@@ -1,0 +1,84 @@
+name: Sync Tonic engine
+
+# Keeps src/engine/tonic/ in step with emptytown/moshly-modules (modules/TonicEngine). Runs daily, when moshly-modules signals an engine
+# change (repository_dispatch from moshly-modules/.github/workflows/notify-tonic-engine.yml), or by hand with any ref.
+# A PR is opened only when Tonic's tests, build and size budget pass on the new engine.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  repository_dispatch:
+    types: [tonic-engine-updated]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'moshly-modules branch, tag or commit (empty = default branch)'
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-tonic-engine
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Copy the engine from moshly-modules
+        id: sync
+        env:
+          # TONIC_ENGINE_REF (repository variable) pins a moshly-modules branch while its default branch has no TonicEngine yet.
+          REF: ${{ inputs.ref || github.event.client_payload.sha || vars.TONIC_ENGINE_REF }}
+        run: |
+          if [ -n "$REF" ]; then node scripts/sync-engine.mjs --ref "$REF"; else node scripts/sync-engine.mjs; fi
+
+      - name: Install
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Unit and integration tests
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm test
+
+      - name: Build and size budget
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm build && pnpm size
+
+
+      - name: Open the update PR
+        id: pr
+        if: steps.sync.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/tonic-engine
+          delete-branch: true
+          add-paths: |
+            src/engine/tonic
+            package.json
+            pnpm-lock.yaml
+          commit-message: 'Sync Tonic engine ${{ steps.sync.outputs.version }} (${{ steps.sync.outputs.sha }})'
+          title: 'Tonic engine → ${{ steps.sync.outputs.version }}'
+          body: |
+            ${{ steps.sync.outputs.summary }}
+
+            Changes in moshly-modules: https://github.com/emptytown/moshly-modules/compare/${{ steps.sync.outputs.old_sha }}...${{ steps.sync.outputs.sha }}
+
+            Checked on the new engine in this run: unit and integration tests, production build and size budget.
+            Merging deploys Tonic.
+
+      - name: Merge automatically (only if TONIC_ENGINE_AUTOMERGE is "true")
+        if: steps.pr.outputs.pull-request-number && vars.TONIC_ENGINE_AUTOMERGE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge ${{ steps.pr.outputs.pull-request-number }} --squash --delete-branch

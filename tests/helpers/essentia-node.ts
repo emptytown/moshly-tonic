@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import type { EssentiaLike } from '../../engine/src/types';
+import type { EssentiaLike } from '../../src/engine/tonic/types';
 
 const require = createRequire(import.meta.url);
 let cached: EssentiaLike | null = null;
