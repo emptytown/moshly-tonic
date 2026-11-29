@@ -1,6 +1,6 @@
 # Tonic engine (`engine/`)
 
-The shared audio core of the Moshly apps. **Tonic** uses it directly; **Hz** vendors a copy (see `emptytown/moshly-Hz`,
+The shared audio core of the Moshly apps. **Tonic** uses it directly; **Hz** and **LINEOUT** vendor a copy (see `emptytown/moshly-Hz`,
 `scripts/sync-engine.mjs`) that a bot keeps up to date.
 
 | File | What |
@@ -9,7 +9,15 @@ The shared audio core of the Moshly apps. **Tonic** uses it directly; **Hz** ven
 | `src/document-shim.ts` | Must be the **first import of any worker** that loads the engine (the WASM glue reads `document.currentScript`). |
 | `src/types.ts` | `EssentiaLike`, the typed slice of essentia.js the apps use, and `dispose()` for WASM vectors. |
 | `src/pitch.ts` | `PitchEngine`: real-time f0 (PitchYinFFT + harmonic refinement), periodicity, harmonicity, level. Used by Hz. |
+| `src/fft.ts` | `FFT`: complex radix-2 FFT/IFFT in double precision. essentia.js 0.1.3 exposes magnitude spectra only (no complex FFT, no IFFT), so phase needs this. |
+| `src/measure.ts` | Dual-channel measurement: `TransferAnalyzer` (averaged Gxx, Gyy, Gxy → H1 transfer function and coherence), `band()` (fractional-octave value with delay removal), `impulseResponse()`, `arrival()` (envelope peak, sub-sample), `findDelay()` (GCC-PHAT, for delay compensation). Used by LINEOUT. |
+| `src/align.ts` | Two-source alignment: `readPair()` (phase difference, summation, reinforcing / partial / cancelling), `recommendAlignment()` (delay and polarity), `findCancellations()`, `steadyState()` waveforms. Used by LINEOUT. |
+| `src/signals.ts` | Seeded `WhiteNoise` and `PinkNoise` (measurement excitation). |
+| `src/calibration.ts` | Microphone calibration files (miniDSP, REW, Smaart style): parse, interpolate, apply. |
 | `src/version.ts` | `ENGINE_VERSION`. Keep it equal to `package.json` (a test checks). |
+
+The measurement core is pure TypeScript and does not load the WASM: an app that only measures never fetches essentia.js.
+Its accuracy is checked in `tests/engine/measure.test.ts` against a virtual rig with known delays, filters and noise.
 
 ## Rules for changing the engine
 
