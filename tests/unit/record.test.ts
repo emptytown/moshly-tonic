@@ -19,3 +19,11 @@ describe('recording helpers', () => {
     expect(micErrorMessage(new Error('?'))).toMatch(/could not start/);
   });
 });
+
+describe('recording level', () => {
+  it('the live meter is on a decibel scale: -30 dBFS shows half', async () => {
+    const { levelOf } = await import('../../src/audio/record');
+    expect(levelOf(10 ** (-30 / 20))).toBeCloseTo(0.5, 6);
+    expect(levelOf(0)).toBe(0); expect(levelOf(1)).toBe(1);
+  });
+});

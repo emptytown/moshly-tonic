@@ -2,6 +2,12 @@ import { DEFAULT_BASS, bassBand, yinFrame } from '../engine/bass';
 
 /** Records from the microphone inside the page. The sound never leaves the browser: it is kept as a Blob and decoded like a dropped file. */
 
+/**
+ * Pre-amplification of the microphone, dB. The microphone is opened without the browser's automatic gain (it pumps and changes
+ * what we measure), so a take comes in quieter than a voice-memo app that normalises; a fixed gain brings it up without pumping.
+ */
+export const PRE_GAIN_DB = 8;
+
 /** Long enough for a song section or a rehearsal take; the analysis only ever reads 60 s of it. */
 export const MAX_RECORD_SECONDS = 300;
 
@@ -36,6 +42,9 @@ export interface Recording {
   pitch(): LiveNote | null;
 }
 
+/** Meter position 0..1 for an RMS level, on a decibel scale from -60 dBFS (empty) to 0 dBFS (full): a quiet raw microphone still moves it. */
+export const levelOf = (rms: number) => (rms > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(rms) + 60) / 60)) : 0);
+
 export interface LiveNote { note: string; hz: number; cents: number; clarity: number }
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 /** Note name with octave and cents from a frequency (A4 = 440 Hz). */
@@ -48,22 +57,26 @@ export function noteOf(hz: number): { note: string; cents: number } {
 export async function startRecording(onLimit: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const mime = pickMime();
-  let rec: MediaRecorder;
-  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; }
   const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-
   let ctx: AudioContext | null = null;
+  let rec: MediaRecorder | null = null;
   let limit: ReturnType<typeof setTimeout> | undefined;
   const release = () => { stream.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); clearTimeout(limit); };
   let analyser: AnalyserNode;
   try {
+    // microphone -> fixed pre-gain -> (recorder, analyser): what is recorded, metered and tuned is the same boosted signal
     ctx = new AudioContext();
+    const gain = ctx.createGain(); gain.gain.value = 10 ** (PRE_GAIN_DB / 20);
+    ctx.createMediaStreamSource(stream).connect(gain);
+    const dest = ctx.createMediaStreamDestination(); gain.connect(dest);
     analyser = ctx.createAnalyser(); analyser.fftSize = 8192; // long enough for two periods of B0 (30.9 Hz) for the live note
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    gain.connect(analyser);
+    rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined);
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
     rec.start(1000);
   } catch (e) { release(); throw e; } // never leave the microphone open when setup fails half way
+  const recorder = rec;
   const buf = new Float32Array(analyser.fftSize);
   const t0 = performance.now();
 
@@ -72,7 +85,7 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
     level() {
       analyser.getFloatTimeDomainData(buf);
       let e = 0; const from = buf.length - 1024; for (let i = from; i < buf.length; i++) e += buf[i] * buf[i];
-      return Math.min(1, Math.sqrt(e / 1024) * 4);
+      return levelOf(Math.sqrt(e / 1024));
     },
     pitch() {
       analyser.getFloatTimeDomainData(buf);
@@ -86,10 +99,10 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
       return { ...noteOf(f.hz), hz: f.hz, clarity: f.clarity };
     },
     stop: () => new Promise((resolve, reject) => {
-      const seconds = (performance.now() - t0) / 1000, type = rec.mimeType || mime || 'audio/webm';
-      rec.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error('Nothing was recorded.')); };
-      if (rec.state === 'inactive') rec.onstop(new Event('stop')); else rec.stop();
+      const seconds = (performance.now() - t0) / 1000, type = recorder.mimeType || mime || 'audio/webm';
+      recorder.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error('Nothing was recorded.')); };
+      if (recorder.state === 'inactive') recorder.onstop(new Event('stop')); else recorder.stop();
     }),
-    cancel() { rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); release(); },
+    cancel() { recorder.onstop = null; if (recorder.state !== 'inactive') recorder.stop(); release(); },
   };
 }

@@ -12,6 +12,8 @@ class FakeRecorder {
 class FakeContext {
   createAnalyser() { return { fftSize: 0, getFloatTimeDomainData() {} }; }
   createMediaStreamSource() { return { connect() {} }; }
+  createGain() { return { gain: { value: 1 }, connect() {} }; }
+  createMediaStreamDestination() { return { stream: {} }; }
   close() { stopped.push('ctx'); return Promise.resolve(); }
 }
 
