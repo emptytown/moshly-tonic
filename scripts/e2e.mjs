@@ -78,6 +78,12 @@ let t = await text();
 console.log('first analysis requests:', run.newRequests.join(', '));
 const topKey = await page.locator('.results .big').first().innerText();
 if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
+{ // viability of the selection (whole-file features computed once, answered on the page)
+  const st = await page.locator('.status').innerText().catch(() => '');
+  await page.waitForFunction(() => /viability \d+%/.test(document.querySelector('.status')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+  const v = (await page.locator('.status').innerText()).match(/viability (\d+)%/);
+  if (v) ok(`selection viability shown (${v[1]}%)`); else fail('no viability for the selection: ' + st);
+}
 { // Moshly radial dial: Analyse, Play, Report; Report opens a full-screen sheet with the slots on top; Escape closes both
   await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
   const top = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
@@ -269,7 +275,9 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   await rp.getByRole('button', { name: /^Stop/ }).click();
   await rp.waitForSelector('canvas.wave', { timeout: 30000 }).then(() => ok(`${look}: the take opens in the waveform (clock showed ${clock})`), () => fail(`${look}: no waveform after recording`));
   if (!/Recording \d{4}-\d\d-\d\d/.test(await rp.locator('.fname').innerText())) fail(`${look}: recording has no dated name`);
-  if (recRequests.length !== before) fail(`${look}: recording made requests: ` + recRequests.slice(before).join(', '));
+  // Only the app's own engine worker script may load (the whole-file features for the viability start once the take opens).
+  const recExtra = recRequests.slice(before).filter((u) => !/\/assets\/analysis\.worker-[\w-]+\.js$/.test(u));
+  if (recExtra.length) fail(`${look}: recording made requests: ` + recExtra.join(', '));
   await rp.getByRole('button', { name: 'Record', exact: true }).waitFor({ timeout: 5000 }).then(() => ok(`${look}: Record is also there once a file is loaded`), () => fail(`${look}: no Record button with a file loaded`));
   if (recErrors.length) fail(`${look}: errors while recording: ` + recErrors.join(' | '));
   await ctx.close();

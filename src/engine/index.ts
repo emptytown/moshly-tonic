@@ -47,3 +47,4 @@ export { gccPhat, phaseSlopeDelay, type DelayEstimate, type GccPhatOptions, type
 export { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer, type LogSweep, type SweepOptions, type SweepImpulse, type IrFromTransferOptions } from './measure/impulse';
 export { smoothPower, smoothComplex, type OctaveFraction } from './measure/smoothing';
 export { minimumPhase, excessPhase, groupDelay, splitEqable, type PhaseParts, type EqSplit, type EqSplitOptions } from './measure/phase';
+export { selectionViability, viabilityOf, regionKey, VIABILITY, VIABILITY_MIN_SECONDS } from './viability';

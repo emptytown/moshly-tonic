@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { MAX_ANALYSIS_SECONDS, SLOTS_COMPLEX, SLOTS_SIMPLE } from '../analysis/constants';
 import type { AnalysisResult, Stage } from '../analysis/types';
 import { decodeBuffer, decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
-import { cancelAnalysis, isCancelled, runAnalysis } from '../audio/runner';
+import { cancelAnalysis, computeFeatures, isCancelled, runAnalysis } from '../audio/runner';
+import type { ChromaFeatures } from '../engine/types';
+import { selectionViability } from '../engine/viability';
 import {
   addSlot, clampRegion, fingerprint, fmtTime, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
@@ -58,6 +60,9 @@ export function App() {
   const [spectroBusy, setSpectroBusy] = useState(false);
   const [lockNote, setLockNote] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  /** Chroma of the whole file, computed once after loading: every selection's viability is read from it. */
+  const [feats, setFeats] = useState<ChromaFeatures | null>(null);
+  const [draftViability, setDraftViability] = useState<number | null>(null);
   const [carry, setCarry] = useState<{ x: number; y: number; target: number | null } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ctx = useRef<AudioContext | null>(null);
@@ -69,6 +74,20 @@ export function App() {
   const storeKey = useMemo(() => (dec ? fingerprint(dec.name, dec.size, dec.duration) : ''), [dec]);
 
   useEffect(() => { if (dec) saveSlots(storeKey, slots); }, [slots, storeKey, dec]);
+  useEffect(() => {
+    setFeats(null);
+    if (!dec) return;
+    const ctl = new AbortController(), a = dec.audio, n = a.length, mono = new Float32Array(n);
+    for (let c = 0; c < a.numberOfChannels; c++) { const d = a.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / a.numberOfChannels; }
+    computeFeatures(mono, a.sampleRate, ctl.signal).then(setFeats, () => { /* no viability for this file: the rest works */ });
+    return () => ctl.abort();
+  }, [dec]);
+  // The selection's viability follows it, a moment after it stops moving (each answer reads up to 60 s of frames).
+  useEffect(() => {
+    if (!feats || !draft) { setDraftViability(null); return; }
+    const t = setTimeout(() => setDraftViability(selectionViability(feats, draft.start, draft.end)?.viability ?? null), 120);
+    return () => clearTimeout(t);
+  }, [feats, draft?.start, draft?.end]);
   useEffect(() => () => stop(), []);
   // The spectrogram is computed only when the Complicated look is on, in small slices, and is thrown away with the file.
   useEffect(() => {
@@ -170,6 +189,7 @@ export function App() {
   const zoomLevel = dec ? dec.duration / (view.end - view.start) : 1;
   const cap = look === 'complex' ? SLOTS_COMPLEX : SLOTS_SIMPLE;
   const shown = useMemo(() => slots.slice(0, cap), [slots, cap]);
+  const slotViability = useMemo(() => shown.map((x) => (feats ? selectionViability(feats, x.start, x.end)?.viability ?? null : null)), [feats, shown]);
   const wholeRegion: Region = { start: 0, end: dec ? Math.min(dec.duration, MAX_ANALYSIS_SECONDS) : 0 };
   const onDragOver = (e: DragEvent) => { e.preventDefault(); setOver(true); };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void load(e.dataTransfer?.files?.[0]); };
@@ -271,7 +291,7 @@ export function App() {
               {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform, 4 selections and the Explorer) is part of the Solo plan and above. <a href="https://moshly.io/pricing" target={shell.hubLinkTarget} rel="noopener">See plans</a></p>}
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
               <div class="wavecard">
-                <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} look={look} spectro={spectro} />
+                <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} viability={{ draft: draftViability, slots: slotViability }} look={look} spectro={spectro} />
                 <div class="ruler" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 4, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
                 <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
                 <div class="wave-actions">
@@ -296,7 +316,7 @@ export function App() {
                   const active = editingId === s.id;
                   return (
                     <div class={`slot tile ${active ? 'active' : ''}${carry?.target === i ? ' drop' : ''}`} key={s.id} data-slot-index={i} style={{ '--c': `var(--tonic-slot-${(i % 4) + 1})` }}>
-                      {!active && <button class="tile-main" onClick={() => editSlot(s)} aria-label={`Open ${s.name}`}><b><i class="dot" />{s.name}</b><span class="sub">{fmtTime(s.start)} – {fmtTime(s.end)}</span><span class="dur">{regionSeconds(s).toFixed(1)} s</span></button>}
+                      {!active && <button class="tile-main" onClick={() => editSlot(s)} aria-label={`Open ${s.name}`}><b><i class="dot" />{s.name}</b><span class="sub">{fmtTime(s.start)} – {fmtTime(s.end)}</span><span class="dur">{regionSeconds(s).toFixed(1)} s</span>{slotViability[i] != null && <span class="sub viab">Viability {Math.round(slotViability[i]! * 100)}%</span>}</button>}
                       {active && <>
                         <div class="tile-head"><b><i class="dot" />{s.name}</b><span class="sub">editing · {regionSeconds(draft ?? s).toFixed(1)} s</span></div>
                         <div class="tile-actions">
@@ -310,7 +330,7 @@ export function App() {
                 })}
               </div>
 
-              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet.'}</div>
+              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s{draftViability !== null && <> · <b class="ink viab" title="Chance that the key of this selection comes out right, from its sound and its length">viability {Math.round(draftViability * 100)}%</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet.'}</div>
               <div class="actions">
                 <button class="btn primary block xl" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection{draft ? ` · ${regionSeconds(draft).toFixed(0)} s` : ''}</button>
                 <div class="actions-row">

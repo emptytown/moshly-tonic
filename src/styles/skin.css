@@ -109,3 +109,6 @@
 .report-chip:disabled { opacity: .5; cursor: default; }
 .report-busy { font-size: 13px; }
 .report-body { flex: 1; overflow-y: auto; padding: 16px clamp(16px, 4vw, 32px) calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px; align-content: start; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+/* Viability (chance the key of a selection comes out right) in the slot tiles */
+.tile .sub.viab { font-weight: var(--nb-font-weight-label, 800); letter-spacing: .06em; text-transform: uppercase; font-size: 11px; color: var(--nb-ink, inherit); }

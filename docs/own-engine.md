@@ -194,3 +194,14 @@ scripts/eval/key-sections.ts. Research behind it: docs/research-pedal-and-minor.
 - Tried and kept OFF: a circle-of-fifths prior on key moves (`fifthsDecay`, after Noland and Sandler 2006). Normalised, it makes
   near excursions cheaper (key path 82 -> 65 %); penalising only distant moves (d > 1) turns Moonlight's pedal section into
   G-sharp minor, which then escapes the pedal rule (82 -> 63-69 %). The pedal and monotonality rules already do this job.
+
+## Viability of a selection (shown on the waveform), 1.1.0
+
+Before analysing, each selection and saved slot shows its viability: the chance its key comes out right
+(`src/engine/viability.ts`). The chroma of the whole file is computed once in a worker after loading; every selection is
+answered from its frames with the same key model as `analyse()`. The key confidence ignores length, which matters most, so
+it is recalibrated: `viability = sigmoid(a + b * logit(confidence) + c * log2(seconds / 20))`, fitted by logistic regression
+on 1966 selections (3-60 s) of the 18 real songs (Moonlight against its aligned score), `scripts/eval/fit-viability.ts`.
+Held out one song at a time it is calibrated: Brier 0.253 (raw confidence) -> 0.213; by length predicted / right 42/42 % at
+3 s, 49/47 % at 5 s, 71/71 % at 20 s, 83/79 % at 60 s; by predicted band 25/30, 40/42, 61/59, 78/74, 88/90 %. Overlapping
+selections are not independent: 18 songs is the real sample size. Refit as songs are added.

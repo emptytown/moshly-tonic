@@ -39,6 +39,8 @@ interface Props {
   onDoubleTap(t: number): void;
   /** Carrying the selection away (to drop it on a slot): starts on its label, or when a press inside it goes clearly down. */
   onCarry?(phase: 'start' | 'move' | 'end', clientX: number, clientY: number): void;
+  /** Chance (0..1) that each selection's key comes out right (src/engine/viability.ts); drawn inside it. null = not known yet. */
+  viability?: { draft: number | null; slots: (number | null)[] };
   /** Simplified: the luminous envelope on its own. Complicated: the same, plus the spectrogram behind it and a grid. */
   look: Look;
   spectro: Spectrogram | null;
@@ -73,7 +75,7 @@ export function pickGrip(x: number, x0: number, x1: number, pointerType: string)
   return 'create';
 }
 
-export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, onCarry, look, spectro }: Props) {
+export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, onCarry, viability, look, spectro }: Props) {
   /** Where the selection's label chip was last drawn, canvas CSS px (it is the handle that carries the selection to a slot). */
   const draftLabel = useRef<{ x0: number; x1: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -172,13 +174,24 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       // dark text on light label colours, white on dark ones (the draft is ink-coloured: black in the light mode)
       const [r0, g0, b0] = rgbOf(color); g.fillStyle = (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0) / 255 > 0.5 ? fg : '#ffffff'; g.fillText(text, lx + 10, 14.5);
     };
+    // Viability inside a selection, top left (Figma "Waveform + selections"): a small tracked label over a loud number.
+    const viab = (x0: number, x1: number, v: number | null | undefined) => {
+      if (v == null || x1 - Math.max(0, x0) < 70) return;
+      const lx = Math.max(0, x0) + 8;
+      g.save(); g.shadowColor = rgba(rgbOf(pal().bg), 0.9); g.shadowBlur = 6; g.fillStyle = pal().ink; g.textBaseline = 'alphabetic';
+      g.font = '800 10px "Inter Tight", Inter, system-ui, sans-serif'; if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '1px';
+      g.fillText('VIABILITY', lx, bodyY + 18);
+      if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+      g.font = '900 24px "Inter Tight", Inter, system-ui, sans-serif'; g.fillText(`${Math.round(v * 100)}%`, lx, bodyY + 44);
+      g.restore();
+    };
     for (const [i, s] of slots.entries()) {
       const c = slotColor(i), x0 = x(s.start), x1 = x(s.end);
       if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
-      if (s.id !== editingId) label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on);
+      if (s.id !== editingId) { label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on); viab(x0, x1, viability?.slots[i]); }
     }
     if (draft) {
       const c = editingId ? slotColor(slots.findIndex((s) => s.id === editingId)) : pal().draft;
@@ -188,6 +201,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.save(); g.shadowColor = c; g.shadowBlur = 10; g.strokeStyle = c; g.lineWidth = 1.5; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2); g.restore();
       for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = c; g.beginPath(); g.arc(hx, mid, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = pal().on + 'b3'; g.fillRect(hx - 0.75, mid - 5, 1.5, 10); }
       label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)}${complex ? ` · ${regionSeconds(draft).toFixed(1)} s` : ''}`, pal().on);
+      viab(x0, x1, viability?.draft);
     }
     if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = rgba(pal().inkRgb, 0.9); g.shadowBlur = 8; g.fillStyle = pal().ink; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
   };
