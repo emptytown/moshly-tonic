@@ -167,3 +167,27 @@ The audit (`docs/math-audit.md`) ranked three risks. Each now has an implementat
 | 8. Calibration | score temperature 0.1 -> 0.05; Mondrian conformal per mode of the top key (`CONFORMAL_Q_BY_MODE`) | NLL of the true key 0.52 -> 0.38 (fresh synthetic) and 0.47 -> 0.22 (real); coverage with a major top 86 % -> 95 %, minor top 100 % with single-key sets | Yes |
 | 9. SPL core (Pressure) | `engine/spl/`: A/C/Z weighting at any rate, F/S, Leq, LCpeak, 1/1 and 1/3-octave bands, band-cut advice | A/C within 0.04 dB up to 1 kHz, 0.85 dB worst at 8 kHz; exact Leq/F/S tests; cut planner inverse to 1e-9 | Library (no UI yet) |
 | 10. Measurement core (alignment) | `engine/measure/`: Welch spectra, H1/H2, coherence, GCC-PHAT and phase-slope delay, log sweep and deconvolution, fractional-octave smoothing, minimum/excess phase, EQ-able split | H1 0.02 dB / 0.2 deg; coherence matches SNR/(1+SNR); sub-band delay: GCC-PHAT 3-5 us for a pure delay but 3 ms off with a 90 deg offset, phase slope 13 us and reports the offset | Library (no UI yet) |
+
+## Key over time on scored classical music (Moonlight I, Clair de lune), 1.1.0
+
+Truth: expert chords and keys aligned to the user's recordings (scripts/eval/truth/, scripts/eval/score-align*.ts); measured with
+scripts/eval/key-sections.ts. Research behind it: docs/research-pedal-and-minor.md.
+
+| Key path, share of the annotated time | Moonlight I | Clair de lune | Both |
+|---|---|---|---|
+| 1.0.0 | 37 % | 75 % | 55 % |
+| + standing on the dominant (pedal section merged into the key it prepares) and monotonality (short related region between two sections of one key) | 60 % | 100 % | 79 % |
+
+- Pedal rule: a section whose strongest bass note is the same in at least half its windows, and is the dominant of the next
+  section's key, takes that key (Moonlight bars 28-41, G-sharp pedal; Clair de lune bars 43-50, A-flat7). `pedalShare` (1 = off).
+- Monotonality: a section in a key whose tonic chord belongs to the surrounding key (V, IV, ii, iii, vi; III, iv, v/V, VI, VII in
+  minor), at most 90 s, with that key on both sides, is a region of it. `regionSeconds` (0 = off).
+- No regressions: real songs with one key section 15/18 (the two classical pieces and Whitney, which really modulates, are the
+  others), Whitney's +2 modulation still found, synthetic modulations 12/12.
+- Tried and kept OFF: a leading-tone bonus for minor keys (`leadingTone`, raised seventh above the notes foreign to both relatives,
+  measured in units of the mean pitch-class level). At 0.08 it lifts the key path to 82 % and Moonlight's per-minute keys from 2/6 to
+  4/6 right, and the synthetic corpus from 86.5 to 87.5 %, but it turns Vulfpeck's Sauna (E-flat major, with B natural from V7/vi)
+  into C minor; whole-region engine key 17/18 -> 16/18. It needs the gate the research proposes (raised seventh counted only over a
+  bass on degrees 5 or 1, and agreement with the bass/ending cue) before it can ship.
+- The real-set harness now also prints the shipped engine's key for the whole region in one go ("whole-region engine key"): 17/18,
+  both classical pieces right; the older per-window "key exact" column reads the summed chroma without bass (15/18).

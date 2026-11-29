@@ -175,4 +175,24 @@ describe('key over time', () => {
     const w = [...Array(8)].map(() => prof(0)).concat([prof(6), prof(6)], [...Array(8)].map(() => prof(0)));
     expect(keyPath(w, 5).map((x) => x.key)).toEqual(['C major']);
   });
+  it('hears a section standing on the dominant as a preparation of the key that follows (pedal rule)', async () => {
+    const { keyPath } = await import('../../src/engine/key');
+    const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
+    const bassOn = (pc: number) => { const b = new Array(12).fill(0.05); b[pc] = 1; return b; };
+    // E major, then 40 s in B major over a B pedal, then E major again: the B section prepares E
+    const w = [...Array(8)].map(() => prof(4)).concat([...Array(8)].map(() => prof(11)), [...Array(8)].map(() => prof(4)));
+    const pedal = [...Array(8)].map(() => bassOn(4)).concat([...Array(8)].map(() => bassOn(11)), [...Array(8)].map(() => bassOn(4)));
+    expect(keyPath(w, 5, pedal, undefined, { regionSeconds: 0 }).map((x) => x.key)).toEqual(['E major']);
+    // with a moving bass it is a real modulation to the dominant, kept when the monotonality rule is off
+    const moving = w.map((_, i) => bassOn([11, 6, 4, 9][i % 4]));
+    expect(keyPath(w, 5, moving, undefined, { regionSeconds: 0 }).map((x) => x.key)).toEqual(['E major', 'B major', 'E major']);
+  });
+  it('treats a short excursion to a related key, with the home key on both sides, as a region (monotonality)', async () => {
+    const { keyPath } = await import('../../src/engine/key');
+    const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
+    const w = (mid: number, n: number) => [...Array(8)].map(() => prof(0)).concat([...Array(n)].map(() => prof(mid)), [...Array(8)].map(() => prof(0)));
+    expect(keyPath(w(5, 8), 5).map((x) => x.key)).toEqual(['C major']); // 40 s in F (IV): a region
+    expect(keyPath(w(5, 8), 5, undefined, undefined, { regionSeconds: 0 }).map((x) => x.key)).toEqual(['C major', 'F major', 'C major']);
+    expect(keyPath(w(2, 8), 5).map((x) => x.key)).toEqual(['C major', 'D major', 'C major']); // D major is not in C: a modulation
+  });
 });

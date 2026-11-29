@@ -27,10 +27,12 @@ export interface AnalyseOptions {
   maxSeconds?: number;
   /** Options for the own chroma front-end (experiments; the defaults are what ships). */
   ownChroma?: Partial<OwnChromaOptions>;
+  /** Key-model overrides (experiments; the defaults are what ships). */
+  key?: Partial<KeyOptions>;
 }
 
 /** Name and version of this engine, written into every result. Bump the version when results change. */
-export const ENGINE = { name: 'tonic-engine', version: '1.0.0' } as const;
+export const ENGINE = { name: 'tonic-engine', version: '1.1.0' } as const;
 
 /**
  * The whole analysis of one region: key (with its prediction set and harmonic function), scales, tempo, loudness, chords, material.
@@ -78,7 +80,7 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
 
   /* ---- Key, scales, paths ---- */
   const winFrames = Math.max(1, Math.round(5 / feats.frameSeconds));
-  const keyOptions = OWN_KEY_OPTIONS;
+  const keyOptions: KeyOptions = { ...OWN_KEY_OPTIONS, ...opts.key };
   const key = estimateKey(meanC, 5, {
     bass: meanChroma(feats.bass, weights),
     windows: windowChromas(feats.chroma, weights, winFrames),

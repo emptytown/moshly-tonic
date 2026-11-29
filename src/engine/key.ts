@@ -25,6 +25,10 @@ export interface KeyOptions {
   conformalQByMode?: { major: number; minor: number };
   /** Softmax temperature for `score` (the probability of each key). */
   scoreTemperature?: number;
+  /** Extra correlation a minor key gains when its raised seventh (the leading tone of harmonic minor, absent from the relative
+   * major) stands above the other notes foreign to both: the cue Piston and Schoenberg call the tonal obligation of the leading
+   * tone. 0 = off. */
+  leadingTone?: number;
 }
 /** Chosen with scripts/eval/lab.ts on the synthetic corpus: the profile ensemble is as accurate as the best single profile and depends less on one model. */
 export const DEFAULT_KEY_OPTIONS: KeyOptions = { profiles: ['temperley', 'krumhansl'], bassWeight: 0.25, compress: 1 };
@@ -83,7 +87,13 @@ export function rankKeys(chroma: ArrayLike<number>, bass: ArrayLike<number> | un
   if (bass && o.bassWeight > 0) { const b = shape(bass); if (b.some((x) => x > 0)) v = v.map((x, i) => x + o.bassWeight * b[i]); }
   const out: { id: KeyId; r: number }[] = [];
   for (let t = 0; t < 12; t++) for (const mode of ['major', 'minor'] as Mode[]) {
-    const r = o.profiles.reduce((s, p) => s + pearson(v, rotate(PROFILES[p][mode], t)), 0) / o.profiles.length;
+    let r = o.profiles.reduce((s, p) => s + pearson(v, rotate(PROFILES[p][mode], t)), 0) / o.profiles.length;
+    if (mode === 'minor' && o.leadingTone) {
+      // how far the leading tone stands above the foreign notes, in units of the mean pitch-class level (sparse windows, where
+      // every note is near zero, earn nothing)
+      const foreign = [1, 4, 6, 9].reduce((a, d) => a + v[(t + d) % 12], 0) / 4, lt = v[(t + 11) % 12], mean = v.reduce((a, b) => a + b, 0) / 12;
+      if (mean > 0) r += o.leadingTone * Math.max(0, Math.min(1, (lt - foreign) / mean));
+    }
     out.push({ id: { tonic: t, mode }, r });
   }
   return out.sort((a, b) => b.r - a.r);
@@ -158,8 +168,22 @@ export interface KeyPathOptions {
   temperature: number;
   /** Sections shorter than this (seconds) are merged into a neighbour: a passing chord is not a modulation. */
   minSeconds: number;
+  /** A section in a key whose tonic chord belongs to the surrounding key (V, IV, ii, vi ...), between two sections of that key and
+   * no longer than this (seconds), is a region of it (Schoenberg's monotonality), not a modulation. 0 turns the rule off. */
+  regionSeconds: number;
+  /** Share of a section's windows whose strongest bass note is the same for that note to count as a pedal. A section standing on
+   * the dominant of the key that follows it is a preparation of that key, not a key of its own. 1 turns the rule off. */
+  pedalShare: number;
 }
-export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.99, temperature: 0.05, minSeconds: 20 };
+export const DEFAULT_KEY_PATH: KeyPathOptions = { stay: 0.99, temperature: 0.05, minSeconds: 20, regionSeconds: 90, pedalShare: 0.5 };
+
+/** Does the tonic chord of `k` belong to key `home` (a diatonic triad of its major, or harmonic minor for V)? */
+function inKey(k: KeyId, home: KeyId): boolean {
+  const d = (k.tonic - home.tonic + 12) % 12;
+  if (d === 0) return false;
+  const triads: Record<number, Mode[]> = home.mode === 'major' ? { 2: ['minor'], 4: ['minor'], 5: ['major'], 7: ['major'], 9: ['minor'] } : { 3: ['major'], 5: ['minor'], 7: ['major', 'minor'], 8: ['major'], 10: ['major'] };
+  return (triads[d] ?? []).includes(k.mode);
+}
 
 /**
  * The key as it moves through a piece: a Viterbi path over the 24 keys, one step per window, where each window's evidence is its
@@ -210,6 +234,31 @@ export function keyPath(windows: ArrayLike<number>[], windowSeconds: number, bas
     sections.splice(i, 1);
     sections = sections.reduce<KeySection[]>((acc, x) => { const l = acc[acc.length - 1]; if (l && l.key === x.key) l.end = x.end; else acc.push({ ...x }); return acc; }, []);
     changed = true;
+  }
+  const join = (xs: KeySection[]) => xs.reduce<KeySection[]>((acc, x) => { const l = acc[acc.length - 1]; if (l && l.key === x.key) l.end = x.end; else acc.push({ ...x }); return acc; }, []);
+  // Standing on the dominant (Caplin; Aldwell and Schachter's dominant pedal): a section whose bass keeps one note that is the
+  // dominant of the next section's key prepares that key. Its upper harmony (V7, viio7/V, cadential 6-4) looks like the key of the
+  // pedal note, which is why the profiles name it; the ear hears the expectation of the tonic that follows.
+  if (opt.pedalShare < 1 && bassWindows) {
+    for (let i = 0; i + 1 < sections.length; i++) {
+      const a = sections[i], next = sections[i + 1], count = new Array(12).fill(0);
+      let n = 0;
+      for (let t = Math.round(a.start / windowSeconds); t < Math.round(a.end / windowSeconds) && t < bassWindows.length; t++) {
+        const b = bassWindows[t]; let m = 0; for (let k = 1; k < 12; k++) if (b[k] > b[m]) m = k;
+        if (b[m] > 0) { count[m]++; n++; }
+      }
+      let p = 0; for (let k = 1; k < 12; k++) if (count[k] > count[p]) p = k;
+      if (n > 0 && count[p] / n >= opt.pedalShare && p === (next.tonic + 7) % 12) a.key = next.key, a.tonic = next.tonic, a.mode = next.mode;
+    }
+    sections = join(sections);
+  }
+  // Monotonality (Schoenberg, Structural Functions of Harmony): a short excursion to a key whose tonic chord is in the home key, with
+  // the home key on both sides, is a region of it.
+  if (opt.regionSeconds > 0) {
+    for (let i = 1; i + 1 < sections.length; i++) {
+      const [a, b, c] = [sections[i - 1], sections[i], sections[i + 1]];
+      if (a.key === c.key && b.end - b.start <= opt.regionSeconds && inKey(b, a)) { sections.splice(i - 1, 3, { ...a, end: c.end }); i = 0; }
+    }
   }
   return sections;
 }
