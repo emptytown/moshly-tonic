@@ -49,3 +49,30 @@
 
 /* Result tiles (BPM, loudness...) carry no slot colour: plain card */
 .skin-brutal .tiles .tile { background: var(--nb-card); border-color: var(--nb-line); }
+
+/* ── Radial dial (Moshly brand menu), Neo Brut: lime button, sticker items with an ink outline and a hard shadow,
+   tracked uppercase labels, a disk with a dashed ink rim behind the fan ── */
+:root { --fab-side: 20px; --fab-bottom: 96px; } /* the same dock as Moshly Run: clear of a phone browser's bottom toolbar */
+.skin-brutal { --ring-1: var(--nb-lime); --ring-2: var(--nb-purple); --ring-3: #FFE9C2; --ring-4: #FFFFFF; --ring-5: #FF8A3D; --ring-red: var(--nb-red); }
+.radialDial { position: fixed; right: calc(var(--fab-side) + env(safe-area-inset-right, 0px)); bottom: calc(var(--fab-bottom) + env(safe-area-inset-bottom, 0px)); z-index: 150; }
+.radialDialBackdrop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; opacity: 0; pointer-events: none; z-index: 19; transition: opacity 260ms ease; box-sizing: border-box;
+  background: color-mix(in srgb, var(--nb-paper, #181818) 94%, transparent); border: 3px dashed var(--nb-ink, #fff); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+.radialDial[data-open=true] .radialDialBackdrop { opacity: 1; }
+.radialDialSpot { position: absolute; left: 50%; top: 50%; display: flex; z-index: 30; transition: transform 300ms cubic-bezier(.34,1.56,.64,1), opacity 200ms ease; opacity: 0; pointer-events: none; }
+.radialDial[data-open=true] .radialDialSpot { opacity: 1; pointer-events: auto; }
+.radialDialItem { display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; padding: 0;
+  background: var(--ring-fill, var(--ring-1)); color: var(--nb-on, #111); border: 2px solid var(--nb-on, #111); box-shadow: 3px 3px 0 0 var(--nb-on, #111); }
+.radialDialItem:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--nb-on, #111); }
+.radialDialLabel { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); cursor: pointer; white-space: nowrap;
+  font: 800 11px/1.4 var(--nb-font-family-base, system-ui); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--nb-ink, #fff); background: var(--nb-card, #232323); border: 2px solid var(--nb-ink, #fff); border-radius: 4px; padding: 2px 8px; }
+.radialDialFab { position: relative; z-index: 31; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; padding: 0;
+  background: var(--nb-lime, #D8FF54); color: var(--nb-on, #111); border: 2px solid var(--nb-on, #111); box-shadow: 3px 3px 0 0 var(--nb-on, #111); transition: transform 120ms ease; }
+.radialDialFab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--nb-on, #111); }
+.radialDialPlus { display: flex; transition: transform 280ms cubic-bezier(.34,1.56,.64,1); }
+.radialDial[data-open=true] .radialDialPlus { transform: rotate(45deg); }
+.skin-brutal.theme-light .radialDialBackdrop { background: color-mix(in srgb, var(--nb-paper) 95%, transparent); }
+.skin-brutal.theme-light .radialDialLabel { box-shadow: 2px 2px 0 0 var(--nb-ink); }
+@media (prefers-reduced-motion: reduce) { .radialDialSpot, .radialDialPlus, .radialDialBackdrop { transition: none; } }
+/* keep the page's last controls clear of the docked button */
+.app:has(.radialDial) main { padding-bottom: calc(var(--fab-bottom) + 72px + env(safe-area-inset-bottom, 0px)); }

@@ -78,6 +78,15 @@ let t = await text();
 console.log('first analysis requests:', run.newRequests.join(', '));
 const topKey = await page.locator('.results .big').first().innerText();
 if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
+{ // Moshly radial dial: opens, shows the actions, a sub-menu swaps the fan, Escape closes it
+  await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
+  const top = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await page.getByRole('menuitem', { name: 'Look: more options' }).click(); await sleep(400);
+  const sub = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await page.keyboard.press('Escape'); await sleep(400);
+  const closed = (await page.locator('.radialDial').getAttribute('data-open')) === 'false';
+  if (top.includes('Analyse: more options') && top.includes('Export JSON') && sub.join() === 'Simplified,Complicated · Solo+' && closed) ok(`radial dial: ${top.length} actions, Look sub-menu, Escape closes`); else fail('radial dial: ' + JSON.stringify({ top, sub, closed }));
+}
 const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
 if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script (the Tonic Engine, no WASM)');
 if (run.newRequests.some((u) => /\.wasm$/.test(u))) fail('a WASM file was fetched: third-party code in the shipped path?'); else ok('no WASM anywhere: the analysis is our own TypeScript');

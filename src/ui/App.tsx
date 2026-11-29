@@ -10,6 +10,7 @@ import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
 import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
+import { DialIcons, RadialDial, type RadialDialItem } from './RadialDial';
 import { Recorder } from './Recorder';
 import { Results, download } from './Results';
 import { Overview, Waveform, clampView, type View } from './Waveform';
@@ -180,6 +181,32 @@ export function App() {
     }
   }, [entries.length]);
 
+  /** The Moshly radial dial: the same actions as the page, one thumb away (only what applies right now). */
+  const dialItems = (): RadialDialItem[] => {
+    if (!dec) return [];
+    const draftLabel = editingId ? slots.find((x) => x.id === editingId)?.name ?? 'Selection' : 'Selection';
+    const analyseKids: RadialDialItem[] = [
+      ...(draft ? [{ id: 'sel', label: 'Selection', icon: DialIcons.selection, color: 'var(--ring-1)', onClick: () => void analyse(draft, draftLabel) }] : []),
+      ...(shown.length ? [{ id: 'all', label: `All slots (${shown.length})`, icon: DialIcons.all, color: 'var(--ring-3)', onClick: () => void analyseAll() }] : []),
+      { id: 'whole', label: 'Whole file', icon: DialIcons.whole, color: 'var(--ring-4)', onClick: () => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file') },
+    ];
+    const free = !editingId && shown.length < cap;
+    return [
+      { id: 'analyse', label: 'Analyse', icon: DialIcons.analyse, color: 'var(--ring-1)', children: analyseKids },
+      ...(draft && (free || editingId) ? [{ id: 'save', label: editingId ? 'Update slot' : 'Save to slot', icon: DialIcons.slot, color: 'var(--ring-2)', onClick: saveDraft }] : []),
+      { id: 'play', label: playing ? 'Stop' : draft ? 'Play selection' : 'Play', icon: playing ? DialIcons.stop : DialIcons.play, color: 'var(--ring-3)', onClick: play },
+      { id: 'audio', label: 'Audio', icon: DialIcons.mic, color: 'var(--ring-red)', children: [
+        { id: 'rec', label: 'Record', icon: DialIcons.mic, color: 'var(--ring-red)', onClick: () => document.querySelector<HTMLButtonElement>('.sel-top .rec-start')?.click() },
+        { id: 'file', label: 'New file', icon: DialIcons.file, color: 'var(--ring-4)', onClick: () => input.current?.click() },
+      ] },
+      { id: 'look', label: 'Look', icon: DialIcons.look, color: 'var(--ring-5)', children: [
+        { id: 'simple', label: 'Simplified', icon: DialIcons.simple, color: look === 'simple' ? 'var(--ring-1)' : 'var(--ring-4)', onClick: () => chooseLook('simple') },
+        { id: 'complex', label: canUseComplicated(plan) ? 'Complicated' : 'Complicated · Solo+', icon: DialIcons.complex, color: look === 'complex' ? 'var(--ring-1)' : 'var(--ring-4)', onClick: () => chooseLook('complex') },
+      ] },
+      ...(entries.length ? [{ id: 'export', label: 'Export JSON', icon: DialIcons.export, color: 'var(--ring-2)', onClick: () => download(`${dec.name.replace(/\.[^.]+$/, '')}.tonic.json`, { schema: 'tonic.export/1', results: entries.map((e) => ({ label: e.label, ...e.result })) }) }] : []),
+    ];
+  };
+
   return (
     <div class={`app v2${shell.inShell ? ' framed' : ''}`} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <header class="top">
@@ -284,6 +311,7 @@ export function App() {
         )}
       </main>
       <footer>Tonic · the Tonic Engine, on your device · A Moshly app</footer>
+      {dec && !busy && <RadialDial label="Tonic actions" items={dialItems()} />}
     </div>
   );
 }
