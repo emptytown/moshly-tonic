@@ -1,7 +1,7 @@
 /**
  * Moshly radial dial (the brand's floating action menu), for Preact.
- * Ported from Moshly Run (apps/web/src/components/RadialDial.tsx), the Neo Brut evolution of emptytown/moshly-modules
- * RadialDial: docked bottom-right, items fan out on one arc above the button and turn away from a close screen edge,
+ * Same as emptytown/moshly-modules modules/RadialDial/preact/RadialDial.tsx (keep them in step; the React version there is
+ * the latest from Moshly Run): docked bottom-right, items fan out on one arc above the button and turn away from a close screen edge,
  * sticker buttons with a label under each, a disk behind the fan, and sub-menus (an item with `children` swaps the fan,
  * the button turns into "back"). Styles: .radialDial* in styles/skin.css. Preact 11 does not add 'px' to numbers in style objects: sizes are strings.
  */
