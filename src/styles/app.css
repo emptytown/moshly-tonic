@@ -236,3 +236,28 @@ footer { padding: 20px; text-align: center; color: var(--color-text-tertiary); f
 @media (max-width: 430px) { .wavecard .tools [aria-live=polite].chip { display: none; } .sel-top .btn { padding: 8px 12px; font-size: 13px; } }
 .home.drop:hover { background: none; box-shadow: none; border-color: transparent; } /* the old drop-zone hover glow framed the whole home screen */
 .home.drop.over { background: var(--color-accent-subtle); border-radius: 24px; }
+
+/* v2.1 select screen: bold, thumb-sized controls; small text only for information */
+.wave-actions, .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.big-btn { min-height: 52px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.v2 .btn.xl { min-height: 58px; font-size: 17px; border-radius: 16px; }
+.wave-read { display: flex; justify-content: space-between; gap: 10px; }
+.tiles-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.v2 .slot.tile, .v2 .slot.tile-btn { min-height: 112px; padding: 0; border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; }
+.tile-btn { align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 14px; font: inherit; color: inherit; }
+.tile-btn.save { border: 2px dashed var(--color-accent-primary); background: var(--color-accent-subtle); color: var(--color-text-primary); cursor: pointer; }
+.tile-btn.save:disabled { border-color: var(--color-border-strong); background: transparent; color: var(--color-text-secondary); opacity: 1; cursor: default; }
+.tile-btn.save .plus { font-size: 30px; line-height: 1; font-weight: 300; color: var(--color-accent-hover); } .tile-btn.save:disabled .plus { color: var(--color-text-tertiary); }
+.tile-btn b, .tile-main b, .tile-head b { font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
+.tile .sub, .tile-btn .sub { font-size: 13px; color: var(--color-text-secondary); }
+.v2 .slot.tile-btn.empty { border: 1px dashed var(--color-border-subtle); background: transparent; color: var(--color-text-tertiary); }
+.tile { border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 10%, var(--color-bg-secondary)); }
+.tile .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; }
+.tile-main { flex: 1; width: 100%; border: 0; background: none; text-align: left; display: grid; align-content: center; gap: 4px; padding: 14px 16px; cursor: pointer; }
+.tile-main .dur { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tile.active { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.tile-head { display: grid; gap: 2px; padding: 12px 14px 8px; }
+.tile-actions { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 0 10px 10px; }
+.tile-actions .btn { min-height: 40px; padding: 8px; font-size: 14px; }
+@media (min-width: 480px) { .tile-actions { grid-template-columns: repeat(3, 1fr); } }
+.select .status { font-size: 14px; }

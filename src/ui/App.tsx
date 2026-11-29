@@ -4,7 +4,7 @@ import type { AnalysisResult, Stage } from '../analysis/types';
 import { decodeBuffer, decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
 import { cancelAnalysis, isCancelled, runAnalysis } from '../audio/runner';
 import {
-  addSlot, clampRegion, fingerprint, fmtTime, isFull, loadSlots, regionSeconds, removeSlot, renameSlot, saveSlots, updateSlot, type Region, type Slot,
+  addSlot, clampRegion, fingerprint, fmtTime, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
 import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
@@ -157,11 +157,11 @@ export function App() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   const editSlot = (s: Slot) => { setDraft({ start: s.start, end: s.end }); setEditingId(s.id); };
-  const zoom = (f: number) => { const mid = (view.start + view.end) / 2, span = (view.end - view.start) * f; setView(clampView({ start: mid - span / 2, end: mid + span / 2 }, dec!.duration)); };
+  const zoomToDraft = () => { if (!draft || !dec) return; const pad = Math.max(0.5, (draft.end - draft.start) * 0.15); setView(clampView({ start: draft.start - pad, end: draft.end + pad }, dec.duration)); };
+  const deleteSlot = (s: Slot) => { setSlots((x) => removeSlot(x, s.id)); if (editingId === s.id) { setEditingId(null); setDraft(null); } };
   const zoomLevel = dec ? dec.duration / (view.end - view.start) : 1;
   const cap = look === 'complex' ? SLOTS_COMPLEX : SLOTS_SIMPLE;
   const shown = useMemo(() => slots.slice(0, cap), [slots, cap]);
-  const firstFree = shown.length + 1;
   const wholeRegion: Region = { start: 0, end: dec ? Math.min(dec.duration, MAX_ANALYSIS_SECONDS) : 0 };
   const onDragOver = (e: DragEvent) => { e.preventDefault(); setOver(true); };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void load(e.dataTransfer?.files?.[0]); };
@@ -219,44 +219,48 @@ export function App() {
                 <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
                 <div class="ruler" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 4, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
                 <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
-                <div class="tools">
-                  <button class="play" onClick={play} aria-label={playing ? 'Stop' : 'Play'}>{playing ? '■' : '▶'}</button>
-                  <span class="muted mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>
-                  <span class="grow" />
-                  <button class="chip btn-chip" onClick={() => zoom(1.6)} aria-label="Zoom out">−</button>
-                  <span class="chip" aria-live="polite">Zoom {zoomLevel.toFixed(1)}×</span>
-                  <button class="chip btn-chip" onClick={() => zoom(1 / 1.6)} aria-label="Zoom in">+</button>
-                  <button class="chip btn-chip" onClick={() => setView({ start: 0, end: dec.duration })}>Fit</button>
+                <div class="wave-actions">
+                  <button class="btn big-btn" onClick={play} aria-label={playing ? 'Stop' : 'Play'}><span aria-hidden="true">{playing ? '■' : '▶'}</span> {playing ? 'Stop' : draft ? 'Play selection' : 'Play'}</button>
+                  {zoomLevel > 1.05
+                    ? <button class="btn big-btn" onClick={() => setView({ start: 0, end: dec.duration })}>Fit whole file</button>
+                    : <button class="btn big-btn" disabled={!draft} onClick={zoomToDraft}>Zoom to selection</button>}
                 </div>
+                <div class="wave-read muted"><span class="mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>{zoomLevel > 1.05 && <span>Zoom {zoomLevel.toFixed(1)}×</span>}</div>
               </div>
-              <p class="muted hint">Drag to select · pinch to zoom · double-tap a selection to play it · Escape clears</p>
+              <p class="muted hint">{draft ? 'Drag the round handles to adjust · pinch to zoom' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
 
-              <div class="slots" style={{ '--n': cap }}>
+              <div class="slots tiles-slots" style={{ '--n': cap }}>
                 {Array.from({ length: cap }, (_, i) => {
                   const s = shown[i];
-                  if (!s) return <div class="slot empty" key={i}><b>Slot {i + 1}</b><span class="muted">empty</span></div>;
+                  if (!s) {
+                    const next = i === shown.length;
+                    return next
+                      ? <button class="slot tile-btn save" key={i} disabled={!draft || !!editingId} onClick={saveDraft}><span class="plus" aria-hidden="true">+</span><b>Save to slot {i + 1}</b><span class="sub">{draft && !editingId ? `${fmtTime(draft.start)} – ${fmtTime(draft.end)}` : 'Select on the wave first'}</span></button>
+                      : <div class="slot tile-btn empty" key={i} aria-label={`Slot ${i + 1} is empty`}><b>Slot {i + 1}</b><span class="sub">empty</span></div>;
+                  }
+                  const active = editingId === s.id;
                   return (
-                    <div class={`slot ${editingId === s.id ? 'active' : ''}`} key={s.id} style={{ '--c': SLOT_COLORS[i] }}>
-                      <div class="row between"><b><i class="dot" />{s.name}</b>{editingId === s.id && <span class="badge accent">Editing</span>}</div>
-                      <span class="muted">{fmtTime(s.start)} – {fmtTime(s.end)} · {regionSeconds(s).toFixed(1)} s</span>
-                      <div class="row gap wrap slot-actions">
-                        <button class="btn sm" onClick={() => void analyse(s, s.name)} disabled={!!busy}>Analyse</button>
-                        <button class="btn sm" onClick={() => editSlot(s)}>Edit</button>
-                        <button class="btn sm" onClick={() => { const n = prompt('Name this selection', s.name); if (n) setSlots((x) => renameSlot(x, s.id, n)); }}>Rename</button>
-                        <button class="btn sm" onClick={() => { setSlots((x) => removeSlot(x, s.id)); if (editingId === s.id) { setEditingId(null); setDraft(null); } }}>Delete</button>
-                      </div>
+                    <div class={`slot tile ${active ? 'active' : ''}`} key={s.id} style={{ '--c': SLOT_COLORS[i] }}>
+                      {!active && <button class="tile-main" onClick={() => editSlot(s)} aria-label={`Open ${s.name}`}><b><i class="dot" />{s.name}</b><span class="sub">{fmtTime(s.start)} – {fmtTime(s.end)}</span><span class="dur">{regionSeconds(s).toFixed(1)} s</span></button>}
+                      {active && <>
+                        <div class="tile-head"><b><i class="dot" />{s.name}</b><span class="sub">editing · {regionSeconds(draft ?? s).toFixed(1)} s</span></div>
+                        <div class="tile-actions">
+                          <button class="btn primary" onClick={() => void analyse(s, s.name)} disabled={!!busy}>Analyse</button>
+                          <button class="btn" onClick={saveDraft} disabled={!draft}>Update</button>
+                          <button class="btn" onClick={() => deleteSlot(s)}>Delete</button>
+                        </div>
+                      </>}
                     </div>
                   );
                 })}
               </div>
 
-              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet. Drag on the waveform to make one.'}</div>
+              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet.'}</div>
               <div class="actions">
-                <button class="btn primary block" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection{draft ? ` · ${regionSeconds(draft).toFixed(0)} s` : ''}</button>
-                <div class="row gap actions-row">
-                  <button class="btn" disabled={!draft || (!editingId && isFull(shown, cap))} onClick={saveDraft}>{editingId ? 'Update slot' : isFull(shown, cap) ? `All ${cap} slots used` : `Save to slot ${firstFree}`}</button>
-                  <button class="btn" disabled={shown.length === 0 || !!busy} onClick={() => void analyseAll()} aria-label={`Analyse all saved (${shown.length})`}>All saved ({shown.length})</button>
-                  <button class="btn" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')} aria-label={`Analyse whole file${dec.duration > MAX_ANALYSIS_SECONDS ? ' (first 60 s)' : ''}`}>Whole file</button>
+                <button class="btn primary block xl" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection{draft ? ` · ${regionSeconds(draft).toFixed(0)} s` : ''}</button>
+                <div class="actions-row">
+                  <button class="btn big-btn" disabled={shown.length === 0 || !!busy} onClick={() => void analyseAll()} aria-label={`Analyse all saved (${shown.length})`}>All slots ({shown.length})</button>
+                  <button class="btn big-btn" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')} aria-label={`Analyse whole file${dec.duration > MAX_ANALYSIS_SECONDS ? ' (first 60 s)' : ''}`}>Whole file</button>
                 </div>
               </div>
               {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span><button class="btn sm" onClick={cancel}>Cancel</button></div>}

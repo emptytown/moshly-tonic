@@ -119,7 +119,7 @@ const soloDrag = async (a, c) => { await solo.locator('canvas.wave').scrollIntoV
 for (let i = 0; i < 4; i++) { await soloDrag(0.05 + i * 0.22, 0.2 + i * 0.22); await solo.getByRole('button', { name: /^Save to slot/ }).click(); }
 if (((await solo.locator('.slots').innerText()).match(/Selection \d/g) ?? []).length === 4) ok('Complicated: 4 selections saved'); else fail('solo did not get 4 slots');
 await soloDrag(0.02, 0.04);
-if (await solo.getByRole('button', { name: 'All 4 slots used' }).isDisabled()) ok('Complicated: a 5th selection is blocked'); else fail('5th slot allowed');
+if (await solo.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok('Complicated: a 5th selection is blocked (no free slot tile)'); else fail('5th slot allowed');
 await solo.getByRole('button', { name: /^Analyse all saved/ }).click();
 await solo.waitForSelector('section.explorer', { timeout: 120000 }).then(() => ok('Explorer appears with the Complicated look'), () => fail('no Explorer'));
 if ((await solo.locator('.piano .pc').count()) === 12) ok('Explorer shows the 12 notes'); else fail('piano malformed');
@@ -139,11 +139,11 @@ await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page
 const zoomLabel = await page.locator('text=/Zoom [0-9.]+×/').first().innerText();
 if (!/Zoom 1\.0×/.test(zoomLabel)) ok(`ctrl+wheel zoom works (${zoomLabel})`); else fail('ctrl+wheel did not zoom');
 await page.getByRole('button', { name: 'Fit' }).click();
-for (let i = 0; i < 2; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot|^All 3 slots/ }).click(); }
+for (let i = 0; i < 2; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot/ }).click(); }
 const slotText = await page.locator('.slots').innerText();
 if ((slotText.match(/Selection \d/g) ?? []).length === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
-if (await page.getByRole('button', { name: 'All 2 slots used' }).isDisabled()) ok('Simplified: a 3rd selection is blocked'); else fail('3rd slot was allowed');
+if (await page.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok('Simplified: a 3rd selection is blocked (no free slot tile)'); else fail('3rd slot was allowed');
 { await page.locator('canvas.wave').scrollIntoViewIfNeeded(); const wb = await page.locator('canvas.wave').boundingBox(); await page.mouse.dblclick(wb.x + wb.width * 0.17, wb.y + 120); }
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
