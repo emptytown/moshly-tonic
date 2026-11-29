@@ -24,14 +24,14 @@ const rows = fs.readFileSync(labels, 'utf8').split(/\r?\n/).filter((l) => l.trim
 if (rows[0]?.[0] === 'file') rows.shift();
 const sums: Record<string, { n: number; key: number; fam: number; mirex: number; rec: number; prec: number; cn: number; bn: number; bok: number; bmet?: number }> = { essentia: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 }, own: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 } };
 
-for (const [file, title, keyText, chordText, start, bpmText] of rows) {
+for (const [file, title, keyText, chordText, start, bpmText, endText] of rows) {
   const full = path.join(root, file);
   if (!fs.existsSync(full)) { console.log(`SKIPPED ${file} (not found in ${root})`); continue; }
   const truthKey = keyText ? parseKey(keyText) : null;
   const truthBpm = bpmText ? Number(bpmText) : null;
   const truthChords = new Set((chordText ?? '').split(/\s+/).filter(Boolean).map(triadId).filter((x): x is string => !!x));
   // The whole recording (up to 4 min) is analysed in 40 s windows, because Spark shows chords for the entire song.
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', start || '0', '-t', '240', '-i', full, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', start || '0', '-t', String(endText ? Math.min(240, Number(endText) - Number(start || 0)) : 240), '-i', full, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
   const inter = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const lAll = new Float32Array(inter.length / 2), rAll = new Float32Array(inter.length / 2);
   for (let i = 0; i < lAll.length; i++) { lAll[i] = inter[2 * i]; rAll[i] = inter[2 * i + 1]; }
