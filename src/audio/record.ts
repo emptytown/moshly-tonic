@@ -1,3 +1,5 @@
+import { DEFAULT_BASS, bassBand, yinFrame } from '../engine/bass';
+
 /** Records from the microphone inside the page. The sound never leaves the browser: it is kept as a Blob and decoded like a dropped file. */
 
 /** Long enough for a song section or a rehearsal take; the analysis only ever reads 60 s of it. */
@@ -30,6 +32,16 @@ export interface Recording {
   stop(): Promise<{ blob: Blob; seconds: number; mime: string }>;
   /** Drops the take. */
   cancel(): void;
+  /** The note being played right now, like a tuner (period of the waveform, so a phone's missing fundamental does not matter); null when unclear. */
+  pitch(): LiveNote | null;
+}
+
+export interface LiveNote { note: string; hz: number; cents: number; clarity: number }
+const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+/** Note name with octave and cents from a frequency (A4 = 440 Hz). */
+export function noteOf(hz: number): { note: string; cents: number } {
+  const m = 69 + 12 * Math.log2(hz / 440), r = Math.round(m);
+  return { note: `${NAMES[((r % 12) + 12) % 12]}${Math.floor(r / 12) - 1}`, cents: Math.round(100 * (m - r)) };
 }
 
 /** Asks for the microphone and starts recording. Echo cancelling, noise suppression and auto gain are off: they would change the music being measured. */
@@ -47,7 +59,7 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
   let analyser: AnalyserNode;
   try {
     ctx = new AudioContext();
-    analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 8192; // long enough for two periods of B0 (30.9 Hz) for the live note
     ctx.createMediaStreamSource(stream).connect(analyser);
     limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
     rec.start(1000);
@@ -59,8 +71,19 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
     elapsed: () => (performance.now() - t0) / 1000,
     level() {
       analyser.getFloatTimeDomainData(buf);
+      let e = 0; const from = buf.length - 1024; for (let i = from; i < buf.length; i++) e += buf[i] * buf[i];
+      return Math.min(1, Math.sqrt(e / 1024) * 4);
+    },
+    pitch() {
+      analyser.getFloatTimeDomainData(buf);
       let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
-      return Math.min(1, Math.sqrt(e / buf.length) * 4);
+      if (e / buf.length < 1e-6) return null;
+      const sr = ctx!.sampleRate, d = 4, low = bassBand(buf, sr, { ...DEFAULT_BASS, decimate: d, cutoffHz: 1100 }), dsr = sr / d;
+      const tMin = Math.floor(dsr / 1000), tMax = Math.ceil(dsr / 30), W = low.length - tMax - 2;
+      if (W < tMax) return null;
+      const f = yinFrame(low, 0, W, tMin, tMax, 0.15, dsr);
+      if (!(f.clarity >= 0.8) || !(f.hz > 0)) return null;
+      return { ...noteOf(f.hz), hz: f.hz, clarity: f.clarity };
     },
     stop: () => new Promise((resolve, reject) => {
       const seconds = (performance.now() - t0) / 1000, type = rec.mimeType || mime || 'audio/webm';

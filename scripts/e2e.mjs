@@ -42,6 +42,7 @@ async function drop(file) {
   await page.waitForSelector('canvas.wave', { timeout: 30000 });
 }
 async function selectRegion(f0, f1) {
+  await page.locator('canvas.wave').scrollIntoViewIfNeeded(); // results scroll into view after an analysis, like on a phone
   const box = await page.locator('canvas.wave').boundingBox();
   await page.mouse.move(box.x + box.width * f0, box.y + 100);
   await page.mouse.down(); await page.mouse.move(box.x + box.width * ((f0 + f1) / 2), box.y + 100, { steps: 5 }); await page.mouse.move(box.x + box.width * f1, box.y + 100, { steps: 5 }); await page.mouse.up();
@@ -83,6 +84,7 @@ if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
 await page.locator('canvas.wave').focus(); await page.keyboard.press('Escape');
 await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('Escape clears the draft'), () => fail('Escape did not clear the draft'));
 await selectRegion(0.3, 0.6);
+await page.locator('canvas.wave').scrollIntoViewIfNeeded();
 const wbox = await page.locator('canvas.wave').boundingBox();
 await page.mouse.dblclick(wbox.x + wbox.width * 0.45, wbox.y + 120);
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap inside the selection plays it'), () => fail('double tap did not start playback'));
@@ -113,7 +115,7 @@ await solo.waitForSelector('canvas.wave', { timeout: 30000 });
 await solo.getByRole('button', { name: /^Complicated/ }).click();
 if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true' && (await solo.locator('.notice').count()) === 0) ok('solo plan: Complicated switches on, no upgrade note'); else fail('solo plan could not switch');
 await solo.waitForFunction(() => !document.body.innerText.includes('Rendering the spectrum'), null, { timeout: 30000 }).then(() => ok('spectrogram finished rendering'), () => fail('spectrogram never finished'));
-const soloDrag = async (a, c) => { const bx = await solo.locator('canvas.wave').boundingBox(); await solo.mouse.move(bx.x + bx.width * a, bx.y + 120); await solo.mouse.down(); await solo.mouse.move(bx.x + bx.width * ((a + c) / 2), bx.y + 120, { steps: 3 }); await solo.mouse.move(bx.x + bx.width * c, bx.y + 120, { steps: 3 }); await solo.mouse.up(); };
+const soloDrag = async (a, c) => { await solo.locator('canvas.wave').scrollIntoViewIfNeeded(); const bx = await solo.locator('canvas.wave').boundingBox(); await solo.mouse.move(bx.x + bx.width * a, bx.y + 120); await solo.mouse.down(); await solo.mouse.move(bx.x + bx.width * ((a + c) / 2), bx.y + 120, { steps: 3 }); await solo.mouse.move(bx.x + bx.width * c, bx.y + 120, { steps: 3 }); await solo.mouse.up(); };
 for (let i = 0; i < 4; i++) { await soloDrag(0.05 + i * 0.22, 0.2 + i * 0.22); await solo.getByRole('button', { name: /^Save to slot/ }).click(); }
 if (((await solo.locator('.slots').innerText()).match(/Selection \d/g) ?? []).length === 4) ok('Complicated: 4 selections saved'); else fail('solo did not get 4 slots');
 await soloDrag(0.02, 0.04);
@@ -142,7 +144,7 @@ const slotText = await page.locator('.slots').innerText();
 if ((slotText.match(/Selection \d/g) ?? []).length === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
 if (await page.getByRole('button', { name: 'All 2 slots used' }).isDisabled()) ok('Simplified: a 3rd selection is blocked'); else fail('3rd slot was allowed');
-await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
+{ await page.locator('canvas.wave').scrollIntoViewIfNeeded(); const wb = await page.locator('canvas.wave').boundingBox(); await page.mouse.dblclick(wb.x + wb.width * 0.17, wb.y + 120); }
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
 await page.reload(); await drop('sine-440.wav');
@@ -158,7 +160,7 @@ const bpm = Number(/BPM ([0-9.]+)/.exec(t)?.[1]);
 if (Math.abs(bpm - 120) <= 1) ok(`120 BPM clicks -> ${bpm}`); else fail('bpm: ' + t.slice(0, 300));
 
 await page.reload(); await drop('c-major-chord.wav'); await selectRegion(0.1, 0.5); await analyseSelection(); t = await text();
-if (/C major/.test(t.split('SAMPLE ID CARD')[0])) ok('C major chord -> C major in the candidate list'); else fail('chord: ' + t.slice(0, 300));
+if (/C major/.test(t.split('Notes in the audio')[0])) ok('C major chord -> C major in the candidate list'); else fail('chord: ' + t.slice(0, 300));
 if (shots) await page.screenshot({ path: path.join(shots, 'results.png'), fullPage: true });
 const dl = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export JSON' }).click();
 const json = JSON.parse(await (await import('node:fs/promises')).readFile(await (await dl).path(), 'utf8'));

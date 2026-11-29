@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { canRecord, extensionOf, MAX_RECORD_SECONDS, micErrorMessage, startRecording, type Recording } from '../audio/record';
+import { canRecord, extensionOf, MAX_RECORD_SECONDS, micErrorMessage, startRecording, type LiveNote, type Recording } from '../audio/record';
 import { fmtTime } from '../state/slots';
 
 interface Props {
@@ -11,18 +11,26 @@ interface Props {
   disabled?: boolean;
   /** Label of the idle button. */
   label?: string;
+  /** The big round record button of the home screen (v2) instead of a small one. */
+  hero?: boolean;
+  /** Tells the parent when a take starts and ends (the home screen hides its other content while recording). */
+  onLive?: (live: boolean) => void;
 }
 
 const BARS = 96;
 const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`; };
 
 /** Voice-memo style recorder: a red button, then a live scrolling level strip, a clock, and stop / cancel. Same in both looks. */
-export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Record' }: Props) {
+export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Record', hero, onLive }: Props) {
   const [state, setState] = useState<'idle' | 'asking' | 'recording' | 'saving'>('idle');
   const [seconds, setSeconds] = useState(0);
   const rec = useRef<Recording | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const levels = useRef<number[]>([]);
+  const [note, setNote] = useState<LiveNote | null>(null);
+  const [heard, setHeard] = useState<string[]>([]);
+  const lastPitch = useRef(0), held = useRef({ note: '', count: 0 });
+  useEffect(() => { onLive?.(state === 'recording' || state === 'saving'); }, [state]);
 
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; rec.current?.cancel(); rec.current = null; }; }, []);
@@ -34,6 +42,11 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
     const draw = (now: number) => {
       const r = rec.current; if (!r) return;
       if (now - last > 40) { last = now; levels.current.push(r.level()); if (levels.current.length > BARS) levels.current.shift(); setSeconds(r.elapsed()); }
+      if (now - lastPitch.current > 150) {
+        lastPitch.current = now; const p = r.pitch(); setNote(p);
+        // a note counts as heard once it holds for three readings (~0.45 s), so passing glides are not listed
+        if (p) { if (held.current.note === p.note) { if (++held.current.count === 3) setHeard((h) => (h[h.length - 1] === p.note ? h : [...h, p.note].slice(-8))); } else held.current = { note: p.note, count: 1 }; }
+      }
       const c = canvas.current, g = c?.getContext('2d');
       if (c && g) {
         const w = c.width, h = c.height; g.clearRect(0, 0, w, h);
@@ -53,7 +66,7 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
       const r = await startRecording(() => void finish());
       // Left while the permission prompt was open: release the microphone instead of recording into nothing.
       if (!alive.current) { r.cancel(); return; }
-      rec.current = r; setSeconds(0); setState('recording');
+      rec.current = r; setSeconds(0); setNote(null); setHeard([]); setState('recording');
     }
     catch (e) { if (!alive.current) return; setState('idle'); onError(micErrorMessage(e)); }
   }
@@ -68,14 +81,32 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
 
   if (!canRecord()) return null;
   if (state === 'recording' || state === 'saving') {
+    const needle = note ? Math.max(-50, Math.min(50, note.cents)) : 0;
     return (
-      <div class="recorder live" role="group" aria-label="Recording">
-        <span class="rec-dot" aria-hidden="true" />
-        <span class="rec-time" role="timer" aria-live="off">{fmtTime(seconds, 1)}</span>
-        <canvas ref={canvas} class="rec-level" width={BARS * 4} height={44} aria-hidden="true" />
-        <span class="muted rec-max hide-sm">up to {MAX_RECORD_SECONDS / 60} min</span>
-        <button class="btn" onClick={cancel} disabled={state === 'saving'}>Cancel</button>
-        <button class="btn rec-stop" onClick={() => void finish()} disabled={state === 'saving'} aria-label="Stop and use this recording"><i aria-hidden="true" />{state === 'saving' ? 'Saving…' : 'Stop'}</button>
+      <div class={`recorder live${hero ? ' big' : ''}`} role="group" aria-label="Recording">
+        <div class="rec-head"><span class="rec-dot" aria-hidden="true" /><b>Recording</b><span class="rec-time" role="timer" aria-live="off">{fmtTime(seconds, 1)}</span></div>
+        <div class="tuner" aria-live="polite">
+          <small>NOTE YOU ARE PLAYING</small>
+          <strong class="tuner-note">{note ? note.note : '—'}</strong>
+          <span class="muted">{note ? `${note.hz.toFixed(1)} Hz · ${note.cents === 0 ? 'in tune' : `${Math.abs(note.cents)} cents ${note.cents > 0 ? 'sharp' : 'flat'}`}` : 'Play a single note to see it here'}</span>
+          <div class="cents" aria-hidden="true"><i class={`needle${note && Math.abs(note.cents) <= 5 ? ' ok' : ''}`} style={{ left: `${50 + needle}%` }} /><span>−50</span><span>0</span><span>+50</span></div>
+        </div>
+        <canvas ref={canvas} class="rec-level" width={BARS * 4} height={64} aria-hidden="true" />
+        {heard.length > 0 && <p class="muted heard">Heard so far: {heard.join(' · ')}</p>}
+        <div class="rec-controls">
+          <button class="btn" onClick={cancel} disabled={state === 'saving'}>Cancel</button>
+          <button class="rec-stop" onClick={() => void finish()} disabled={state === 'saving'} aria-label="Stop and use this recording"><i aria-hidden="true" /></button>
+          <span class="muted rec-max">{state === 'saving' ? 'Saving…' : `up to ${MAX_RECORD_SECONDS / 60} min`}</span>
+        </div>
+      </div>
+    );
+  }
+  if (hero) {
+    return (
+      <div class="rec-hero">
+        <button class="rec-big" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'} aria-label={label}><i aria-hidden="true" /></button>
+        <b>{state === 'asking' ? 'Waiting for the microphone…' : 'Tap to record'}</b>
+        <span class="muted">Up to {MAX_RECORD_SECONDS / 60} min · the microphone stays on this device</span>
       </div>
     );
   }
