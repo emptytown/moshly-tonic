@@ -18,6 +18,8 @@ export interface RadialDialItem {
   color?: string;
   /** Opening this item swaps the fan for these options; the main button becomes "back". */
   children?: RadialDialItem[];
+  /** Not in the user's plan: drawn greyed; onClick still runs (to explain it). */
+  locked?: boolean;
 }
 
 const ORBIT_RADIUS = 100, MAX_ORBIT_RADIUS = 180, MAX_WRAP = Math.PI / 9, BOTTOM_CHROME = 80, ITEM_SPACING = 86, MAX_STEP = Math.PI / 3;
@@ -99,9 +101,9 @@ export function RadialDial({ items, fabSize = 56, itemSize = 52, label = 'Action
             transform: open ? `translate(calc(-50% + ${positions[i]?.x ?? 0}px), calc(-50% + ${positions[i]?.y ?? 0}px)) scale(1)` : 'translate(-50%, -50%) scale(0.25)',
             transitionDelay: `${(open ? i : shown.length - 1 - i) * STAGGER_MS}ms`,
           }}>
-            <button role="menuitem" class="radialDialItem" onClick={() => choose(item)} aria-label={item.children?.length ? `${item.label}: more options` : item.label}
+            <button role="menuitem" class={`radialDialItem${item.locked ? ' locked' : ''}`} aria-disabled={item.locked || undefined} onClick={() => choose(item)} aria-label={item.children?.length ? `${item.label}: more options` : item.label}
               style={{ width: `${itemSize}px`, height: `${itemSize}px`, '--ring-fill': item.color || 'var(--ring-1)' }}>{item.icon}</button>
-            <span class="radialDialLabel" aria-hidden="true" onClick={() => choose(item)}>{item.label}{item.children?.length ? ' ›' : ''}</span>
+            <span class={`radialDialLabel${item.locked ? ' locked' : ''}`} aria-hidden="true" onClick={() => choose(item)}>{item.label}{item.children?.length ? ' ›' : ''}</span>
           </div>
         ))}
       </div>
@@ -120,8 +122,15 @@ export const DialIcons = {
   analyse: I(<><path d="M3 12h3l3-8 4 16 3-8h5" /></>),
   play: I(<polygon points="7 4 20 12 7 20 7 4" />),
   stop: I(<rect x="6" y="6" width="12" height="12" rx="1" />),
-  report: I(<><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2" /></>),
   selection: I(<><path d="M4 12h16" /><path d="M8 6v12M16 6v12" /></>),
-  all: I(<><rect x="3" y="5" width="7" height="14" rx="2" /><rect x="14" y="5" width="7" height="14" rx="2" /></>),
-  whole: I(<><path d="M3 12h18" /><path d="M3 7v10M21 7v10" /></>),
+  slots: I(<><rect x="3" y="5" width="7" height="14" rx="2" /><rect x="14" y="5" width="7" height="14" rx="2" /></>),
+  slot: I(<><rect x="5" y="4" width="14" height="16" rx="3" /><path d="M9 12h6" /></>),
+  input: I(<><path d="M4 18V9M8 18V5M12 18v-7M16 18V8M20 18v-4" /></>),
+  source: I(<><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 21h14" /></>),
+  upload: I(<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3" /></>),
+  mic: I(<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>),
+  reset: I(<><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></>),
+  recover: I(<><path d="M12 7v5l3 2" /><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" /><path d="M3 3v4h4" /></>),
+  last: I(<><path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6" /></>),
+  history: I(<><path d="M4 6h16M4 12h16M4 18h10" /></>),
 };

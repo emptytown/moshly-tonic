@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { openLiveInput, type LiveFrame, type LiveInput } from '../audio/live';
+import { micErrorMessage } from '../audio/record';
+import { hex6, rgbOf, skinColor } from '../lib/skin';
+
+const HOLD_MS = 1500;
+const fmtDb = (d: number) => (Number.isFinite(d) && d > -120 ? `${d >= 0 ? '+' : ''}${d.toFixed(1)}` : '—'); // silence reads as a dash, not minus infinity
+
+/**
+ * INPUT: the microphone, live. Peak (dBFS, with a 1.5 s hold), a simple tuner (note, Hz, cents) and a third-octave RTA.
+ * Nothing is recorded or sent; the microphone is released on close.
+ */
+export function InputScreen({ onClose }: { onClose(): void }) {
+  const [frame, setFrame] = useState<LiveFrame | null>(null);
+  const [hold, setHold] = useState(-Infinity);
+  const [error, setError] = useState<string | null>(null);
+  const rta = useRef<HTMLCanvasElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const peaks = useRef<number[]>([]);
+
+  useEffect(() => {
+    let live: LiveInput | null = null, raf = 0, holdAt = 0, holdDb = -Infinity, closed = false;
+    const back = document.activeElement as HTMLElement | null; sheet.current?.focus();
+    const html = document.documentElement, was = html.style.overflow; html.style.overflow = 'hidden';
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const hidden = () => { if (document.hidden) onClose(); };
+    document.addEventListener('keydown', esc); document.addEventListener('visibilitychange', hidden);
+    const tick = () => {
+      if (!live) return;
+      const f = live.read(), now = performance.now();
+      if (f.peakDb >= holdDb || now - holdAt > HOLD_MS) { holdDb = f.peakDb; holdAt = now; setHold(holdDb); }
+      setFrame(f); draw(f);
+      raf = requestAnimationFrame(tick);
+    };
+    openLiveInput().then((l) => { if (closed) { l.close(); return; } live = l; tick(); }, (e) => setError(micErrorMessage(e)));
+    return () => {
+      closed = true; cancelAnimationFrame(raf); live?.close();
+      document.removeEventListener('keydown', esc); document.removeEventListener('visibilitychange', hidden);
+      html.style.overflow = was; back?.focus?.();
+    };
+  }, []);
+
+  /** Third-octave bars, -90..0 dB, with a falling peak tick per band. */
+  function draw(f: LiveFrame) {
+    const c = rta.current; if (!c) return;
+    const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const ink = hex6(skinColor('--nb-ink', '#ffffff'), '#ffffff'), [ir, ig, ib] = rgbOf(ink), bar = hex6(skinColor('--tonic-level', '#d8ff54'), '#d8ff54'), hot = hex6(skinColor('--tonic-level-hot', '#ff5a5a'), '#ff5a5a');
+    const n = f.bands.length, gap = 2, bw = (w - gap * (n - 1)) / n, top = 4, bottom = h - 18, span = bottom - top;
+    const y = (db: number) => top + span * (1 - Math.max(0, Math.min(1, (db + 90) / 90)));
+    g.strokeStyle = `rgba(${ir},${ig},${ib},0.08)`; g.lineWidth = 1;
+    for (const d of [-80, -60, -40, -20]) { const yy = Math.round(y(d)) + 0.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); }
+    g.font = '700 10px "Inter Tight", Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    f.bands.forEach((b, i) => {
+      const x = i * (bw + gap), yy = y(b.db);
+      peaks.current[i] = Math.max(Number.isFinite(b.db) ? b.db : -90, (peaks.current[i] ?? -90) - 0.6);
+      g.fillStyle = b.db > -12 ? hot : bar; g.fillRect(x, yy, bw, bottom - yy);
+      g.fillStyle = ink; g.fillRect(x, y(peaks.current[i]) - 1, bw, 2);
+      if ([31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].includes(b.nominal)) { g.fillStyle = `rgba(${ir},${ig},${ib},0.6)`; g.fillText(b.nominal >= 1000 ? `${b.nominal / 1000}k` : String(b.nominal), x + bw / 2, h - 4); }
+    });
+  }
+
+  const p = frame?.pitch ?? null, cents = p ? p.cents : 0, inTune = !!p && Math.abs(cents) <= 5;
+  const meter = Math.max(0, Math.min(1, ((frame?.peakDb ?? -Infinity) + 60) / 60));
+  return (
+    <div class="report-sheet input-screen" role="dialog" aria-modal="true" aria-label="Input" tabIndex={-1} ref={sheet}>
+      <div class="report-top"><div class="row between"><h2>Input</h2><button class="btn report-close" onClick={onClose} aria-label="Close the input">×</button></div></div>
+      <div class="report-body">
+        {error && <p class="error" role="alert">{error}</p>}
+        <section class="card in-peak" aria-label="Peak">
+          <small>PEAK</small>
+          <div class="row between"><b class="big mono" aria-live="off">{fmtDb(frame?.peakDb ?? -Infinity)}<span> dBFS</span></b><span class="muted mono">hold {fmtDb(hold)}</span></div>
+          <div class={`in-meter ${(frame?.peakDb ?? -99) > -3 ? 'hot' : (frame?.peakDb ?? -99) > -12 ? 'warm' : ''}`}><i style={{ width: `${meter * 100}%` }} /></div>
+          <span class="muted">RMS {fmtDb(frame?.rmsDb ?? -Infinity)} dBFS</span>
+        </section>
+        <section class="card in-tuner" aria-label="Tuner">
+          <small>TUNER</small>
+          <div class="row between">
+            <b class={`note ${inTune ? 'in' : ''}`}>{p ? p.note : '—'}</b>
+            <div class="hz"><b class="mono">{p ? p.hz.toFixed(1) : '—'}</b><span> Hz</span><div class="muted mono">{p ? `${cents >= 0 ? '+' : ''}${cents} cents` : 'play a note'}</div></div>
+          </div>
+          <div class="in-needle" role="img" aria-label={p ? `${p.note}, ${cents >= 0 ? '+' : ''}${cents} cents${inTune ? ', in tune' : cents < 0 ? ', flat' : ', sharp'}` : 'No note'}>
+            <span class="window" /><i style={{ left: `${50 + Math.max(-50, Math.min(50, cents))}%`, opacity: p ? 1 : 0.25 }} />
+            <span class="side flat" aria-hidden="true">{p && cents < -5 ? '◀ flat' : ''}</span><span class="side sharp" aria-hidden="true">{p && cents > 5 ? 'sharp ▶' : ''}</span>
+          </div>
+        </section>
+        <section class="card in-rta" aria-label="RTA, third-octave levels">
+          <small>RTA · 1/3 OCTAVE</small>
+          <canvas ref={rta} class="rta" />
+        </section>
+        <p class="muted">dBFS from your microphone, not a calibrated SPL meter. Nothing is recorded or sent.</p>
+      </div>
+    </div>
+  );
+}

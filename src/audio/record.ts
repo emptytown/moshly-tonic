@@ -54,6 +54,21 @@ export function noteOf(hz: number): { note: string; cents: number } {
 }
 
 /** Asks for the microphone and starts recording. Echo cancelling, noise suppression and auto gain are off: they would change the music being measured. */
+/**
+ * The note of a block of live samples (30 Hz - 1 kHz), the way a tuner reads it: YIN on a low-passed, decimated copy, so the
+ * period survives a phone microphone that drops the fundamental. null when the block is silent or not clearly periodic.
+ */
+export function livePitch(buf: Float32Array, sr: number): LiveNote | null {
+  let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
+  if (e / buf.length < 1e-6) return null;
+  const d = 4, low = bassBand(buf, sr, { ...DEFAULT_BASS, decimate: d, cutoffHz: 1100 }), dsr = sr / d;
+  const tMin = Math.floor(dsr / 1000), tMax = Math.ceil(dsr / 30), W = low.length - tMax - 2;
+  if (W < tMax) return null;
+  const f = yinFrame(low, 0, W, tMin, tMax, 0.15, dsr);
+  if (!(f.clarity >= 0.8) || !(f.hz > 0)) return null;
+  return { ...noteOf(f.hz), hz: f.hz, clarity: f.clarity };
+}
+
 export async function startRecording(onLimit: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const mime = pickMime();
@@ -87,17 +102,7 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
       let e = 0; const from = buf.length - 1024; for (let i = from; i < buf.length; i++) e += buf[i] * buf[i];
       return levelOf(Math.sqrt(e / 1024));
     },
-    pitch() {
-      analyser.getFloatTimeDomainData(buf);
-      let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
-      if (e / buf.length < 1e-6) return null;
-      const sr = ctx!.sampleRate, d = 4, low = bassBand(buf, sr, { ...DEFAULT_BASS, decimate: d, cutoffHz: 1100 }), dsr = sr / d;
-      const tMin = Math.floor(dsr / 1000), tMax = Math.ceil(dsr / 30), W = low.length - tMax - 2;
-      if (W < tMax) return null;
-      const f = yinFrame(low, 0, W, tMin, tMax, 0.15, dsr);
-      if (!(f.clarity >= 0.8) || !(f.hz > 0)) return null;
-      return { ...noteOf(f.hz), hz: f.hz, clarity: f.clarity };
-    },
+    pitch() { analyser.getFloatTimeDomainData(buf); return livePitch(buf, ctx!.sampleRate); },
     stop: () => new Promise((resolve, reject) => {
       const seconds = (performance.now() - t0) / 1000, type = recorder.mimeType || mime || 'audio/webm';
       recorder.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error('Nothing was recorded.')); };

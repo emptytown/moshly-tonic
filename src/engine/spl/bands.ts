@@ -111,3 +111,24 @@ export function energyShares(powers: ArrayLike<number> | readonly { power: numbe
   const total = p.reduce((s, v) => s + v, 0);
   return total > 0 ? p.map((v) => v / total) : p.map(() => 0);
 }
+
+/**
+ * Band levels from one FFT magnitude spectrum in dB per bin (as a browser AnalyserNode gives it: getFloatFrequencyData), for a
+ * live RTA. Each bin's power (10^(dB/10)) is added to the fractional-octave band that holds its frequency; returns the band
+ * level in dB (-Infinity when no bin fell in the band). Same rectangular band edges and limits as bandPowers.
+ */
+export function bandsFromSpectrum(dbPerBin: ArrayLike<number>, sampleRate: number, fftSize: number, fraction: BandFraction = 3, fmin = 25, fmax = 16000): (Band & { db: number; bins: number })[] {
+  const bands = fractionalOctaveBands(fraction, fmin, Math.min(fmax, sampleRate / 2)).map((b) => ({ ...b, power: 0, bins: 0 }));
+  const df = sampleRate / fftSize;
+  let j = 0;
+  for (let k = 1; k < dbPerBin.length && j < bands.length; k++) {
+    const f = k * df;
+    while (j < bands.length && f >= bands[j].upper) j++;
+    if (j >= bands.length) break;
+    if (f < bands[j].lower) continue;
+    const d = dbPerBin[k];
+    if (Number.isFinite(d)) bands[j].power += 10 ** (d / 10);
+    bands[j].bins++;
+  }
+  return bands.map(({ power, ...b }) => ({ ...b, db: power > 0 ? 10 * Math.log10(power) : -Infinity }));
+}

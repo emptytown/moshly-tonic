@@ -10,7 +10,7 @@ interface Entry { label: string; region: Region; result: AnalysisResult }
  * The report: the findings of the latest scan, full screen, with every slot on top to jump between them.
  * A slot that has no result yet is analysed when its chip is tapped. Opened from the radial dial.
  */
-export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, complex, onClose }: {
+export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, complex, onClose, notice }: {
   entries: Entry[];
   slots: Slot[];
   tab: number;
@@ -19,6 +19,8 @@ export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, comple
   analyse(r: Region, label: string): Promise<boolean>;
   complex: boolean;
   onClose(): void;
+  /** A line above the results (e.g. the browser removed this scan's audio). */
+  notice?: string | null;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -62,6 +64,7 @@ export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, comple
         {busy && <div class="muted report-busy" role="status" aria-live="polite">{busy.label}: {busy.text}…</div>}
       </div>
       <div class="report-body">
+        {notice && <p class="notice" role="status">{notice}</p>}
         {current
           ? <><Results label={current.label} r={current.result} />{complex && <Explorer r={current.result} />}</>
           : <p class="muted">Nothing analysed yet. Pick a slot above.</p>}

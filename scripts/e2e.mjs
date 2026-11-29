@@ -84,22 +84,33 @@ if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> t
   const v = (await page.locator('.status').innerText()).match(/viability (\d+)%/);
   if (v) ok(`selection viability shown (${v[1]}%)`); else fail('no viability for the selection: ' + st);
 }
-{ // Moshly radial dial: Analyse, Play, Report; Report opens a full-screen sheet with the slots on top; Escape closes both
-  await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
-  const top = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+{ // Moshly radial dial v3: PLAY, ANALYSE (slots, active sel, input), SOURCE (upload, record, reset, recover); analysing from the menu opens the report
+  const dial = page.getByRole('button', { name: 'Tonic actions' });
+  const items = () => page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await dial.click(); await sleep(500);
+  const top = await items();
   await page.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
-  const sub = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await page.keyboard.press('Escape'); await sleep(400);
-  const closed = (await page.locator('.radialDial').getAttribute('data-open')) === 'false';
-  if (top.join() === 'Analyse: more options,Play selection,Report' && sub.join() === 'Selection,Whole file' && closed) ok('radial dial: Analyse (Selection, Whole file), Play selection, Report; Escape closes'); else fail('radial dial: ' + JSON.stringify({ top, sub, closed }));
-  await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
-  await page.getByRole('menuitem', { name: 'Report' }).click();
+  const an = await items();
+  const inputLocked = await page.getByRole('menuitem', { name: 'Input' }).getAttribute('aria-disabled');
+  await page.getByRole('menuitem', { name: 'Input' }).click({ force: true }); // aria-disabled (greyed) but still explains itself
+  const popup = await page.getByRole('alertdialog').innerText().catch(() => '');
+  const plans = await page.getByRole('alertdialog').getByRole('link', { name: 'See plans' }).count();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click({ timeout: 3000 }).catch((e) => console.log('OK click:', e.message.split('\n').slice(0, 6).join(' | ')));
+  if (top.join() === 'Play selection,Analyse: more options,Source: more options' && an.join() === 'Active sel,Input') ok('radial dial: Play, Analyse (Active sel, Input), Source'); else fail('radial dial: ' + JSON.stringify({ top, an }));
+  if (inputLocked === 'true' && /paid feature/i.test(popup) && plans === 1 && !(await page.getByRole('alertdialog').count())) ok('free plan: Input is greyed and opens the paid-feature popup with See plans'); else fail('Input lock: ' + JSON.stringify({ inputLocked, popup, plans }));
+  await dial.click(); await sleep(500);
+  await page.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
+  const src = await items();
+  await page.keyboard.press('Escape'); await sleep(300);
+  if (src.join() === 'Upload,Record,Reset') ok('Source: Upload, Record, Reset (Recover once there are earlier scans)'); else fail('Source: ' + JSON.stringify(src));
+  await dial.click(); await sleep(500);
+  await page.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
+  await page.getByRole('menuitem', { name: 'Active sel' }).click();
   const dlg = page.getByRole('dialog', { name: 'Report' });
   await dlg.waitFor({ timeout: 5000 }).catch(() => {});
-  const chips = await dlg.getByRole('tab').allInnerTexts().catch(() => []);
   const key = await dlg.locator('.keyhero .big').innerText().catch(() => '');
   await page.keyboard.press('Escape'); await sleep(300);
-  if (chips.length >= 1 && /^A /.test(key) && !(await page.getByRole('dialog').count())) ok(`Report sheet: ${chips.length} chip(s), latest result (${key}), Escape closes`); else fail('Report sheet: ' + JSON.stringify({ chips, key }));
+  if (/^A /.test(key) && !(await page.getByRole('dialog').count())) ok(`Analyse › Active sel opens the report (${key}); Escape closes`); else fail('Analyse › Active sel report: ' + key);
 }
 
 const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
@@ -139,15 +150,16 @@ const [s2, e2] = await selText();
 if (s2 === s1 && e2 === e1) ok('a shaky tap away from the selection does not replace it'); else fail(`a tiny drag replaced the selection: ${s2} – ${e2}`);
 
 /* ---- 2c. Simplified / Complicated: the paid look is locked on the free plan and unlocks with ?plan=solo (dev and preview hosts only) ---- */
-await page.getByRole('button', { name: /^Complicated/ }).click();
-await page.waitForSelector('.notice', { timeout: 5000 }).then(() => ok('free plan: Complicated shows the upgrade note'), () => fail('no upgrade note'));
+await page.getByRole('button', { name: /^Complicated/ }).click({ force: true });
+await page.waitForSelector('[role=alertdialog]', { timeout: 5000 }).then(async () => { ok('free plan: Complicated opens the paid-feature popup'); await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click(); }, () => fail('no paid-feature popup'));
+if (!/Solo\+/.test(await page.locator('body').innerText())) ok('no "Solo+" tag anywhere'); else fail('a Solo+ tag is still shown');
 if (await page.getByRole('button', { name: 'Simplified' }).getAttribute('aria-pressed') === 'true') ok('free plan stays on Simplified'); else fail('free plan switched to Complicated');
 const solo = await browser.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
 await solo.goto(URL + '?plan=solo');
 await solo.setInputFiles('input[type=file]', path.join(fixtures, 'c-major-chord.wav'));
 await solo.waitForSelector('canvas.wave', { timeout: 30000 });
 await solo.getByRole('button', { name: /^Complicated/ }).click();
-if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true' && (await solo.locator('.notice').count()) === 0) ok('solo plan: Complicated switches on, no upgrade note'); else fail('solo plan could not switch');
+if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true' && (await solo.getByRole('alertdialog').count()) === 0) ok('solo plan: Complicated switches on, no paid popup'); else fail('solo plan could not switch');
 await solo.waitForFunction(() => !document.body.innerText.includes('Rendering the spectrum'), null, { timeout: 30000 }).then(() => ok('spectrogram finished rendering'), () => fail('spectrogram never finished'));
 const soloDrag = async (a, c) => { await solo.locator('canvas.wave').scrollIntoViewIfNeeded(); const bx = await solo.locator('canvas.wave').boundingBox(); await solo.mouse.move(bx.x + bx.width * a, bx.y + 120); await solo.mouse.down(); await solo.mouse.move(bx.x + bx.width * ((a + c) / 2), bx.y + 120, { steps: 3 }); await solo.mouse.move(bx.x + bx.width * c, bx.y + 120, { steps: 3 }); await solo.mouse.up(); };
 for (let i = 0; i < 4; i++) { await soloDrag(0.05 + i * 0.22, 0.2 + i * 0.22); await solo.getByRole('button', { name: /^Save to slot/ }).click(); }
@@ -163,6 +175,62 @@ await solo.getByRole('button', { name: /^Play / }).first().click();
 await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 12000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
 await solo.getByRole('button', { name: /^Stop / }).first().click({ timeout: 3000 }).catch(() => {}); // the audition may already have ended by itself
 if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullPage: true });
+{ // solo plan: Analyse › Slots › a slot opens its report; Input shows live peak / tuner / RTA; Reset; Recover with and without audio
+  await solo.evaluate(() => window.scrollTo(0, 0));
+  const dial = solo.getByRole('button', { name: 'Tonic actions' });
+  const items = () => solo.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await dial.click(); await sleep(500);
+  await solo.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
+  await solo.getByRole('menuitem', { name: 'Slots: more options' }).click(); await sleep(400);
+  const slotItems = await items();
+  await solo.getByRole('menuitem', { name: 'Selection 1' }).click();
+  const rep = solo.getByRole('dialog', { name: 'Report' });
+  await rep.locator('.keyhero .big').waitFor({ timeout: 60000 }).catch(() => {});
+  const head = await rep.locator('.res-head h2').innerText().catch(() => '');
+  if (slotItems.length === 4 && head === 'Selection 1') ok(`Analyse › Slots lists the 4 slots; Selection 1 opens its report (${await rep.locator('.keyhero .big').innerText()})`); else fail('Slots › report: ' + JSON.stringify({ slotItems, head }));
+  await solo.keyboard.press('Escape'); await sleep(300);
+  // Input, with the browser's fake microphone (a periodic beep)
+  await dial.click(); await sleep(500);
+  await solo.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
+  await solo.getByRole('menuitem', { name: 'Input' }).click();
+  const inp = solo.getByRole('dialog', { name: 'Input' });
+  await inp.waitFor({ timeout: 5000 }).catch(() => {});
+  await solo.waitForFunction(() => /[+-]\d+\.\d dBFS/.test(document.querySelector('.in-peak')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+  const hz = await solo.waitForFunction(() => /\d+\.\d Hz/.test(document.querySelector('.in-tuner')?.textContent ?? ''), null, { timeout: 8000 }).then(() => true, () => false);
+  const peak = await inp.locator('.in-peak').innerText().catch(() => '');
+  const tuner = await inp.locator('.in-tuner').innerText().catch(() => '');
+  const bars = await inp.locator('canvas.rta').evaluate((c) => { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }).catch(() => 0);
+  if (/dBFS/.test(peak) && /[+-]\d/.test(peak) && bars > 100) ok(`Input: live peak (${peak.split('\n')[1] ?? ''}) and RTA bars drawn${hz ? `, tuner ${tuner.replace(/\s+/g, ' ').slice(6, 40)}` : ' (no stable pitch from the fake beep)'}`); else fail('Input screen: ' + JSON.stringify({ peak, tuner, bars }));
+  await inp.getByRole('button', { name: 'Close the input' }).click(); await sleep(300);
+  if (!(await solo.getByRole('dialog').count())) ok('Input closes'); else fail('Input did not close');
+  // Reset, then Recover › Last scan (audio kept)
+  await sleep(800); // let the scan save settle
+  await dial.click(); await sleep(500);
+  await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
+  await solo.getByRole('menuitem', { name: 'Reset' }).click();
+  const home = await solo.waitForSelector('.home', { timeout: 5000 }).then(() => true, () => false);
+  if (home) ok('Source › Reset goes back to the start screen'); else fail('Reset did not go home');
+  const recTry = async () => {
+    await solo.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
+    await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
+    await solo.getByRole('menuitem', { name: 'Recover: more options' }).click(); await sleep(400);
+    await solo.getByRole('menuitem', { name: 'Last scan' }).click();
+  };
+  await recTry();
+  const back = await solo.waitForSelector('canvas.wave', { timeout: 15000 }).then(() => true, () => false);
+  const repBack = await solo.getByRole('dialog', { name: 'Report' }).count();
+  if (back && repBack) ok('Recover › Last scan brings back the waveform, the slots and the report'); else fail('recover with audio: ' + JSON.stringify({ back, repBack }));
+  await solo.keyboard.press('Escape'); await sleep(300);
+  // the browser drops the audio: the results still come back, with the note
+  await solo.evaluate(() => new Promise((res) => { const r = indexedDB.open('tonic', 1); r.onsuccess = () => { const t = r.result.transaction('audio', 'readwrite'); t.objectStore('audio').clear(); t.oncomplete = () => res(null); }; }));
+  await dial.click(); await sleep(500);
+  await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
+  await solo.getByRole('menuitem', { name: 'Reset' }).click(); await solo.waitForSelector('.home', { timeout: 5000 });
+  await recTry();
+  const note = await solo.getByRole('dialog', { name: 'Report' }).locator('.notice').innerText({ timeout: 5000 }).catch(() => '');
+  const k2 = await solo.getByRole('dialog', { name: 'Report' }).locator('.keyhero .big').innerText({ timeout: 3000 }).catch(() => '');
+  if (/browser removed the audio/.test(note) && k2) ok(`Recover without the audio: results (${k2}) and the browser note`); else fail('recover without audio: ' + JSON.stringify({ note, k2 }));
+}
 await solo.close();
 /* free plan: the Explorer is a teaser */
 
@@ -320,7 +388,7 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   if (await strangers.frames()[1]?.locator('.drop').count().catch(() => 0)) fail('another site could frame Tonic'); else ok('another site cannot frame Tonic');
   await frame.locator('input[type=file]').setInputFiles(path.join(fixtures, 'sine-440.wav'));
   await frame.locator('canvas.wave').waitFor({ timeout: 30000 });
-  if (await frame.getByRole('button', { name: /^Complicated/ }).locator('.lock').count()) fail('plan from the hub did not unlock Complicated'); else ok('plan sent by the hub (solo) unlocks Complicated');
+  if ((await frame.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-disabled')) === 'true') fail('plan from the hub did not unlock Complicated'); else ok('plan sent by the hub (solo) unlocks Complicated');
   await frame.getByRole('button', { name: /^Complicated/ }).click();
   if (await frame.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-pressed') === 'true') ok('framed: Complicated switches on'); else fail('Complicated did not switch on');
   const href = await frame.locator('a[href*="moshly.io/pricing"]').count();

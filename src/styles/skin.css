@@ -112,3 +112,42 @@
 
 /* Viability (chance the key of a selection comes out right) in the slot tiles */
 .tile .sub.viab { font-weight: var(--nb-font-weight-label, 800); letter-spacing: .06em; text-transform: uppercase; font-size: 11px; color: var(--nb-ink, inherit); }
+
+/* ── Locked (not in the plan) items: greyed, still tappable to explain ── */
+.radialDialItem.locked { --ring-fill: var(--nb-line-strong, #3A3A3A); filter: grayscale(1); opacity: .55; }
+.radialDialLabel.locked { opacity: .55; }
+.seg.top-look button.locked, .btn.locked { opacity: .45; filter: grayscale(1); }
+
+/* ── Paid-feature popup ── */
+.paid-scrim { position: fixed; inset: 0; z-index: 220; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--nb-paper, #000) 70%, transparent); }
+.paid-popup { width: min(380px, 100%); display: grid; gap: 10px; padding: 20px; background: var(--nb-card, var(--color-bg-surface)); color: var(--nb-ink, inherit);
+  border: var(--nb-border-width, 1px) solid var(--nb-line, var(--color-border-subtle)); border-radius: var(--nb-radius-block, 20px); box-shadow: var(--nb-shadow-md, 0 10px 30px #0008); }
+.paid-popup small { font: 800 11px/1 var(--nb-font-family-base, inherit); letter-spacing: .1em; color: var(--nb-muted, inherit); }
+.paid-popup h3 { font: var(--nb-font-weight-display, 800) 22px/1.15 var(--nb-font-family-display, inherit); letter-spacing: -.02em; }
+.paid-popup p { color: var(--nb-muted, inherit); line-height: 1.45; }
+.paid-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.paid-actions .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.paid-actions a.btn.primary { color: var(--nb-on, #111); }
+
+/* ── History rows ── */
+.history-row { display: grid; gap: 3px; text-align: left; padding: 14px 16px; cursor: pointer; font: inherit; color: var(--nb-ink, inherit);
+  background: var(--nb-card, var(--color-bg-surface)); border: var(--nb-border-width, 1px) solid var(--nb-line, var(--color-border-subtle)); border-radius: var(--nb-radius-control, 12px); }
+.history-row b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row small { justify-self: start; font: 800 10px/1 var(--nb-font-family-base, inherit); letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; border: 1.5px solid var(--nb-line-strong, currentColor); color: var(--nb-muted, inherit); }
+.history-row small.kept { background: var(--nb-lime, #D8FF54); color: var(--nb-on, #111); border-color: var(--nb-on, #111); }
+
+/* ── Input screen ── */
+.input-screen .card { display: grid; gap: 8px; padding: 16px; }
+.input-screen .card small { font: 800 12px/1 var(--nb-font-family-base, inherit); letter-spacing: .1em; color: var(--nb-muted, inherit); }
+.in-peak .big { font: 900 44px/1 var(--nb-font-family-display, inherit); letter-spacing: -.03em; } .in-peak .big span { font-size: 16px; font-weight: 700; }
+.in-meter { height: 14px; border-radius: 7px; background: var(--nb-paper-2, #111); overflow: hidden; border: 1.5px solid var(--nb-line, #333); }
+.in-meter i { display: block; height: 100%; background: var(--tonic-level, #D8FF54); transition: width 60ms linear; }
+.in-meter.warm i { background: var(--tonic-led-hot, #FFC24D); } .in-meter.hot i { background: var(--tonic-level-hot, #FF5A5A); }
+.in-tuner .note { font: 900 64px/1 var(--nb-font-family-display, inherit); letter-spacing: -.04em; } .in-tuner .note.in { color: var(--tonic-led-tonic, #D8FF54); }
+.in-tuner .hz { text-align: right; } .in-tuner .hz b { font: 900 30px/1 var(--nb-font-family-display, inherit); }
+.in-needle { position: relative; height: 34px; border-radius: 8px; background: var(--nb-paper-2, #111); border: 1.5px solid var(--nb-line, #333); overflow: hidden; }
+.in-needle .window { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: color-mix(in srgb, var(--tonic-led-tonic, #D8FF54) 25%, transparent); }
+.in-needle i { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--nb-ink, #fff); transition: left 80ms linear; }
+.in-needle .side { position: absolute; top: 50%; transform: translateY(-50%); font: 800 11px/1 var(--nb-font-family-base, inherit); letter-spacing: .06em; text-transform: uppercase; color: var(--nb-muted, inherit); }
+.in-needle .flat { left: 8px; } .in-needle .sharp { right: 8px; }
+.rta { width: 100%; height: 220px; display: block; }
