@@ -78,15 +78,24 @@ let t = await text();
 console.log('first analysis requests:', run.newRequests.join(', '));
 const topKey = await page.locator('.results .big').first().innerText();
 if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
-{ // Moshly radial dial: opens, shows the actions, a sub-menu swaps the fan, Escape closes it
+{ // Moshly radial dial: Analyse, Play, Report; Report opens a full-screen sheet with the slots on top; Escape closes both
   await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
   const top = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await page.getByRole('menuitem', { name: 'Look: more options' }).click(); await sleep(400);
+  await page.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
   const sub = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   await page.keyboard.press('Escape'); await sleep(400);
   const closed = (await page.locator('.radialDial').getAttribute('data-open')) === 'false';
-  if (top.includes('Analyse: more options') && top.includes('Export JSON') && sub.join() === 'Simplified,Complicated · Solo+' && closed) ok(`radial dial: ${top.length} actions, Look sub-menu, Escape closes`); else fail('radial dial: ' + JSON.stringify({ top, sub, closed }));
+  if (top.join() === 'Analyse: more options,Play selection,Report' && sub.join() === 'Selection,Whole file' && closed) ok('radial dial: Analyse (Selection, Whole file), Play selection, Report; Escape closes'); else fail('radial dial: ' + JSON.stringify({ top, sub, closed }));
+  await page.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
+  await page.getByRole('menuitem', { name: 'Report' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Report' });
+  await dlg.waitFor({ timeout: 5000 }).catch(() => {});
+  const chips = await dlg.getByRole('tab').allInnerTexts().catch(() => []);
+  const key = await dlg.locator('.keyhero .big').innerText().catch(() => '');
+  await page.keyboard.press('Escape'); await sleep(300);
+  if (chips.length >= 1 && /^A /.test(key) && !(await page.getByRole('dialog').count())) ok(`Report sheet: ${chips.length} chip(s), latest result (${key}), Escape closes`); else fail('Report sheet: ' + JSON.stringify({ chips, key }));
 }
+
 const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
 if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script (the Tonic Engine, no WASM)');
 if (run.newRequests.some((u) => /\.wasm$/.test(u))) fail('a WASM file was fetched: third-party code in the shipped path?'); else ok('no WASM anywhere: the analysis is our own TypeScript');
@@ -158,11 +167,33 @@ await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page
 const zoomLabel = await page.locator('text=/Zoom [0-9.]+×/').first().innerText();
 if (!/Zoom 1\.0×/.test(zoomLabel)) ok(`ctrl+wheel zoom works (${zoomLabel})`); else fail('ctrl+wheel did not zoom');
 await page.getByRole('button', { name: 'Fit' }).click();
-for (let i = 0; i < 2; i++) { await selectRegion(0.1 + i * 0.28, 0.25 + i * 0.28); await page.getByRole('button', { name: /^Save to slot/ }).click(); }
+// Slot 1 by tap (the accessible fallback), slot 2 by dragging the selection's label onto the free tile.
+await selectRegion(0.1, 0.25); await page.getByRole('button', { name: /^Save to slot/ }).click();
+await selectRegion(0.38, 0.53);
+{
+  const wb = await page.locator('canvas.wave').boundingBox(), tile = await page.locator('[data-slot-index="1"]').boundingBox();
+  await page.mouse.move(wb.x + wb.width * 0.38 + 30, wb.y + 14); await page.mouse.down();
+  await page.mouse.move(wb.x + wb.width * 0.38 + 30, wb.y + 120, { steps: 6 });
+  const ghost = await page.locator('.carry-ghost').count();
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2, { steps: 8 }); await page.mouse.up();
+  if (ghost === 1) ok('drag: the selection label picks the selection up (ghost shown)'); else fail('no carry ghost while dragging the label');
+}
 const slotText = await page.locator('.slots').innerText();
 if ((slotText.match(/Selection \d/g) ?? []).length === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
 if (await page.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok('Simplified: a 3rd selection is blocked (no free slot tile)'); else fail('3rd slot was allowed');
+{ // drag from inside the selection, straight down onto slot 1: it replaces slot 1 (a sideways drag would only move the selection)
+  await selectRegion(0.7, 0.8);
+  const wb = await page.locator('canvas.wave').boundingBox(), tile = await page.locator('[data-slot-index="0"]').boundingBox(), x = wb.x + wb.width * 0.75;
+  await page.mouse.move(x, wb.y + 100); await page.mouse.down(); await page.mouse.move(x, wb.y + 200, { steps: 6 });
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2, { steps: 8 }); await page.mouse.up();
+  const t1 = await page.locator('[data-slot-index="0"]').innerText();
+  if (/0:4[0-9]/.test(t1) && !(await page.locator('.carry-ghost').count())) ok('drag down from inside the selection onto a saved slot replaces it'); else fail('replace by drag: ' + t1.replace(/\s+/g, ' '));
+  await selectRegion(0.1, 0.25); // put slot 1 back for the checks below
+  const wb2 = await page.locator('canvas.wave').boundingBox(), x2 = wb2.x + wb2.width * 0.17;
+  await page.mouse.move(x2, wb2.y + 100); await page.mouse.down(); await page.mouse.move(x2, wb2.y + 200, { steps: 6 });
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2, { steps: 8 }); await page.mouse.up();
+}
 { await page.locator('canvas.wave').scrollIntoViewIfNeeded(); const wb = await page.locator('canvas.wave').boundingBox(); await page.mouse.dblclick(wb.x + wb.width * 0.17, wb.y + 120); }
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);

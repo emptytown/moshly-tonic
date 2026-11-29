@@ -37,6 +37,8 @@ interface Props {
   onSeek(t: number): void;
   /** Double tap / double click at time t. The parent decides: play the selection under it, or clear. */
   onDoubleTap(t: number): void;
+  /** Carrying the selection away (to drop it on a slot): starts on its label, or when a press inside it goes clearly down. */
+  onCarry?(phase: 'start' | 'move' | 'end', clientX: number, clientY: number): void;
   /** Simplified: the luminous envelope on its own. Complicated: the same, plus the spectrogram behind it and a grid. */
   look: Look;
   spectro: Spectrogram | null;
@@ -49,7 +51,7 @@ export function clampView(v: View, duration: number): View {
   return { start, end: start + span };
 }
 
-type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch';
+type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch' | 'carry';
 
 /** How far, in CSS pixels, a press may land from a selection edge and still grab it. A fingertip covers ~40 px, a mouse pointer 1. */
 export const gripRadius = (pointerType: string) => (pointerType === 'touch' ? 28 : pointerType === 'pen' ? 18 : 10);
@@ -71,7 +73,9 @@ export function pickGrip(x: number, x0: number, x1: number, pointerType: string)
   return 'create';
 }
 
-export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, look, spectro }: Props) {
+export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, onCarry, look, spectro }: Props) {
+  /** Where the selection's label chip was last drawn, canvas CSS px (it is the handle that carries the selection to a slot). */
+  const draftLabel = useRef<{ x0: number; x1: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const spectroCanvas = useMemo(() => {
     if (!spectro) return null;
@@ -163,6 +167,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     g.font = '600 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
     const label = (r: Region, color: string, text: string, fg: string) => {
       const tw = g.measureText(text).width + 20, lx = Math.max(0, Math.min(w - tw, x(r.start)));
+      if (r === draft) draftLabel.current = { x0: lx, x1: lx + tw };
       g.fillStyle = color; g.beginPath(); g.roundRect(lx, 3, tw, 22, 6); g.fill();
       // dark text on light label colours, white on dark ones (the draft is ink-coloured: black in the light mode)
       const [r0, g0, b0] = rgbOf(color); g.fillStyle = (0.2126 * r0 + 0.7152 * g0 + 0.0722 * b0) / 255 > 0.5 ? fg : '#ffffff'; g.fillText(text, lx + 10, 14.5);
@@ -190,7 +195,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
 
   /* ---- gestures: drag to select, drag handles, wheel / pinch to zoom, shift-wheel / two fingers to pan ---- */
-  const st = useRef({ mode: 'none' as Mode, anchor: 0, anchorX: 0, dead: 4, armed: false, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
+  const st = useRef({ mode: 'none' as Mode, anchor: 0, anchorX: 0, anchorY: 0, pressDraft: null as Region | null, dead: 4, armed: false, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
   const px2t = (clientX: number) => { const r = canvas.current!.getBoundingClientRect(); const v = latest.current.view; return v.start + ((clientX - r.left) / r.width) * (v.end - v.start); };
   const setDraft = (r: Region, anchor: 'start' | 'end') => onDraft(clampRegion(r, duration, anchor));
 
@@ -212,7 +217,10 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const d = latest.current.draft; s.moved = false;
     const grip = d ? pickGrip(e.clientX, toPx(d.start), toPx(d.end), e.pointerType) : 'create';
     if (grip === 'move') s.grabDx = t - d!.start;
-    s.mode = grip; s.anchor = t; s.anchorX = e.clientX; s.dead = createDeadZone(e.pointerType); s.armed = false;
+    s.mode = grip; s.anchor = t; s.anchorX = e.clientX; s.anchorY = e.clientY; s.pressDraft = d; s.dead = createDeadZone(e.pointerType); s.armed = false;
+    // A press on the selection's label picks the selection up (to drop it on a slot).
+    const lb = draftLabel.current, ly = e.clientY - r.top, lx = e.clientX - r.left;
+    if (d && onCarry && lb && ly >= 0 && ly <= 28 && lx >= lb.x0 && lx <= lb.x1) { s.mode = 'carry'; s.moved = true; onCarry('start', e.clientX, e.clientY); }
   };
   const move = (e: PointerEvent) => {
     const s = st.current; if (!s.pointers.has(e.pointerId)) return;
@@ -222,8 +230,14 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       const span = Math.max(MIN_SPAN, Math.min(duration, s.pinch.span * (s.pinch.dist / dist))); const frac = ((a.x + b.x) / 2 - r.left) / r.width;
       onView(clampView({ start: s.pinch.mid - frac * span, end: s.pinch.mid - frac * span + span }, duration)); return;
     }
+    if (s.mode === 'carry') { onCarry?.('move', e.clientX, e.clientY); return; }
     if (Math.abs(e.clientX - s.anchorX) > s.dead) s.moved = true;
     void prev;
+    // A press inside the selection that goes clearly down (towards the slots) carries the selection instead of moving it.
+    const dy = e.clientY - s.anchorY, dx = e.clientX - s.anchorX;
+    if (s.mode === 'move' && onCarry && s.pressDraft && Math.abs(dy) > 36 && Math.abs(dy) > 1.5 * Math.abs(dx)) {
+      onDraft(s.pressDraft); s.mode = 'carry'; s.moved = true; onCarry('start', e.clientX, e.clientY); return;
+    }
     const t = Math.max(0, Math.min(duration, px2t(e.clientX))); const d = latest.current.draft;
     // A new selection only once the finger has clearly travelled: until then the old selection stays untouched.
     if (s.mode === 'create' && !s.armed && Math.abs(e.clientX - s.anchorX) > s.dead) s.armed = true;
@@ -234,6 +248,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   };
   const up = (e: PointerEvent) => {
     const s = st.current; s.pointers.delete(e.pointerId);
+    if (s.mode === 'carry') { s.mode = 'none'; onCarry?.('end', e.clientX, e.clientY); return; }
     if (s.pointers.size === 0) {
       // A tap is a press that did not drag, on empty waveform or inside a selection (not on a handle).
       if ((s.mode === 'create' || s.mode === 'move') && !s.moved) {

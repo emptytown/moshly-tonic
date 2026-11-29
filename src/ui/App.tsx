@@ -12,6 +12,7 @@ import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { DialIcons, RadialDial, type RadialDialItem } from './RadialDial';
 import { Recorder } from './Recorder';
+import { ReportSheet } from './ReportSheet';
 import { Results, download } from './Results';
 import { Overview, Waveform, clampView, type View } from './Waveform';
 
@@ -56,6 +57,8 @@ export function App() {
   const [spectro, setSpectro] = useState<Spectrogram | null>(null);
   const [spectroBusy, setSpectroBusy] = useState(false);
   const [lockNote, setLockNote] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [carry, setCarry] = useState<{ x: number; y: number; target: number | null } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ctx = useRef<AudioContext | null>(null);
   const src = useRef<AudioBufferSourceNode | null>(null);
@@ -190,21 +193,40 @@ export function App() {
       ...(shown.length ? [{ id: 'all', label: `All slots (${shown.length})`, icon: DialIcons.all, color: 'var(--ring-3)', onClick: () => void analyseAll() }] : []),
       { id: 'whole', label: 'Whole file', icon: DialIcons.whole, color: 'var(--ring-4)', onClick: () => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file') },
     ];
-    const free = !editingId && shown.length < cap;
     return [
       { id: 'analyse', label: 'Analyse', icon: DialIcons.analyse, color: 'var(--ring-1)', children: analyseKids },
-      ...(draft && (free || editingId) ? [{ id: 'save', label: editingId ? 'Update slot' : 'Save to slot', icon: DialIcons.slot, color: 'var(--ring-2)', onClick: saveDraft }] : []),
       { id: 'play', label: playing ? 'Stop' : draft ? 'Play selection' : 'Play', icon: playing ? DialIcons.stop : DialIcons.play, color: 'var(--ring-3)', onClick: play },
-      { id: 'audio', label: 'Audio', icon: DialIcons.mic, color: 'var(--ring-red)', children: [
-        { id: 'rec', label: 'Record', icon: DialIcons.mic, color: 'var(--ring-red)', onClick: () => document.querySelector<HTMLButtonElement>('.sel-top .rec-start')?.click() },
-        { id: 'file', label: 'New file', icon: DialIcons.file, color: 'var(--ring-4)', onClick: () => input.current?.click() },
-      ] },
-      { id: 'look', label: 'Look', icon: DialIcons.look, color: 'var(--ring-5)', children: [
-        { id: 'simple', label: 'Simplified', icon: DialIcons.simple, color: look === 'simple' ? 'var(--ring-1)' : 'var(--ring-4)', onClick: () => chooseLook('simple') },
-        { id: 'complex', label: canUseComplicated(plan) ? 'Complicated' : 'Complicated · Solo+', icon: DialIcons.complex, color: look === 'complex' ? 'var(--ring-1)' : 'var(--ring-4)', onClick: () => chooseLook('complex') },
-      ] },
-      ...(entries.length ? [{ id: 'export', label: 'Export JSON', icon: DialIcons.export, color: 'var(--ring-2)', onClick: () => download(`${dec.name.replace(/\.[^.]+$/, '')}.tonic.json`, { schema: 'tonic.export/1', results: entries.map((e) => ({ label: e.label, ...e.result })) }) }] : []),
+      ...(entries.length ? [{ id: 'report', label: 'Report', icon: DialIcons.report, color: 'var(--ring-2)', onClick: () => setReportOpen(true) }] : []),
     ];
+  };
+
+  /** Carrying the selection to a slot: the tile under the finger (data-slot-index), and the drop. */
+  const slotUnder = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-slot-index]');
+    if (!el) return null;
+    const i = Number(el.dataset.slotIndex);
+    return i < shown.length || (i === shown.length && i < cap) ? i : null; // a saved slot (replace) or the next free one (add)
+  };
+  const onCarry = (phase: 'start' | 'move' | 'end', x: number, y: number) => {
+    if (!draft) return;
+    if (phase === 'start') {
+      navigator.vibrate?.(10); setCarry({ x, y, target: slotUnder(x, y) });
+      // on a phone the slots sit below the fold: bring them up while the finger holds the selection
+      document.querySelector('.tiles-slots')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    if (phase === 'move') {
+      const edge = 72; // near the top or bottom edge, keep scrolling towards it
+      if (y > window.innerHeight - edge) window.scrollBy(0, 14); else if (y < edge) window.scrollBy(0, -14);
+      setCarry({ x, y, target: slotUnder(x, y) }); return;
+    }
+    const i = slotUnder(x, y); setCarry(null);
+    if (i === null) return;
+    try {
+      if (i < shown.length) setSlots((all) => updateSlot(all, shown[i].id, draft));
+      else setSlots((all) => addSlot(all, draft, undefined, cap));
+      setDraft(null); setEditingId(null); navigator.vibrate?.(15);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
 
   return (
@@ -212,6 +234,12 @@ export function App() {
       <header class="top">
         <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
         <div class="right"><span class="pill"><i /> Nothing is uploaded</span></div>
+        {dec && (
+          <div class="seg look top-look" role="group" aria-label="Waveform look">
+            <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
+            <button aria-pressed={look === 'complex'} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `Part of the ${COMPLICATED_MIN_PLAN[0].toUpperCase() + COMPLICATED_MIN_PLAN.slice(1)} plan and above`}>Complicated{!canUseComplicated(plan) && <span class="lock">Solo+</span>}</button>
+          </div>
+        )}
       </header>
 
       <main>
@@ -240,14 +268,10 @@ export function App() {
                   <button class="btn sm" onClick={() => input.current?.click()}>New file</button>
                 </div>
               </div>
-              <div class="seg look" role="group" aria-label="Waveform look">
-                <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
-                <button aria-pressed={look === 'complex'} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `Part of the ${COMPLICATED_MIN_PLAN[0].toUpperCase() + COMPLICATED_MIN_PLAN.slice(1)} plan and above`}>Complicated{!canUseComplicated(plan) && <span class="lock">Solo+</span>}</button>
-              </div>
               {lockNote && <p class="notice" role="status">The Complicated look (the spectrum behind the waveform, 4 selections and the Explorer) is part of the Solo plan and above. <a href="https://moshly.io/pricing" target={shell.hubLinkTarget} rel="noopener">See plans</a></p>}
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
               <div class="wavecard">
-                <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} look={look} spectro={spectro} />
+                <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} look={look} spectro={spectro} />
                 <div class="ruler" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 4, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
                 <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
                 <div class="wave-actions">
@@ -258,7 +282,7 @@ export function App() {
                 </div>
                 <div class="wave-read muted"><span class="mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>{zoomLevel > 1.05 && <span>Zoom {zoomLevel.toFixed(1)}×</span>}</div>
               </div>
-              <p class="muted hint">{draft ? 'Drag the round handles to adjust · pinch to zoom' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
+              <p class="muted hint">{draft ? 'Drag the round handles to adjust · drag the selection down onto a slot to save it' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
 
               <div class="slots tiles-slots" style={{ '--n': cap }}>
                 {Array.from({ length: cap }, (_, i) => {
@@ -266,12 +290,12 @@ export function App() {
                   if (!s) {
                     const next = i === shown.length;
                     return next
-                      ? <button class="slot tile-btn save" key={i} disabled={!draft || !!editingId} onClick={saveDraft}><span class="plus" aria-hidden="true">+</span><b>Save to slot {i + 1}</b><span class="sub">{draft && !editingId ? `${fmtTime(draft.start)} – ${fmtTime(draft.end)}` : 'Select on the wave first'}</span></button>
-                      : <div class="slot tile-btn empty" key={i} aria-label={`Slot ${i + 1} is empty`}><b>Slot {i + 1}</b><span class="sub">empty</span></div>;
+                      ? <button class={`slot tile-btn save${carry?.target === i ? ' drop' : ''}`} key={i} data-slot-index={i} disabled={!draft || !!editingId} onClick={saveDraft} aria-label={`Save to slot ${i + 1}`}><span class="plus" aria-hidden="true">+</span><b>{draft && !editingId ? 'Drag the selection here' : `Slot ${i + 1}`}</b><span class="sub">{draft && !editingId ? `${fmtTime(draft.start)} – ${fmtTime(draft.end)}` : 'Select on the wave first'}</span></button>
+                      : <div class="slot tile-btn empty" key={i} data-slot-index={i} aria-label={`Slot ${i + 1} is empty`}><b>Slot {i + 1}</b><span class="sub">empty</span></div>;
                   }
                   const active = editingId === s.id;
                   return (
-                    <div class={`slot tile ${active ? 'active' : ''}`} key={s.id} style={{ '--c': `var(--tonic-slot-${(i % 4) + 1})` }}>
+                    <div class={`slot tile ${active ? 'active' : ''}${carry?.target === i ? ' drop' : ''}`} key={s.id} data-slot-index={i} style={{ '--c': `var(--tonic-slot-${(i % 4) + 1})` }}>
                       {!active && <button class="tile-main" onClick={() => editSlot(s)} aria-label={`Open ${s.name}`}><b><i class="dot" />{s.name}</b><span class="sub">{fmtTime(s.start)} – {fmtTime(s.end)}</span><span class="dur">{regionSeconds(s).toFixed(1)} s</span></button>}
                       {active && <>
                         <div class="tile-head"><b><i class="dot" />{s.name}</b><span class="sub">editing · {regionSeconds(draft ?? s).toFixed(1)} s</span></div>
@@ -311,7 +335,10 @@ export function App() {
         )}
       </main>
       <footer>Tonic · the Tonic Engine, on your device · A Moshly app</footer>
-      {dec && !busy && <RadialDial label="Tonic actions" items={dialItems()} />}
+      {dec && !busy && !reportOpen && !carry && <RadialDial label="Tonic actions" items={dialItems()} />}
+      {reportOpen && dec && <ReportSheet entries={entries} slots={shown} tab={tab} setTab={setTab} analyse={analyse} complex={look === 'complex'} onClose={() => setReportOpen(false)}
+        busy={busy && { label: busy.label, text: STAGES[busy.stage], percent: Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100) }} />}
+      {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
     </div>
   );
 }
