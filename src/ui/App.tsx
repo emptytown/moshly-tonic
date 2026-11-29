@@ -117,12 +117,12 @@ export function App() {
     if (playing) { stop(); return; }
     playRange(draft ? draft.start : playhead >= dec.duration - 0.05 ? 0 : playhead, draft ? draft.end : dec.duration);
   }
-  /** Double tap: play the selection under the finger (draft first, then saved ones); on empty waveform, clear the draft. */
+  /** Double tap: play the selection under the finger (draft first, then saved ones). It never clears a selection: that was too easy by accident. */
   function doubleTap(t: number) {
     if (!dec) return;
     const hit: Region | undefined = draft && t >= draft.start && t <= draft.end ? draft : slots.find((s) => t >= s.start && t <= s.end);
     if (hit) { if (playing) stop(); else playRange(hit.start, hit.end); }
-    else { stop(); setDraft(null); setEditingId(null); }
+    else stop();
   }
 
   async function analyse(region: Region, label: string) {

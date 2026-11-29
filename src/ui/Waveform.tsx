@@ -36,6 +36,26 @@ export function clampView(v: View, duration: number): View {
 
 type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch';
 
+/** How far, in CSS pixels, a press may land from a selection edge and still grab it. A fingertip covers ~40 px, a mouse pointer 1. */
+export const gripRadius = (pointerType: string) => (pointerType === 'touch' ? 28 : pointerType === 'pen' ? 18 : 10);
+/** Movement, in CSS pixels, before a press outside the selection starts a new one (so a shaky tap never replaces the selection). */
+export const createDeadZone = (pointerType: string) => (pointerType === 'touch' ? 12 : 4);
+
+/**
+ * What a press at x does to the current selection [x0, x1] (all in pixels): grab the nearer edge when within the grip radius,
+ * move the selection when inside it, and also grab the nearer edge when the press is just outside it (up to twice the radius),
+ * because missing a thin handle by a few pixels must not throw the selection away. Only a press clearly away from the selection
+ * starts a new one.
+ */
+export function pickGrip(x: number, x0: number, x1: number, pointerType: string): 'start' | 'end' | 'move' | 'create' {
+  const r = gripRadius(pointerType), ds = Math.abs(x - x0), de = Math.abs(x - x1);
+  const nearer: 'start' | 'end' = ds < de || (ds === de && x < (x0 + x1) / 2) ? 'start' : 'end';
+  if (Math.min(ds, de) <= r) return nearer;
+  if (x > x0 && x < x1) return 'move';
+  if (Math.min(ds, de) <= 2 * r) return nearer;
+  return 'create';
+}
+
 export function Waveform({ audio, slots, draft, editingId, playhead, view, onView, onDraft, onSeek, onDoubleTap, look, spectro }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const spectroCanvas = useMemo(() => {
@@ -145,7 +165,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       const vg2 = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg2.addColorStop(0, c + '3a'); vg2.addColorStop(1, c + '10');
       g.fillStyle = vg2; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.save(); g.shadowColor = c; g.shadowBlur = 10; g.strokeStyle = c; g.lineWidth = 1.5; g.strokeRect(x0, bodyY + 1, x1 - x0, bodyH - 2); g.restore();
-      for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 0.75, mid - 10, 1.5, 20); }
+      for (const hx of [x0, x1]) { g.save(); g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); g.roundRect(hx - 3, bodyY + 4, 6, bodyH - 8, 3); g.fill(); g.restore(); g.fillStyle = c; g.beginPath(); g.arc(hx, mid, 9, 0, Math.PI * 2); g.fill(); g.fillStyle = '#0E0F14b3'; g.fillRect(hx - 0.75, mid - 5, 1.5, 10); }
       label(draft, c, `${fmtTime(draft.start)} – ${fmtTime(draft.end)}${complex ? ` · ${regionSeconds(draft).toFixed(1)} s` : ''}`, '#0E0F14');
     }
     if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = 'rgba(230,231,235,0.9)'; g.shadowBlur = 8; g.fillStyle = '#F2F3F7'; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
@@ -154,7 +174,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
 
   /* ---- gestures: drag to select, drag handles, wheel / pinch to zoom, shift-wheel / two fingers to pan ---- */
-  const st = useRef({ mode: 'none' as Mode, anchor: 0, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
+  const st = useRef({ mode: 'none' as Mode, anchor: 0, anchorX: 0, dead: 4, armed: false, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
   const px2t = (clientX: number) => { const r = canvas.current!.getBoundingClientRect(); const v = latest.current.view; return v.start + ((clientX - r.left) / r.width) * (v.end - v.start); };
   const setDraft = (r: Region, anchor: 'start' | 'end') => onDraft(clampRegion(r, duration, anchor));
 
@@ -171,12 +191,12 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       s.mode = 'pinch'; s.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, span: v.end - v.start, mid: px2t((a.x + b.x) / 2) }; return;
     }
     if (s.pointers.size > 2) return;
-    const t = px2t(e.clientX), pxs = canvas.current!.clientWidth / (latest.current.view.end - latest.current.view.start);
+    const t = px2t(e.clientX), r = canvas.current!.getBoundingClientRect(), v = latest.current.view;
+    const toPx = (tt: number) => r.left + ((tt - v.start) / (v.end - v.start)) * r.width;
     const d = latest.current.draft; s.moved = false;
-    if (d && Math.abs(t - d.start) * pxs < 9) s.mode = 'start';
-    else if (d && Math.abs(t - d.end) * pxs < 9) s.mode = 'end';
-    else if (d && t > d.start && t < d.end) { s.mode = 'move'; s.grabDx = t - d.start; }
-    else { s.mode = 'create'; s.anchor = t; }
+    const grip = d ? pickGrip(e.clientX, toPx(d.start), toPx(d.end), e.pointerType) : 'create';
+    if (grip === 'move') s.grabDx = t - d!.start;
+    s.mode = grip; s.anchor = t; s.anchorX = e.clientX; s.dead = createDeadZone(e.pointerType); s.armed = false;
   };
   const move = (e: PointerEvent) => {
     const s = st.current; if (!s.pointers.has(e.pointerId)) return;
@@ -186,9 +206,12 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       const span = Math.max(MIN_SPAN, Math.min(duration, s.pinch.span * (s.pinch.dist / dist))); const frac = ((a.x + b.x) / 2 - r.left) / r.width;
       onView(clampView({ start: s.pinch.mid - frac * span, end: s.pinch.mid - frac * span + span }, duration)); return;
     }
-    if (Math.abs(e.clientX - prev.x) > 0) s.moved = true;
+    if (Math.abs(e.clientX - s.anchorX) > s.dead) s.moved = true;
+    void prev;
     const t = Math.max(0, Math.min(duration, px2t(e.clientX))); const d = latest.current.draft;
-    if (s.mode === 'create' && Math.abs(t - s.anchor) > 0.05) setDraft({ start: Math.min(s.anchor, t), end: Math.max(s.anchor, t) }, t >= s.anchor ? 'end' : 'start');
+    // A new selection only once the finger has clearly travelled: until then the old selection stays untouched.
+    if (s.mode === 'create' && !s.armed && Math.abs(e.clientX - s.anchorX) > s.dead) s.armed = true;
+    if (s.mode === 'create' && s.armed) setDraft({ start: Math.min(s.anchor, t), end: Math.max(s.anchor, t) }, t >= s.anchor ? 'end' : 'start');
     else if (s.mode === 'start' && d) setDraft({ start: t, end: d.end }, 'start');
     else if (s.mode === 'end' && d) setDraft({ start: d.start, end: t }, 'end');
     else if (s.mode === 'move' && d) { const len = d.end - d.start; const a = Math.max(0, Math.min(duration - len, t - s.grabDx)); onDraft({ start: a, end: a + len }); }
@@ -242,7 +265,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   return (
     <canvas
       ref={canvas} class="wave" tabIndex={0} role="application"
-      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it, double-tap elsewhere to clear. Escape clears.`}
+      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it. Escape clears.`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={key}
     />

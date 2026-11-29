@@ -79,7 +79,7 @@ if (await page.locator('section.teaser').count() === 1 && await page.locator('se
 if (run.newRequests.length) fail('second analysis made requests: ' + run.newRequests.join(', ')); else ok('second analysis: 0 network requests');
 if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
 
-/* ---- 2b. double tap plays the selection; double tap elsewhere clears it ---- */
+/* ---- 2b. double tap plays the selection; double tap elsewhere never clears it ---- */
 await page.locator('canvas.wave').focus(); await page.keyboard.press('Escape');
 await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('Escape clears the draft'), () => fail('Escape did not clear the draft'));
 await selectRegion(0.3, 0.6);
@@ -89,7 +89,18 @@ await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(()
 await page.mouse.dblclick(wbox.x + wbox.width * 0.45, wbox.y + 120);
 await page.waitForSelector('button[aria-label=Play]', { timeout: 5000 }).then(() => ok('double tap again stops playback'), () => fail('playback did not stop'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.9, wbox.y + 120);
-await page.getByText('No selection yet').waitFor({ timeout: 5000 }).then(() => ok('double tap outside any selection clears the draft'), () => fail('draft was not cleared'));
+await sleep(300);
+if (await page.getByText('No selection yet').count()) fail('double tap outside cleared the selection'); else ok('double tap outside keeps the selection (no accidental loss)');
+/* the selector forgives: missing the end handle by a few pixels still moves the end, and a shaky tap never replaces the selection */
+const selText = async () => (await page.locator('.audio .muted').filter({ hasText: /Selection/ }).first().innerText()).match(/(\d+:\d+(?:\.\d)?) – (\d+:\d+(?:\.\d)?)/)?.slice(1, 3) ?? [];
+const [s0] = await selText();
+await page.mouse.move(wbox.x + wbox.width * 0.6 + 15, wbox.y + 120); await page.mouse.down();
+await page.mouse.move(wbox.x + wbox.width * 0.7, wbox.y + 120, { steps: 6 }); await page.mouse.up();
+const [s1, e1] = await selText();
+if (s1 === s0 && e1 && e1 !== s0) ok(`dragging just outside the end handle moves the end and keeps the start (${s1} – ${e1})`); else fail(`end-handle drag lost the start: ${s0} -> ${s1} – ${e1}`);
+await page.mouse.move(wbox.x + wbox.width * 0.05, wbox.y + 120); await page.mouse.down(); await page.mouse.move(wbox.x + wbox.width * 0.05 + 2, wbox.y + 121); await page.mouse.up();
+const [s2, e2] = await selText();
+if (s2 === s1 && e2 === e1) ok('a shaky tap away from the selection does not replace it'); else fail(`a tiny drag replaced the selection: ${s2} – ${e2}`);
 
 /* ---- 2c. Simplified / Complicated: the paid look is locked on the free plan and unlocks with ?plan=solo (dev and preview hosts only) ---- */
 await page.getByRole('button', { name: /^Complicated/ }).click();
