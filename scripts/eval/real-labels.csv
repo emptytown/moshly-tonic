@@ -34,3 +34,5 @@ marley-uprising.wav,Bob Marley and The Wailers - Could You Be Loved,B minor,Bm D
 blur-tender.wav,Blur - Tender,A major,A E G D C C#m,0,78
 # Thurston Moore - Honest James (Trees Outside the Academy, 2007), 3:39 clip. NOT VERIFIED: the user's sources disagree (Chordify says G minor in one analysis, Eb major in another), 143 BPM, chords Eb Gm Ebmaj7 Abmaj7. Kept out of scoring until a source settles it. Our engine (own, every minute): Eb major 77-91 % sure, 142-144 BPM, chords Eb Gm Ab; the Ab (not A) is diatonic to Eb major and would be the flat second of G (phrygian) rather than G natural minor.
 # thurston-honest-james.wav,Thurston Moore - Honest James,Eb major,Eb Gm Ab,0,143
+# Leonard Cohen - Hallelujah (Various Positions, 1984), the first 1:46 of the user's clip. Truth given by the user from a compiled analysis citing SongData, GTR Institute, Hooktheory, a PowerTab transcription, Tunebat and others: C major, 12/8, felt pulse 56-57 BPM (eighth-note count 168-171), chords C Am F G Em E7 (E7 secondary dominant of Am). BPM column holds the felt 56.5; the engine counts the eighths (x3).
+cohen-hallelujah.wav,Leonard Cohen - Hallelujah,C major,C Am F G Em E,0,56.5

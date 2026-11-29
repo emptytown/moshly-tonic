@@ -22,7 +22,7 @@ const idName = (id: string) => NOTE_NAMES[parseInt(id)] + (id.endsWith('m') ? 'm
 const E = await nodeEssentia();
 const rows = fs.readFileSync(labels, 'utf8').split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.split(',').map((x) => x.trim()));
 if (rows[0]?.[0] === 'file') rows.shift();
-const sums: Record<string, { n: number; key: number; fam: number; mirex: number; rec: number; prec: number; cn: number; bn: number; bok: number }> = { essentia: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 }, own: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 } };
+const sums: Record<string, { n: number; key: number; fam: number; mirex: number; rec: number; prec: number; cn: number; bn: number; bok: number; bmet?: number }> = { essentia: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 }, own: { n: 0, key: 0, fam: 0, mirex: 0, rec: 0, prec: 0, cn: 0, bn: 0, bok: 0 } };
 
 for (const [file, title, keyText, chordText, start, bpmText] of rows) {
   const full = path.join(root, file);
@@ -64,9 +64,9 @@ for (const [file, title, keyText, chordText, start, bpmText] of rows) {
     if (truthKey) { s.n++; s.key += +keyOk!; s.fam += +r.key.family.keys.includes(label(truthKey)); s.mirex += mirexScore(truthKey, guess); }
     if (truthChords.size) { s.rec += rec; s.prec += prec; s.cn++; }
     let bpmNote = `BPM ${r.tempo.bpm?.toFixed(1) ?? '-'} (${Math.round(100 * r.tempo.confidence)}%)`;
-    if (truthBpm && r.tempo.bpm) { const ratio = r.tempo.bpm / truthBpm; const err = Math.abs(ratio - 1) * 100; const oct = [0.5, 2].some((m) => Math.abs(ratio / m - 1) < 0.03); bpmNote += err < 2 ? `  = ${truthBpm} OK (${err.toFixed(1)}% off)` : oct ? `  half/double of ${truthBpm}` : `  WRONG vs ${truthBpm} (${err.toFixed(0)}% off)`; s.bn++; s.bok += +(err < 2); }
+    if (truthBpm && r.tempo.bpm) { const ratio = r.tempo.bpm / truthBpm; const err = Math.abs(ratio - 1) * 100; const level = [0.5, 2, 3, 1 / 3].find((m) => Math.abs(ratio / m - 1) < 0.02); bpmNote += err < 2 ? `  = ${truthBpm} OK (${err.toFixed(1)}% off)` : level ? `  = ${truthBpm} x ${level < 1 ? '1/' + Math.round(1 / level) : level} (another metrical level)` : `  WRONG vs ${truthBpm} (${err.toFixed(0)}% off)`; s.bn++; s.bok += +(err < 2); s.bmet = (s.bmet ?? 0) + +(err < 2 || !!level); }
     console.log(`  ${chroma.padEnd(8)} key ${label(guess).padEnd(10)} ${keyOk === null ? '' : keyOk ? 'OK   ' : 'WRONG'} (first 40 s: ${label(firstGuess)} ${Math.round(100 * r.key.confidence)}% sure, notes ${Math.round(100 * r.key.family.confidence)}%)${truthChords.size ? `   chords: recall ${(100 * rec).toFixed(0)}%  precision ${(100 * prec).toFixed(0)}%  missed [${missed.map(idName).join(' ')}] extra [${extra.map(idName).join(' ')}]` : `   chords found: ${[...found].map(idName).join(' ')}`}   ${bpmNote}   [${totalSec.toFixed(0)} s analysed]`);
   }
 }
 console.log('\nSummary (chord vocabulary = chords holding at least ' + (100 * minShare).toFixed(0) + '% of the time):');
-for (const [k, s] of Object.entries(sums)) console.log(`  ${k.padEnd(8)} key exact ${s.key}/${s.n} (MIREX ${s.n ? (100 * s.mirex / s.n).toFixed(0) : '-'}%)   chords: recall ${s.cn ? (100 * s.rec / s.cn).toFixed(0) : '-'}% precision ${s.cn ? (100 * s.prec / s.cn).toFixed(0) : '-'}% (${s.cn} songs)   BPM within 2%: ${s.bok}/${s.bn}`);
+for (const [k, s] of Object.entries(sums)) console.log(`  ${k.padEnd(8)} key exact ${s.key}/${s.n} (MIREX ${s.n ? (100 * s.mirex / s.n).toFixed(0) : '-'}%)   chords: recall ${s.cn ? (100 * s.rec / s.cn).toFixed(0) : '-'}% precision ${s.cn ? (100 * s.prec / s.cn).toFixed(0) : '-'}% (${s.cn} songs)   BPM within 2%: ${s.bok}/${s.bn}, any metrical level (x1/3..x3): ${s.bmet ?? 0}/${s.bn}`);

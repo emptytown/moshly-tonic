@@ -37,4 +37,7 @@ export const CONFORMAL_Q = { hpcp: 0.189, own: 0.050 };
  * the own engine. A single quantile under-covered when the top key is major (86 % on a fresh corpus) and over-covered when it is
  * minor; per mode: 95 % and 100 %, with single-key sets for a minor top.
  */
-export const CONFORMAL_Q_BY_MODE = { own: { major: 0.078, minor: 0.0 } };
+export const CONFORMAL_Q_BY_MODE = { own: { major: 0.078, minor: 0.05 } };
+// The fitted minor quantile was 0: on the synthetic corpus a minor top key was never wrong. Real music disagrees (Hallelujah's
+// C-Am verse reads A minor at 56 % vs C major 44 %, and a 0 quantile left C major out of the set), so a per-mode quantile is
+// never allowed below the single, all-mode one (0.050): Mondrian sets may widen for a mode, not shrink below the pooled level.
