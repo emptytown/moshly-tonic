@@ -1,0 +1,39 @@
+/* Legacy Purple (the v2.5 look, default): the data colours and the --nb-* names that the newer parts (sheets, popup,
+   input, history, drag ghost) read, mapped to the Moshly purple tokens. Neo Brut (.skin-brutal) overrides all of this. */
+:root:not(.skin-brutal) {
+  --tonic-slot-1: #6B5CFF; --tonic-slot-2: #C026D3; --tonic-slot-3: #00E5FF; --tonic-slot-4: #FBBF24;
+  --tonic-on: #0E0F14; --tonic-draft: #E6E7EB; --tonic-wave-bg: #0F1019; --tonic-wave-low: #7C6DFF; --tonic-wave-mid: #C026D3; --tonic-wave-high: #00E5FF;
+  --tonic-led-tonic: #00E5FF; --tonic-led-in: #6B5CFF; --tonic-led-hot: #00E5FF; --tonic-level: #4ADE80; --tonic-level-hot: #F87171; --tonic-rec: #F87171;
+  --nb-paper: #0E0F14; --nb-paper-2: #141624; --nb-card: #1B1E2E; --nb-ink: #E6E7EB; --nb-muted: #A4A7B5; --nb-line: #24273A; --nb-line-strong: #2D3048;
+  --nb-lime: #6B5CFF; --nb-lime-hover: #7C6DFF; --nb-purple: #C026D3; --nb-red: #F87171; --nb-on: #FFFFFF; --nb-focus: #7C6DFF;
+  --nb-border-width: 1px; --nb-radius-control: 12px; --nb-radius-block: 20px; --nb-shadow-sm: none; --nb-shadow-md: 0 12px 32px rgba(0, 0, 0, .35); --nb-shadow-elevate: none;
+  --nb-font-family-base: Inter, system-ui, sans-serif; --nb-font-family-display: Inter, system-ui, sans-serif;
+  --nb-font-weight-label: 600; --nb-font-weight-display: 700; --nb-font-weight-strong: 600;
+}
+/* the purple look draws soft, not hard-edged: no ink outlines or offset shadows on the floating controls */
+:root:not(.skin-brutal) :is(.sheet-close, .carry-ghost, .report-chip.on, .history-row small.kept, .radialDialItem, .radialDialFab) { border-color: transparent; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+:root:not(.skin-brutal) .sheet-close { color: #fff; }
+:root:not(.skin-brutal) .carry-ghost { background: #6B5CFF; color: #fff; }
+:root:not(.skin-brutal) .slot.drop, :root:not(.skin-brutal) .tile-btn.save.drop { outline-color: #7C6DFF; }
+:root:not(.skin-brutal) .paid-actions a.btn.primary { color: #fff; }
+:root:not(.skin-brutal) .in-tuner .note.in { color: #4ADE80; }
+
+/* Results, Simplified: the paid cards show their shape but blur their content; a tap explains (free) or opens Complicated */
+.locked-card { position: relative; cursor: pointer; }
+.locked-card .blurred { pointer-events: none; user-select: none; }
+.locked-card .blurred > .card > :not(:first-child) { filter: blur(5px); opacity: .65; } /* the title stays readable */
+.locked-card:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+.more-look { width: 100%; min-height: 56px; font-size: 17px; border-radius: 16px; }
+/* Results tabs as a segmented control (A · B · Whole file) */
+.res-tabs { display: flex; padding: 4px; gap: 4px; border-radius: 14px; background: var(--color-bg-secondary); border: 1px solid var(--color-border-subtle); overflow-x: auto; }
+.res-tabs button { flex: 1 1 0; min-width: max-content; padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: var(--color-text-secondary); font-weight: 600; font-size: 14px; }
+.res-tabs button[aria-selected=true] { background: var(--color-bg-surface); color: var(--color-text-primary); }
+/* Explorer: collapsible sections */
+details.collapse > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+details.collapse > summary::-webkit-details-marker { display: none; }
+details.collapse > summary::after { content: '▾'; color: var(--color-text-tertiary); transition: transform .2s; }
+details.collapse:not([open]) > summary::after { transform: rotate(-90deg); }
+details.collapse[open] > summary { margin-bottom: 10px; }
+.complex-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* result tiles (BPM, loudness...) carry no slot colour: plain surface cards, as in v2.5 */
+:root:not(.skin-brutal) .tiles .tile { background: var(--color-bg-surface); border-color: transparent; }

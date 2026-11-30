@@ -12,14 +12,12 @@ import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
 import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
-import { DialIcons, RadialDial, type RadialDialItem } from './RadialDial';
 import { Recorder } from './Recorder';
-import { ReportSheet } from './ReportSheet';
 import { HistorySheet } from './HistorySheet';
 import { InputScreen } from './InputScreen';
 import { PaidPopup, type PaidFeature } from './PaidPopup';
 import { listScans, loadScan, openIndexedDb, saveScan, type HistoryDb, type Scan } from '../state/history';
-import { Results, download } from './Results';
+import { Results } from './Results';
 import { Overview, Waveform, clampView, type View } from './Waveform';
 
 /** Browshly (moshly.io/app?app=tonic): see src/lib/moshlyShell.ts. Outside the frame everything below does nothing. */
@@ -75,7 +73,6 @@ export function App() {
   const srcBlob = useRef<Blob | null>(null);
   const scanId = useRef<string | null>(null);
   const audioStored = useRef(false);
-  const [reportOpen, setReportOpen] = useState(false);
   /** Chroma of the whole file, computed once after loading: every selection's viability is read from it. */
   const [feats, setFeats] = useState<ChromaFeatures | null>(null);
   const [draftViability, setDraftViability] = useState<number | null>(null);
@@ -161,7 +158,6 @@ export function App() {
       setEntries(from ? from.entries : []); setTab(from ? Math.max(0, from.entries.length - 1) : 0); setPlayhead(0); setView({ start: 0, end: d.duration });
       srcBlob.current = blob; scanId.current = from ? from.id : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; audioStored.current = !!from;
       setReportNotice(null);
-      if (from && from.entries.length) setReportOpen(true);
     } catch (e) { if (mine === ingestId.current) setError(e instanceof Error ? e.message : String(e)); }
     finally { if (mine === ingestId.current) setDecoding(false); }
   }
@@ -244,18 +240,10 @@ export function App() {
     }
   }, [entries.length]);
 
-  /** Analysing from the menu is the report: open it on that region's result, analysing first when there is none. */
-  const analyseToReport = (region: Region, label: string) => {
-    setReportNotice(null); setReportOpen(true);
-    const i = entries.findIndex((e) => e.label === label);
-    if (i >= 0 && entries[i].region.start === region.start && entries[i].region.end === region.end) setTab(i);
-    else void analyse(region, label);
-  };
   /** Back to the start screen; the scan stays in the history (RECOVER brings it back). */
   const resetAll = () => {
     stop(); epoch.current++; cancelAnalysis(); setBusy(null);
-    setDec(null); setSpectro(null); setSlots([]); setDraft(null); setEditingId(null); setEntries([]); setTab(0);
-    setReportOpen(false); setReportNotice(null); scanId.current = null; srcBlob.current = null; setError(null);
+    setDec(null); setSpectro(null); setSlots([]); setDraft(null); setEditingId(null); setEntries([]); setTab(0); setReportNotice(null); scanId.current = null; srcBlob.current = null; setError(null);
   };
   /** A saved scan back on screen: with its audio when the browser kept it, else its results with a note. */
   const recover = async (s: Scan) => {
@@ -267,36 +255,9 @@ export function App() {
     resetAll(); scanId.current = null;
     setSlots(got.scan.slots); setEntries(got.scan.entries); setTab(Math.max(0, got.scan.entries.length - 1));
     setReportNotice('Your browser removed the audio of this scan to free space. The results are here; load the file again to listen and select.');
-    setReportOpen(true);
   };
   const others = scans.filter((x) => x.id !== scanId.current);
-  const recoverItem = (): RadialDialItem[] => others.length ? [{ id: 'recover', label: 'Recover', icon: DialIcons.recover, color: 'var(--ring-2)', children: [
-    { id: 'last', label: 'Last scan', icon: DialIcons.last, color: 'var(--ring-1)', onClick: () => void recover(others[0]) },
-    ...(others.length > 1 ? [{ id: 'before', label: 'Before that', icon: DialIcons.history, color: 'var(--ring-4)', onClick: () => setHistoryOpen(true) }] : []),
-  ] }] : [];
 
-  /** The Moshly radial dial: PLAY, ANALYSE (slots, active selection, live input), SOURCE (upload, record, reset, recover). */
-  const dialItems = (): RadialDialItem[] => {
-    const source: RadialDialItem = { id: 'source', label: 'Source', icon: DialIcons.source, color: 'var(--ring-4)', children: [
-      { id: 'upload', label: 'Upload', icon: DialIcons.upload, color: 'var(--ring-4)', onClick: () => input.current?.click() },
-      { id: 'record', label: 'Record', icon: DialIcons.mic, color: 'var(--ring-red)', onClick: () => document.querySelector<HTMLButtonElement>(dec ? '.sel-top .rec-start' : '.rec-big')?.click() },
-      ...(dec ? [{ id: 'reset', label: 'Reset', icon: DialIcons.reset, color: 'var(--ring-5)', onClick: resetAll }] : []),
-      ...recoverItem(),
-    ] };
-    if (!dec) return [source];
-    const draftLabel = editingId ? slots.find((x) => x.id === editingId)?.name ?? 'Selection' : 'Selection';
-    const locked = !canUseComplicated(plan);
-    const analyseKids: RadialDialItem[] = [
-      ...(shown.length ? [{ id: 'slots', label: 'Slots', icon: DialIcons.slots, color: 'var(--ring-3)', children: shown.map((x, i) => ({ id: x.id, label: x.name, icon: DialIcons.slot, color: `var(--tonic-slot-${(i % 4) + 1})`, onClick: () => analyseToReport(x, x.name) })) }] : []),
-      ...(draft ? [{ id: 'sel', label: 'Active sel', icon: DialIcons.selection, color: 'var(--ring-1)', onClick: () => analyseToReport(draft, draftLabel) }] : []),
-      { id: 'input', label: 'Input', icon: DialIcons.input, color: 'var(--ring-2)', locked, onClick: () => (locked ? setPaid('input') : setInputOpen(true)) },
-    ];
-    return [
-      { id: 'play', label: playing ? 'Stop' : draft ? 'Play selection' : 'Play', icon: playing ? DialIcons.stop : DialIcons.play, color: 'var(--ring-3)', onClick: play },
-      { id: 'analyse', label: 'Analyse', icon: DialIcons.analyse, color: 'var(--ring-1)', children: analyseKids },
-      source,
-    ];
-  };
 
   /** Carrying the selection to a slot: the tile under the finger (data-slot-index), and the drop. */
   const slotUnder = (x: number, y: number): number | null => {
@@ -332,12 +293,6 @@ export function App() {
       <header class="top">
         <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
         <div class="right"><span class="pill"><i /> Nothing is uploaded</span></div>
-        {dec && (
-          <div class="seg look top-look" role="group" aria-label="Waveform look">
-            <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
-            <button aria-pressed={look === 'complex'} class={canUseComplicated(plan) ? '' : 'locked'} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `A paid feature (${COMPLICATED_MIN_PLAN} plan and above)`}>Complicated</button>
-          </div>
-        )}
       </header>
 
       <main>
@@ -351,6 +306,7 @@ export function App() {
               <div class="or" aria-hidden="true"><span>or</span></div>
               <button class="btn block" onClick={() => input.current?.click()} disabled={decoding}>{decoding ? 'Decoding…' : 'Choose an audio file'}</button>
               <p class="muted formats">WAV · MP3 · FLAC · OGG · up to 25 MB · {MAX_ANALYSIS_SECONDS} s per analysis · or drop a file anywhere</p>
+              {look === 'complex' && others.length > 0 && <button class="btn block" onClick={() => setHistoryOpen(true)}>Recover a scan</button>}
             </>}
           </section>
         )}
@@ -366,6 +322,16 @@ export function App() {
                   <button class="btn sm" onClick={() => input.current?.click()}>New file</button>
                 </div>
               </div>
+              <div class="seg look" role="group" aria-label="Waveform look">
+            <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
+            <button aria-pressed={look === 'complex'} class={canUseComplicated(plan) ? '' : 'locked'} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `A paid feature (${COMPLICATED_MIN_PLAN} plan and above)`}>Complicated</button>
+          </div>
+              {look === 'complex' && (
+                <div class="complex-tools">
+                  <button class="btn big-btn" onClick={() => setInputOpen(true)}>Input · live</button>
+                  <button class="btn big-btn" disabled={others.length === 0} onClick={() => setHistoryOpen(true)}>Recover a scan</button>
+                </div>
+              )}
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
               <div class="wavecard">
                 <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} viability={{ draft: draftViability, slots: slotViability }} look={look} spectro={spectro} />
@@ -418,25 +384,23 @@ export function App() {
               {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span><button class="btn sm" onClick={cancel}>Cancel</button></div>}
             </section>
 
-            {entries.length > 0 && (
-              <>
-                <div class="tabs" role="tablist">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} class={i === tab ? 'on' : ''} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}
-                  {entries.length > 1 && <button class="btn sm" onClick={() => download(`${dec.name.replace(/\.[^.]+$/, '')}.tonic.json`, { schema: 'tonic.export/1', results: entries.map((e) => ({ label: e.label, ...e.result })) })}>Export all JSON</button>}</div>
-                <Results label={entries[tab].label} r={entries[tab].result} />
-                {look === 'complex'
-                  ? <Explorer r={entries[tab].result} />
-                  : <section class="card teaser"><div><h3>EXPLORER</h3><p class="muted">Choose a mood and get the notes of the scale, chords, progressions you can hear, tempo and delay ideas, and 4 saved selections instead of 2.</p></div><button class={`btn${canUseComplicated(plan) ? '' : ' locked'}`} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')}>Try the Complicated look</button></section>}
-              </>
-            )}
+          </>
+        )}
+
+        {entries.length > 0 && entries[tab] && (
+          <>
+            {reportNotice && <p class="notice" role="status">{reportNotice}</p>}
+            <Results label={entries[tab].label} r={entries[tab].result} simple={look !== 'complex'} onLocked={() => chooseLook('complex')}
+              tabs={entries.length > 1 ? <div class="res-tabs" role="tablist" aria-label="Results">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}</div> : null} />
+            {look === 'complex' && <Explorer r={entries[tab].result} />}
+            <button class={`btn primary more-look${look !== 'complex' && !canUseComplicated(plan) ? ' locked' : ''}`} aria-disabled={look !== 'complex' && !canUseComplicated(plan) || undefined}
+              onClick={() => chooseLook(look === 'complex' ? 'simple' : 'complex')}>{look === 'complex' ? '▸ More Simplified' : '▸ More Complication'}</button>
           </>
         )}
       </main>
       <footer>Tonic · the Tonic Engine, on your device · A Moshly app</footer>
-      {!busy && !reportOpen && !carry && !inputOpen && !historyOpen && !recLive && !decoding && (dec || others.length > 0) && <RadialDial label="Tonic actions" items={dialItems()} />}
-      {reportOpen && (dec || entries.length > 0) && <ReportSheet entries={entries} slots={dec ? shown : slots} tab={tab} setTab={setTab} analyse={analyse} complex={look === 'complex'} notice={reportNotice} onClose={() => setReportOpen(false)}
-        busy={busy && { label: busy.label, text: STAGES[busy.stage], percent: Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100) }} />}
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
-      {historyOpen && <HistorySheet scans={others.slice(1)} audioKept={audioKept} onPick={(x) => void recover(x)} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={(x) => void recover(x)} onClose={() => setHistoryOpen(false)} />}
       {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} onClose={() => setPaid(null)} />}
       {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
     </div>

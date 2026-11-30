@@ -33,15 +33,15 @@ await page.goto(URL);
 await page.waitForSelector('.drop');
 const csp = (await page.request.get(URL)).headers()['content-security-policy'] ?? '';
 if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is not strict: ' + csp); else ok('page CSP is strict (no eval)');
-{ // Neo Brut skin: dark by default, light with the system or ?theme=light, lime primary action with dark text
-  const skin = await page.evaluate(() => ({ cls: document.documentElement.className, app: document.documentElement.dataset.app }));
-  if (/skin-brutal/.test(skin.cls) && skin.app === 'tonic') ok(`Neo Brut Tonic skin applied (${skin.cls})`); else fail('Neo Brut skin missing: ' + JSON.stringify(skin));
-  const p2 = await browser.newPage({ colorScheme: 'dark' }); await p2.goto(URL); await p2.waitForSelector('.drop');
-  const dark = await p2.evaluate(() => ({ light: document.documentElement.classList.contains('theme-light'), bg: getComputedStyle(document.body).backgroundColor }));
-  await p2.goto(URL + '?theme=light'); await p2.waitForSelector('.drop');
-  const forced = await p2.evaluate(() => ({ light: document.documentElement.classList.contains('theme-light'), bg: getComputedStyle(document.body).backgroundColor }));
+{ // skins: Legacy Purple (the v2.5 look) by default, Neo Brut with ?skin=neo (dark, or light with ?theme=light)
+  const skin = await page.evaluate(() => ({ cls: document.documentElement.className, app: document.documentElement.dataset.app, bg: getComputedStyle(document.body).backgroundColor }));
+  if (!/skin-brutal/.test(skin.cls) && skin.app === 'tonic' && skin.bg === 'rgb(14, 15, 20)') ok('Legacy Purple (v2.5) look by default'); else fail('default skin: ' + JSON.stringify(skin));
+  const p2 = await browser.newPage({ colorScheme: 'dark' }); await p2.goto(URL + '?skin=neo'); await p2.waitForSelector('.drop');
+  const neo = await p2.evaluate(() => ({ cls: document.documentElement.className, bg: getComputedStyle(document.body).backgroundColor }));
+  await p2.goto(URL + '?skin=neo&theme=light'); await p2.waitForSelector('.drop');
+  const neoLight = await p2.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await p2.close();
-  if (!dark.light && dark.bg === 'rgb(24, 24, 24)' && forced.light && forced.bg === 'rgb(255, 243, 221)') ok('skin modes: dark with a dark system, light with ?theme=light'); else fail('skin modes wrong: ' + JSON.stringify({ dark, forced }));
+  if (/skin-brutal/.test(neo.cls) && neo.bg === 'rgb(24, 24, 24)' && neoLight === 'rgb(255, 243, 221)') ok('Neo Brut still available with ?skin=neo (dark and light)'); else fail('neo skin: ' + JSON.stringify({ neo, neoLight }));
 }
 const initial = requests.map((r) => r.url);
 console.log('initial load requests:', initial.join(', '));
@@ -84,33 +84,16 @@ if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> t
   const v = (await page.locator('.status').innerText()).match(/viability (\d+)%/);
   if (v) ok(`selection viability shown (${v[1]}%)`); else fail('no viability for the selection: ' + st);
 }
-{ // Moshly radial dial v3: PLAY, ANALYSE (slots, active sel, input), SOURCE (upload, record, reset, recover); analysing from the menu opens the report
-  const dial = page.getByRole('button', { name: 'Tonic actions' });
-  const items = () => page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await dial.click(); await sleep(500);
-  const top = await items();
-  await page.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
-  const an = await items();
-  const inputLocked = await page.getByRole('menuitem', { name: 'Input' }).getAttribute('aria-disabled');
-  await page.getByRole('menuitem', { name: 'Input' }).click({ force: true }); // aria-disabled (greyed) but still explains itself
-  const popup = await page.getByRole('alertdialog').innerText().catch(() => '');
-  const plans = await page.getByRole('alertdialog').getByRole('link', { name: 'See plans' }).count();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click({ timeout: 3000 }).catch((e) => console.log('OK click:', e.message.split('\n').slice(0, 6).join(' | ')));
-  if (top.join() === 'Play selection,Analyse: more options,Source: more options' && an.join() === 'Active sel,Input') ok('radial dial: Play, Analyse (Active sel, Input), Source'); else fail('radial dial: ' + JSON.stringify({ top, an }));
-  if (inputLocked === 'true' && /paid feature/i.test(popup) && plans === 1 && !(await page.getByRole('alertdialog').count())) ok('free plan: Input is greyed and opens the paid-feature popup with See plans'); else fail('Input lock: ' + JSON.stringify({ inputLocked, popup, plans }));
-  await dial.click(); await sleep(500);
-  await page.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
-  const src = await items();
-  await page.keyboard.press('Escape'); await sleep(300);
-  if (src.join() === 'Upload,Record,Reset') ok('Source: Upload, Record, Reset (Recover once there are earlier scans)'); else fail('Source: ' + JSON.stringify(src));
-  await dial.click(); await sleep(500);
-  await page.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
-  await page.getByRole('menuitem', { name: 'Active sel' }).click();
-  const dlg = page.getByRole('dialog', { name: 'Report' });
-  await dlg.waitFor({ timeout: 5000 }).catch(() => {});
-  const key = await dlg.locator('.keyhero .big').innerText().catch(() => '');
-  await page.keyboard.press('Escape'); await sleep(300);
-  if (/^A /.test(key) && !(await page.getByRole('dialog').count())) ok(`Analyse › Active sel opens the report (${key}); Escape closes`); else fail('Analyse › Active sel report: ' + key);
+{ // v2.5 results, Simplified on the free plan: Notes played and Chords blurred; a tap (or More Complication) explains the paid look
+  const locked = await page.locator('.locked-card').count();
+  await page.locator('.locked-card').first().click();
+  const pop = await page.getByRole('alertdialog').innerText({ timeout: 3000 }).catch(() => '');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click().catch(() => {});
+  await page.getByRole('button', { name: /More Complication/ }).click({ force: true });
+  const pop2 = await page.getByRole('alertdialog').count();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click().catch(() => {});
+  const noDial = (await page.getByRole('button', { name: 'Tonic actions' }).count()) === 0;
+  if (locked === 2 && /paid feature/i.test(pop) && pop2 === 1 && noDial) ok('Simplified results: Notes played and Chords blurred, tap and More Complication open the paid popup; no radial menu'); else fail('simplified results: ' + JSON.stringify({ locked, pop, pop2, noDial }));
 }
 
 const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
@@ -121,7 +104,7 @@ if (run.newRequests.some((u) => /\.wasm$/.test(u))) fail('a WASM file was fetche
 /* ---- 2. second analysis: zero requests ---- */
 await selectRegion(0.2, 0.6);
 run = await analyseSelection();
-if (await page.locator('section.teaser').count() === 1 && await page.locator('section.explorer').count() === 0) ok('Simplified: Explorer shows only as a teaser'); else fail('free plan shows the Explorer');
+if (await page.locator('section.explorer').count() === 0 && await page.getByRole('button', { name: /More Complication/ }).count() === 1) ok('Simplified: no Explorer, More Complication offered'); else fail('free plan shows the Explorer');
 if (run.newRequests.length) fail('second analysis made requests: ' + run.newRequests.join(', ')); else ok('second analysis: 0 network requests');
 if (sockets.length) fail('WebSocket opened'); else ok('no WebSocket');
 
@@ -163,7 +146,7 @@ if (await solo.getByRole('button', { name: /^Complicated/ }).getAttribute('aria-
 await solo.waitForFunction(() => !document.body.innerText.includes('Rendering the spectrum'), null, { timeout: 30000 }).then(() => ok('spectrogram finished rendering'), () => fail('spectrogram never finished'));
 const soloDrag = async (a, c) => { await solo.locator('canvas.wave').scrollIntoViewIfNeeded(); const bx = await solo.locator('canvas.wave').boundingBox(); await solo.mouse.move(bx.x + bx.width * a, bx.y + 120); await solo.mouse.down(); await solo.mouse.move(bx.x + bx.width * ((a + c) / 2), bx.y + 120, { steps: 3 }); await solo.mouse.move(bx.x + bx.width * c, bx.y + 120, { steps: 3 }); await solo.mouse.up(); };
 for (let i = 0; i < 4; i++) { await soloDrag(0.05 + i * 0.22, 0.2 + i * 0.22); await solo.getByRole('button', { name: /^Save to slot/ }).click(); }
-if (((await solo.locator('.slots').innerText()).match(/Selection \d/g) ?? []).length === 4) ok('Complicated: 4 selections saved'); else fail('solo did not get 4 slots');
+if ((await solo.locator('.slot.tile').count()) === 4) ok('Complicated: 4 selections saved'); else fail('solo did not get 4 slots');
 await soloDrag(0.02, 0.04);
 if (await solo.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok('Complicated: a 5th selection is blocked (no free slot tile)'); else fail('5th slot allowed');
 await solo.getByRole('button', { name: /^Analyse all saved/ }).click();
@@ -175,60 +158,37 @@ await solo.getByRole('button', { name: /^Play / }).first().click();
 await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 12000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
 await solo.getByRole('button', { name: /^Stop / }).first().click({ timeout: 3000 }).catch(() => {}); // the audition may already have ended by itself
 if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullPage: true });
-{ // solo plan: Analyse › Slots › a slot opens its report; Input shows live peak / tuner / RTA; Reset; Recover with and without audio
+{ // solo plan (Complicated): no blur, Explorer with collapsible sections, Input, Recover with and without the audio
   await solo.evaluate(() => window.scrollTo(0, 0));
-  const dial = solo.getByRole('button', { name: 'Tonic actions' });
-  const items = () => solo.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await dial.click(); await sleep(500);
-  await solo.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
-  await solo.getByRole('menuitem', { name: 'Slots: more options' }).click(); await sleep(400);
-  const slotItems = await items();
-  await solo.getByRole('menuitem', { name: 'Selection 1' }).click();
-  const rep = solo.getByRole('dialog', { name: 'Report' });
-  await rep.locator('.keyhero .big').waitFor({ timeout: 60000 }).catch(() => {});
-  const head = await rep.locator('.res-head h2').innerText().catch(() => '');
-  if (slotItems.length === 4 && head === 'Selection 1') ok(`Analyse › Slots lists the 4 slots; Selection 1 opens its report (${await rep.locator('.keyhero .big').innerText()})`); else fail('Slots › report: ' + JSON.stringify({ slotItems, head }));
-  await solo.keyboard.press('Escape'); await sleep(300);
+  const blur = await solo.locator('.locked-card').count(), collapsible = await solo.locator('section.explorer details.collapse').count();
+  if (blur === 0 && collapsible === 3) ok('Complicated results: nothing blurred; Progressions, Tempo and Related keys collapsible'); else fail('complicated results: ' + JSON.stringify({ blur, collapsible }));
   // Input, with the browser's fake microphone (a periodic beep)
-  await dial.click(); await sleep(500);
-  await solo.getByRole('menuitem', { name: 'Analyse: more options' }).click(); await sleep(400);
-  await solo.getByRole('menuitem', { name: 'Input' }).click();
+  await solo.getByRole('button', { name: 'Input · live' }).click();
   const inp = solo.getByRole('dialog', { name: 'Input' });
   await inp.waitFor({ timeout: 5000 }).catch(() => {});
   await solo.waitForFunction(() => /[+-]\d+\.\d dBFS/.test(document.querySelector('.in-peak')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
-  const hz = await solo.waitForFunction(() => /\d+\.\d Hz/.test(document.querySelector('.in-tuner')?.textContent ?? ''), null, { timeout: 8000 }).then(() => true, () => false);
   const peak = await inp.locator('.in-peak').innerText().catch(() => '');
-  const tuner = await inp.locator('.in-tuner').innerText().catch(() => '');
   const bars = await inp.locator('canvas.rta').evaluate((c) => { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }).catch(() => 0);
-  if (/dBFS/.test(peak) && /[+-]\d/.test(peak) && bars > 100) ok(`Input: live peak (${peak.split('\n')[1] ?? ''}) and RTA bars drawn${hz ? `, tuner ${tuner.replace(/\s+/g, ' ').slice(6, 40)}` : ' (no stable pitch from the fake beep)'}`); else fail('Input screen: ' + JSON.stringify({ peak, tuner, bars }));
+  if (/dBFS/.test(peak) && bars > 100) ok('Input (Complicated): live peak and RTA bars drawn'); else fail('Input screen: ' + JSON.stringify({ peak, bars }));
   await inp.getByRole('button', { name: 'Close the input' }).click(); await sleep(300);
-  if (!(await solo.getByRole('dialog').count())) ok('Input closes'); else fail('Input did not close');
-  // Reset, then Recover › Last scan (audio kept)
-  await sleep(800); // let the scan save settle
-  await dial.click(); await sleep(500);
-  await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
-  await solo.getByRole('menuitem', { name: 'Reset' }).click();
-  const home = await solo.waitForSelector('.home', { timeout: 5000 }).then(() => true, () => false);
-  if (home) ok('Source › Reset goes back to the start screen'); else fail('Reset did not go home');
-  const recTry = async () => {
-    await solo.getByRole('button', { name: 'Tonic actions' }).click(); await sleep(500);
-    await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
-    await solo.getByRole('menuitem', { name: 'Recover: more options' }).click(); await sleep(400);
-    await solo.getByRole('menuitem', { name: 'Last scan' }).click();
-  };
-  await recTry();
-  const back = await solo.waitForSelector('canvas.wave', { timeout: 15000 }).then(() => true, () => false);
-  const repBack = await solo.getByRole('dialog', { name: 'Report' }).count();
-  if (back && repBack) ok('Recover › Last scan brings back the waveform, the slots and the report'); else fail('recover with audio: ' + JSON.stringify({ back, repBack }));
-  await solo.keyboard.press('Escape'); await sleep(300);
+  if (!(await solo.getByRole('dialog').count())) ok('Input closes from the red button'); else fail('Input did not close');
+  // a second file, then Recover a scan brings the first back (audio kept)
+  await sleep(800);
+  await solo.setInputFiles('input[type=file]', path.join(fixtures, 'sine-440.wav')); await solo.waitForFunction(() => /sine-440/.test(document.querySelector('.fname')?.textContent ?? ''));
+  await solo.getByRole('button', { name: 'Recover a scan' }).click();
+  const hist = solo.getByRole('dialog', { name: 'Earlier scans' });
+  await hist.getByRole('button', { name: /c-major-chord/ }).click();
+  const back = await solo.waitForFunction(() => /c-major-chord/.test(document.querySelector('.fname')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+  const keyBack = await solo.locator('.results .keyhero .big').innerText({ timeout: 5000 }).catch(() => '');
+  if (back && keyBack) ok(`Recover a scan brings back the file, its slots and results (${keyBack})`); else fail('recover with audio: ' + JSON.stringify({ back, keyBack }));
   // the browser drops the audio: the results still come back, with the note
   await solo.evaluate(() => new Promise((res) => { const r = indexedDB.open('tonic', 1); r.onsuccess = () => { const t = r.result.transaction('audio', 'readwrite'); t.objectStore('audio').clear(); t.oncomplete = () => res(null); }; }));
-  await dial.click(); await sleep(500);
-  await solo.getByRole('menuitem', { name: 'Source: more options' }).click(); await sleep(400);
-  await solo.getByRole('menuitem', { name: 'Reset' }).click(); await solo.waitForSelector('.home', { timeout: 5000 });
-  await recTry();
-  const note = await solo.getByRole('dialog', { name: 'Report' }).locator('.notice').innerText({ timeout: 5000 }).catch(() => '');
-  const k2 = await solo.getByRole('dialog', { name: 'Report' }).locator('.keyhero .big').innerText({ timeout: 3000 }).catch(() => '');
+  await solo.setInputFiles('input[type=file]', path.join(fixtures, 'sine-440.wav')); await solo.waitForFunction(() => /sine-440/.test(document.querySelector('.fname')?.textContent ?? ''));
+  await sleep(500);
+  await solo.getByRole('button', { name: 'Recover a scan' }).click();
+  await solo.getByRole('dialog', { name: 'Earlier scans' }).getByRole('button', { name: /c-major-chord/ }).first().click();
+  const note = await solo.locator('.notice').innerText({ timeout: 5000 }).catch(() => '');
+  const k2 = await solo.locator('.results .keyhero .big').innerText({ timeout: 3000 }).catch(() => '');
   if (/browser removed the audio/.test(note) && k2) ok(`Recover without the audio: results (${k2}) and the browser note`); else fail('recover without audio: ' + JSON.stringify({ note, k2 }));
 }
 await solo.close();
@@ -253,7 +213,7 @@ await selectRegion(0.38, 0.53);
   if (ghost === 1) ok('drag: the selection label picks the selection up (ghost shown)'); else fail('no carry ghost while dragging the label');
 }
 const slotText = await page.locator('.slots').innerText();
-if ((slotText.match(/Selection \d/g) ?? []).length === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
+if ((await page.locator('.slot.tile').count()) === 2) ok('Simplified: 2 selections saved'); else fail('slots: ' + slotText);
 await selectRegion(0.05, 0.08);
 if (await page.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok('Simplified: a 3rd selection is blocked (no free slot tile)'); else fail('3rd slot was allowed');
 { // drag from inside the selection, straight down onto slot 1: it replaces slot 1 (a sideways drag would only move the selection)
@@ -272,9 +232,9 @@ if (await page.getByRole('button', { name: /^Save to slot/ }).count() === 0) ok(
 await page.waitForSelector('button[aria-label=Stop]', { timeout: 5000 }).then(() => ok('double tap on a saved selection plays it'), () => fail('saved selection did not play'));
 await page.mouse.dblclick(wbox.x + wbox.width * 0.17, wbox.y + 120);
 await page.reload(); await drop('sine-440.wav');
-if ((await page.locator('.slots').innerText()).match(/Selection \d/g)?.length === 2) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
+if ((await page.locator('.slot.tile').count()) === 2) ok('selections persisted after reload (time ranges only)'); else fail('slots not restored');
 await page.getByRole('button', { name: /Analyse all saved/ }).click();
-await page.waitForFunction(() => document.querySelectorAll('.tabs [role=tab]').length === 2, null, { timeout: 120000 });
+await page.waitForFunction(() => document.querySelectorAll('.res-tabs [role=tab]').length === 2, null, { timeout: 120000 });
 ok('Analyse all saved produced 2 result tabs');
 if (shots) await page.screenshot({ path: path.join(shots, 'loaded-3-slots.png'), fullPage: true });
 

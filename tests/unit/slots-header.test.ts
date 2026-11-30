@@ -9,7 +9,7 @@ describe('slots', () => {
     s = addSlot(s, { start: 5, end: 9 });
     s = addSlot(s, { start: 9, end: 12 });
     s = addSlot(s, { start: 12, end: 14 });
-    expect(s.map((x) => x.name)).toEqual(['Selection 1', 'Selection 2', 'Selection 3', 'Selection 4']);
+    expect(s.map((x) => x.name)).toEqual(['A', 'B', 'C', 'D']);
     expect(() => addSlot(s, { start: 1, end: 2 })).toThrow(/All 4 slots/);
     expect(() => addSlot(s.slice(0, 2), { start: 1, end: 2 }, undefined, 2)).toThrow(/All 2 slots/);
   });
@@ -17,7 +17,7 @@ describe('slots', () => {
     let s = addSlot(addSlot([], { start: 0, end: 5 }), { start: 5, end: 9 });
     s = removeSlot(s, s[0].id);
     s = addSlot(s, { start: 1, end: 3 });
-    expect(s.map((x) => x.name).sort()).toEqual(['Selection 1', 'Selection 2']);
+    expect(s.map((x) => x.name).sort()).toEqual(['A', 'B']);
     s = renameSlot(s, s[0].id, '  Chorus ');
     expect(s[0].name).toBe('Chorus');
     s = updateSlot(s, s[0].id, { start: 2, end: 4 });

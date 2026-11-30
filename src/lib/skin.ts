@@ -1,11 +1,18 @@
 /**
- * Neo Brut skin (emptytown/moshly-design-tokens, skins/tonic.css): <html class="skin-brutal" data-app="tonic">, plus theme-light.
- * Mode: ?theme=light|dark when the hub passes it, otherwise the system appearance (and it follows changes).
+ * Skins of the Moshly family: Legacy Purple (the v2.5 look, default, dark) and Neo Brut (emptytown/moshly-design-tokens,
+ * skins/tonic.css: <html class="skin-brutal" data-app="tonic">, plus theme-light), chosen with ?skin=neo.
+ * Neo Brut mode: ?theme=light|dark when the hub passes it, otherwise the system appearance (and it follows changes).
  */
 export function applySkin(doc: Document = document, win: Window = window): void {
   const html = doc.documentElement;
-  html.classList.add('skin-brutal');
   html.dataset.app = 'tonic';
+  if (new URLSearchParams(win.location.search).get('skin') !== 'neo') {
+    html.classList.remove('skin-brutal', 'theme-light');
+    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0E0F14');
+    win.dispatchEvent(new Event('moshly:skin'));
+    return;
+  }
+  html.classList.add('skin-brutal');
   const asked = new URLSearchParams(win.location.search).get('theme');
   const media = win.matchMedia?.('(prefers-color-scheme: light)');
   const set = () => {

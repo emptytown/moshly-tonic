@@ -67,16 +67,18 @@ export function Explorer({ r }: { r: AnalysisResult }) {
           {ex.chords.length > 0 && <div class="chips">{ex.chords.map((c) => <span key={c.numeral} class="chip"><b>{c.name}</b><small>{c.numeral}</small></span>)}</div>}
         </div>
 
-        <div class="card inner">
-          <h3>TEMPO · {bpm} BPM</h3>
+        <details class="card inner collapse" open>
+          <summary><h3>TEMPO · {bpm} BPM</h3></summary>
           <p class="muted">{ex.mood.label} usually sits at {ex.bpm.min}-{ex.bpm.max} BPM. {ex.bpm.note}</p>
           {ex.bpm.verdict && <p class="family">{ex.bpm.verdict}</p>}
           <div class="chips">{toolbox.loops.map((l) => <span key={l.bars} class="chip">{l.bars} bar{l.bars > 1 ? 's' : ''} <b>{fmtSec(l.seconds)}</b></span>)}</div>
           <div class="chips">{toolbox.delays.map((d) => <span key={d.label} class="chip">delay {d.label} <b>{d.ms} ms</b></span>)}</div>
           <p class="muted">Half time {toolbox.half.toFixed(0)} · double time {toolbox.double.toFixed(0)} BPM</p>
-        </div>
+        </details>
       </div>
 
+      <details class="collapse" open>
+      <summary><h3>PROGRESSIONS TO TRY</h3><span class="muted">tap to hear</span></summary>
       <div class="progs">
         {ex.progressions.map((p, pi) => (
           <div key={p.name} class={`prog ${playing?.prog === pi ? 'playing' : ''}`}>
@@ -88,10 +90,15 @@ export function Explorer({ r }: { r: AnalysisResult }) {
         ))}
       </div>
 
+      </details>
+
+      <details class="collapse" open>
+      <summary><h3>RELATED KEYS</h3><span class="muted">Camelot {rel.camelot}</span></summary>
       <div class="list">
         <div><b>Camelot</b><span class="chip accent">{rel.camelot}</span>{rel.compatible.map((c) => <span class="chip" key={c.code} title={c.why}>{c.code} · {c.name}</span>)}</div>
         <div><b>Related keys</b><span class="chip">relative {rel.relative}</span><span class="chip">parallel {rel.parallel}</span></div>
       </div>
+      </details>
     </section>
   );
 }

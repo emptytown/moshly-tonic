@@ -13,7 +13,7 @@ function readPalette() {
   const ink = c('--nb-ink', '#E6E7EB');
   return {
     slots: [c('--tonic-slot-1', '#C575F8'), c('--tonic-slot-2', '#6FE3FF'), c('--tonic-slot-3', '#FFC24D'), c('--tonic-slot-4', '#FF8FB1')],
-    draft: c('--tonic-draft', ink), ink, inkRgb: rgbOf(ink, [230, 231, 235]), on: c('--nb-on', '#111111'),
+    draft: c('--tonic-draft', ink), ink, inkRgb: rgbOf(ink, [230, 231, 235]), on: c('--tonic-on', '#111111'),
     bg: c('--tonic-wave-bg', '#111111'), low: rgbOf(c('--tonic-wave-low', '#8C7BFF')), mid: rgbOf(c('--tonic-wave-mid', '#C575F8')), high: rgbOf(c('--tonic-wave-high', '#6FE3FF')),
   };
 }
@@ -187,11 +187,11 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     };
     for (const [i, s] of slots.entries()) {
       const c = slotColor(i), x0 = x(s.start), x1 = x(s.end);
-      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${i + 1}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
+      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${s.name}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
-      if (s.id !== editingId) { label(s, c, `${i + 1} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on); viab(x0, x1, viability?.slots[i]); }
+      if (s.id !== editingId) { label(s, c, `${s.name} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on); viab(x0, x1, viability?.slots[i]); }
     }
     if (draft) {
       const c = editingId ? slotColor(slots.findIndex((s) => s.id === editingId)) : pal().draft;

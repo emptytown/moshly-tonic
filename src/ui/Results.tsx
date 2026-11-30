@@ -35,7 +35,17 @@ function timeline(spans: AnalysisResult['chords']['spans']) {
   return out.filter((x) => x.dur >= 0.5).slice(0, 12);
 }
 
-export function Results({ label, r }: { label: string; r: AnalysisResult }) {
+/** A card of the Complicated results shown in Simplified: title readable, content blurred; tap = onLocked (popup or switch). */
+function Locked({ simple, onLocked, title, children }: { simple: boolean; onLocked?: () => void; title: string; children: preact.ComponentChildren }) {
+  if (!simple) return <>{children}</>;
+  return (
+    <div class="locked-card" role="button" tabIndex={0} aria-label={`${title}: part of the Complicated look`} onClick={onLocked} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onLocked?.(); } }}>
+      <div class="blurred" aria-hidden="true">{children}</div>
+    </div>
+  );
+}
+
+export function Results({ label, r, simple = false, onLocked, tabs }: { label: string; r: AnalysisResult; simple?: boolean; onLocked?: () => void; tabs?: preact.ComponentChildren }) {
   const top = r.key.candidates[0];
   const ambiguous = r.key.verdict === 'ambiguous';
   const base = r.file.name.replace(/\.[^.]+$/, '');
@@ -53,8 +63,9 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
           <h2>{label}</h2>
           <span class="muted">{fmtTime(r.region.start)} – {fmtTime(r.region.end)} · {r.region.seconds.toFixed(1)} s · Analysed in {(r.analysisMs / 1000).toFixed(1)} s, on this device</span>
         </div>
-        <button class="chip btn-chip" onClick={() => download(`${base}-${label.toLowerCase().replace(/\W+/g, '-')}.tonic.json`, r)}>Export JSON</button>
+        <button class="chip btn-chip" onClick={() => download(`${base}-${label.toLowerCase().replace(/\W+/g, '-')}.tonic.json`, r)} aria-label="Export JSON">Export</button>
       </div>
+      {tabs}
 
       {r.warnings.length > 0 && <ul class="warn">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
 
@@ -89,21 +100,23 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
         </div>
       </div>
 
-      {notes.length > 0 && (
+
+      {notes.length > 0 && <Locked simple={simple} onLocked={onLocked} title="Notes played">
         <div class="card">
           <div class="row between"><h3>Notes played</h3><span class="muted">lowest clear line · Hz</span></div>
           <div class="chips">{notes.map((n) => <span class="chip" key={n.note} title={`${n.count}× · ${n.cents >= 0 ? '+' : ''}${n.cents} cents from A = 440`}><b>{n.note}</b>&nbsp;<span class="muted">{n.hz.toFixed(1)} Hz {n.cents >= 0 ? '+' : ''}{n.cents}¢</span></span>)}</div>
         </div>
-      )}
-
+      </Locked>}
+      <Locked simple={simple} onLocked={onLocked} title="Chords">
       <div class="card">
         <div class="row between"><h3>Chords</h3><span class="muted">{pct(r.chords.confidence)} of the time</span></div>
         {tl.length ? (
           <div class="ctl">{tl.map((c, i) => <div key={i} class={`cb ${parseChord(c.chord)?.root === top.tonic ? 'home' : ''}`} style={{ flexGrow: c.dur }}><b>{c.chord}</b><small>{numeral(c.chord, top.tonic)}</small></div>)}</div>
         ) : <span class="muted">No chords detected.</span>}
       </div>
+      </Locked>
 
-      <details class="more">
+      {!simple && <details class="more">
         <summary>More details</summary>
         <div class="card list">
           <div><b>Key candidates</b>{r.key.candidates.map((c) => <span class="chip" key={c.key}>{c.key} · r {c.correlation.toFixed(2)}{c.relationToTop !== 'same' && c.relationToTop !== 'other' ? ` · ${c.relationToTop}` : ''}</span>)}</div>
@@ -116,7 +129,7 @@ export function Results({ label, r }: { label: string; r: AnalysisResult }) {
         </div>
         <div class="goals">{r.scales.byGoal.map((g) => <div class="card goal" key={g.goal}><small>{g.goal.toUpperCase()}</small><b>{g.scale}</b><p>{g.why}</p></div>)}</div>
         <p class="muted">{r.scales.disclaimer}</p>
-      </details>
+      </details>}
     </section>
   );
 }

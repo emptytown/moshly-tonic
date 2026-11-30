@@ -24,14 +24,18 @@ export function shiftRegion(r: Region, delta: number, duration: number): Region 
   return { start, end: start + len };
 }
 
+/** A, B, ... Z, then AA, AB... */
+export const slotLetter = (n: number): string => (n < 26 ? String.fromCharCode(65 + n) : slotLetter(Math.floor(n / 26) - 1) + slotLetter(n % 26));
+
 export const isFull = (slots: Slot[], cap = MAX_SLOTS) => slots.length >= cap;
 
 export function addSlot(slots: Slot[], r: Region, name?: string, cap = MAX_SLOTS): Slot[] {
   if (isFull(slots, cap)) throw new Error(`All ${cap} slots are in use. Delete one first.`);
+  // Slots are lettered A, B, C... (the first letter not in use), as in the v2.5 design
   const used = new Set(slots.map((s) => s.name));
-  let n = 1;
-  while (used.has(`Selection ${n}`)) n++;
-  return [...slots, { id: crypto.randomUUID(), name: name?.trim() || `Selection ${n}`, ...r }];
+  let n = 0;
+  while (used.has(slotLetter(n))) n++;
+  return [...slots, { id: crypto.randomUUID(), name: name?.trim() || slotLetter(n), ...r }];
 }
 export const updateSlot = (slots: Slot[], id: string, r: Region): Slot[] => slots.map((s) => (s.id === id ? { ...s, ...r } : s));
 export const renameSlot = (slots: Slot[], id: string, name: string): Slot[] => slots.map((s) => (s.id === id ? { ...s, name: name.trim().slice(0, 40) || s.name } : s));
