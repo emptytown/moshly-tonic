@@ -1,3 +1,4 @@
+import { SheetClose } from './SheetClose';
 import { useEffect, useRef } from 'preact/hooks';
 import type { AnalysisResult } from '../analysis/types';
 import type { Region, Slot } from '../state/slots';
@@ -48,7 +49,7 @@ export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, comple
   return (
     <div class="report-sheet" role="dialog" aria-modal="true" aria-label="Report" tabIndex={-1} ref={sheet}>
       <div class="report-top">
-        <div class="row between"><h2>Report</h2><button class="btn report-close" onClick={onClose} aria-label="Close the report">×</button></div>
+        <h2>Report</h2>
         <div class="report-chips" role="tablist" aria-label="Slots">
           {chips.map((c) => {
             const has = entries.some((e) => e.label === c.label), on = current?.label === c.label, running = busy?.label === c.label;
@@ -69,6 +70,7 @@ export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, comple
           ? <><Results label={current.label} r={current.result} />{complex && <Explorer r={current.result} />}</>
           : <p class="muted">Nothing analysed yet. Pick a slot above.</p>}
       </div>
+      <SheetClose onClose={onClose} label="Close the report" />
     </div>
   );
 }

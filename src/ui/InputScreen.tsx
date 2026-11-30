@@ -1,3 +1,4 @@
+import { SheetClose } from './SheetClose';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { openLiveInput, type LiveFrame, type LiveInput } from '../audio/live';
 import { micErrorMessage } from '../audio/record';
@@ -65,7 +66,7 @@ export function InputScreen({ onClose }: { onClose(): void }) {
   const meter = Math.max(0, Math.min(1, ((frame?.peakDb ?? -Infinity) + 60) / 60));
   return (
     <div class="report-sheet input-screen" role="dialog" aria-modal="true" aria-label="Input" tabIndex={-1} ref={sheet}>
-      <div class="report-top"><div class="row between"><h2>Input</h2><button class="btn report-close" onClick={onClose} aria-label="Close the input">×</button></div></div>
+      <div class="report-top"><h2>Input</h2></div>
       <div class="report-body">
         {error && <p class="error" role="alert">{error}</p>}
         <section class="card in-peak" aria-label="Peak">
@@ -91,6 +92,7 @@ export function InputScreen({ onClose }: { onClose(): void }) {
         </section>
         <p class="muted">dBFS from your microphone, not a calibrated SPL meter. Nothing is recorded or sent.</p>
       </div>
+      <SheetClose onClose={onClose} label="Close the input" />
     </div>
   );
 }

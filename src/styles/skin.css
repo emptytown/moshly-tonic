@@ -151,3 +151,10 @@
 .in-needle .side { position: absolute; top: 50%; transform: translateY(-50%); font: 800 11px/1 var(--nb-font-family-base, inherit); letter-spacing: .06em; text-transform: uppercase; color: var(--nb-muted, inherit); }
 .in-needle .flat { left: 8px; } .in-needle .sharp { right: 8px; }
 .rta { width: 100%; height: 220px; display: block; }
+
+/* Close a sheet from the radial dial's spot (bottom right): × on the palette's red; tap = back */
+.sheet-close { position: fixed; right: calc(var(--fab-side, 20px) + env(safe-area-inset-right, 0px)); bottom: calc(var(--fab-bottom, 96px) + env(safe-area-inset-bottom, 0px)); z-index: 190;
+  width: 56px; height: 56px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer;
+  background: var(--nb-red, #FF5A5A); color: var(--nb-on, #111); border: 2px solid var(--nb-on, #111); box-shadow: 3px 3px 0 0 var(--nb-on, #111); }
+.sheet-close:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--nb-on, #111); }
+.report-body { padding-bottom: calc(var(--fab-bottom, 96px) + 80px + env(safe-area-inset-bottom, 0px)); } /* the last card scrolls clear of the button */

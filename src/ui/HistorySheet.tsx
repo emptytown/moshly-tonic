@@ -1,3 +1,4 @@
+import { SheetClose } from './SheetClose';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Scan } from '../state/history';
 
@@ -14,7 +15,7 @@ export function HistorySheet({ scans, audioKept, onPick, onClose }: { scans: Sca
   const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <div class="report-sheet" role="dialog" aria-modal="true" aria-label="Earlier scans" tabIndex={-1} ref={sheet}>
-      <div class="report-top"><div class="row between"><h2>Earlier scans</h2><button class="btn report-close" onClick={onClose} aria-label="Close">×</button></div>
+      <div class="report-top"><h2>Earlier scans</h2>
         <p class="muted">Kept on this device only. The audio of the newest scans is kept too, while your browser allows it.</p></div>
       <div class="report-body">
         {scans.length === 0 && <p class="muted">No earlier scans.</p>}
@@ -29,6 +30,7 @@ export function HistorySheet({ scans, audioKept, onPick, onClose }: { scans: Sca
           );
         })}
       </div>
+      <SheetClose onClose={onClose} label="Close" />
     </div>
   );
 }
