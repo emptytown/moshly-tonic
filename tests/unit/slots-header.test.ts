@@ -9,7 +9,7 @@ describe('slots', () => {
     s = addSlot(s, { start: 5, end: 9 });
     s = addSlot(s, { start: 9, end: 12 });
     s = addSlot(s, { start: 12, end: 14 });
-    expect(s.map((x) => x.name)).toEqual(['A', 'B', 'C', 'D']);
+    expect(s.map((x) => x.name)).toEqual(['Slot 1', 'Slot 2', 'Slot 3', 'Slot 4']);
     expect(() => addSlot(s, { start: 1, end: 2 })).toThrow(/All 4 slots/);
     expect(() => addSlot(s.slice(0, 2), { start: 1, end: 2 }, undefined, 2)).toThrow(/All 2 slots/);
   });
@@ -17,7 +17,7 @@ describe('slots', () => {
     let s = addSlot(addSlot([], { start: 0, end: 5 }), { start: 5, end: 9 });
     s = removeSlot(s, s[0].id);
     s = addSlot(s, { start: 1, end: 3 });
-    expect(s.map((x) => x.name).sort()).toEqual(['A', 'B']);
+    expect(s.map((x) => x.name).sort()).toEqual(['Slot 1', 'Slot 2']);
     s = renameSlot(s, s[0].id, '  Chorus ');
     expect(s[0].name).toBe('Chorus');
     s = updateSlot(s, s[0].id, { start: 2, end: 4 });
@@ -48,7 +48,9 @@ describe('slots', () => {
     const store: Record<string, string> = {};
     (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
     store.k = JSON.stringify([{ id: 'a', start: 1, end: 4 }, { id: 'b', name: 'Hook', start: 5, end: 2 }, { id: 'c', name: 'Neg', start: -1, end: 3 }, { id: 'd', name: 'Ok', start: 0, end: 2 }, null]);
-    expect(loadSlots('k')).toEqual([{ id: 'a', name: 'Selection 1', start: 1, end: 4 }, { id: 'd', name: 'Ok', start: 0, end: 2 }]);
+    expect(loadSlots('k')).toEqual([{ id: 'a', name: 'Slot 1', start: 1, end: 4 }, { id: 'd', name: 'Ok', start: 0, end: 2 }]);
+    store.k = JSON.stringify([{ id: 'x', name: 'A', start: 1, end: 4 }, { id: 'y', name: 'B', start: 5, end: 9 }]); // letters read as notes
+    expect(loadSlots('k').map((x) => x.name)).toEqual(['Slot 1', 'Slot 2']);
     expect(loadSlots('missing')).toEqual([]);
     delete (globalThis as any).localStorage;
     expect(loadSlots('k')).toEqual([]);
