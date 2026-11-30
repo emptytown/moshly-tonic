@@ -219,7 +219,15 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     onView(clampView({ start: t - frac * span, end: t - frac * span + span }, duration));
   };
 
+  /** While a finger is on the waveform, iOS must not start a text selection (or its loupe) around it: that steals the gesture. */
+  const noSelect = (ev: Event) => ev.preventDefault();
+  const holdSelection = (on: boolean) => {
+    if (on) { document.addEventListener('selectstart', noSelect); window.getSelection?.()?.removeAllRanges(); document.documentElement.classList.add('wave-dragging'); }
+    else { document.removeEventListener('selectstart', noSelect); document.documentElement.classList.remove('wave-dragging'); }
+  };
   const down = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') e.preventDefault(); // no long-press selection or callout on touch and pen
+    holdSelection(true);
     const s = st.current; canvas.current!.setPointerCapture(e.pointerId); s.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()]; const v = latest.current.view;
@@ -262,6 +270,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   };
   const up = (e: PointerEvent) => {
     const s = st.current; s.pointers.delete(e.pointerId);
+    if (s.pointers.size === 0) holdSelection(false);
     if (s.mode === 'carry') { s.mode = 'none'; onCarry?.('end', e.clientX, e.clientY); return; }
     if (s.pointers.size === 0) {
       // A tap is a press that did not drag, on empty waveform or inside a selection (not on a handle).

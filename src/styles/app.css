@@ -264,3 +264,8 @@ footer { padding: 20px; text-align: center; color: var(--color-text-tertiary); f
 .tile-actions .btn { min-height: 40px; padding: 8px; font-size: 14px; }
 @media (min-width: 480px) { .tile-actions { grid-template-columns: repeat(3, 1fr); } }
 .select .status { font-size: 14px; }
+
+/* iOS: the waveform area and the selection controls never start a text selection or a long-press callout */
+.wavecard, .wavecard *, .slots, .slots *, .seg.look, .wave-actions { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+canvas.wave, canvas.overview { -webkit-tap-highlight-color: transparent; }
+html.wave-dragging, html.wave-dragging * { -webkit-user-select: none !important; user-select: none !important; }
