@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 
 export type PaidFeature = 'input' | 'complex';
 const WHAT: Record<PaidFeature, { name: string; does: string }> = {
@@ -9,7 +9,8 @@ const WHAT: Record<PaidFeature, { name: string; does: string }> = {
 /** A paid feature tapped on a plan that does not have it: what it is, and where to get it. */
 export function PaidPopup({ feature, plansUrl, linkTarget, onClose }: { feature: PaidFeature; plansUrl: string; linkTarget: string; onClose(): void }) {
   const ok = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // layout effect: Escape works from the first frame the sheet is on screen
+  useLayoutEffect(() => {
     const back = document.activeElement as HTMLElement | null; ok.current?.focus();
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);

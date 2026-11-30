@@ -1,5 +1,5 @@
 import { SheetClose } from './SheetClose';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { AnalysisResult } from '../analysis/types';
 import type { Region, Slot } from '../state/slots';
 import { Explorer } from './Explorer';
@@ -24,7 +24,8 @@ export function ReportSheet({ entries, slots, tab, setTab, busy, analyse, comple
   notice?: string | null;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // layout effect: Escape works from the first frame the sheet is on screen
+  useLayoutEffect(() => {
     const back = document.activeElement as HTMLElement | null;
     sheet.current?.focus();
     const html = document.documentElement, was = html.style.overflow;

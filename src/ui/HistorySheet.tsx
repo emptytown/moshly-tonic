@@ -1,11 +1,12 @@
 import { SheetClose } from './SheetClose';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Scan } from '../state/history';
 
 /** Older scans kept on this device: tap one to bring it back (audio too, while the browser keeps it). */
 export function HistorySheet({ scans, audioKept, onPick, onClose }: { scans: Scan[]; audioKept: Set<string>; onPick(s: Scan): void; onClose(): void }) {
   const sheet = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // layout effect: Escape works from the first frame the sheet is on screen
+  useLayoutEffect(() => {
     const back = document.activeElement as HTMLElement | null; sheet.current?.focus();
     const html = document.documentElement, was = html.style.overflow; html.style.overflow = 'hidden';
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
