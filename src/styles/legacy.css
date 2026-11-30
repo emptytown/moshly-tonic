@@ -37,3 +37,4 @@ details.collapse[open] > summary { margin-bottom: 10px; }
 .complex-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* result tiles (BPM, loudness...) carry no slot colour: plain surface cards, as in v2.5 */
 :root:not(.skin-brutal) .tiles .tile { background: var(--color-bg-surface); border-color: transparent; }
+.clear-sel { margin-top: 8px; min-height: 40px; }

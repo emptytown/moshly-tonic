@@ -53,7 +53,7 @@ export function clampView(v: View, duration: number): View {
   return { start, end: start + span };
 }
 
-type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch' | 'carry';
+type Mode = 'none' | 'create' | 'start' | 'end' | 'move' | 'pinch' | 'carry' | 'label';
 
 /** How far, in CSS pixels, a press may land from a selection edge and still grab it. A fingertip covers ~40 px, a mouse pointer 1. */
 export const gripRadius = (pointerType: string) => (pointerType === 'touch' ? 28 : pointerType === 'pen' ? 18 : 10);
@@ -66,9 +66,19 @@ export const createDeadZone = (pointerType: string) => (pointerType === 'touch' 
  * because missing a thin handle by a few pixels must not throw the selection away. Only a press clearly away from the selection
  * starts a new one.
  */
+/** How close to a handle line a finger must land to move that edge (the knob is 18 px, the bar 6 px). */
+export const EDGE_TOUCH = 14;
+
 export function pickGrip(x: number, x0: number, x1: number, pointerType: string): 'start' | 'end' | 'move' | 'create' {
   const r = gripRadius(pointerType), ds = Math.abs(x - x0), de = Math.abs(x - x1);
   const nearer: 'start' | 'end' = ds < de || (ds === de && x < (x0 + x1) / 2) ? 'start' : 'end';
+  // A finger never loses the selection. On the handle lines (within EDGE_TOUCH px) it moves that edge; inside the selection it
+  // moves the whole selection (or, going down, carries it to a slot), however narrow; outside it drives the nearer handle.
+  // A new selection needs Clear first. A mouse keeps the desktop habits (drag inside moves, away creates).
+  if (pointerType !== 'mouse') {
+    if (Math.min(ds, de) <= EDGE_TOUCH) return nearer;
+    return x > x0 && x < x1 ? 'move' : nearer;
+  }
   if (Math.min(ds, de) <= r) return nearer;
   if (x > x0 && x < x1) return 'move';
   if (Math.min(ds, de) <= 2 * r) return nearer;
@@ -209,7 +219,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
 
   /* ---- gestures: drag to select, drag handles, wheel / pinch to zoom, shift-wheel / two fingers to pan ---- */
-  const st = useRef({ mode: 'none' as Mode, anchor: 0, anchorX: 0, anchorY: 0, pressDraft: null as Region | null, dead: 4, armed: false, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
+  const st = useRef({ mode: 'none' as Mode, anchor: 0, anchorX: 0, anchorY: 0, edgeOffset: 0, pressDraft: null as Region | null, dead: 4, armed: false, grabDx: 0, pointers: new Map<number, { x: number; y: number }>(), pinch: { dist: 1, span: 1, mid: 0 }, moved: false, lastTap: { t: 0, x: 0 } });
   const px2t = (clientX: number) => { const r = canvas.current!.getBoundingClientRect(); const v = latest.current.view; return v.start + ((clientX - r.left) / r.width) * (v.end - v.start); };
   const setDraft = (r: Region, anchor: 'start' | 'end') => onDraft(clampRegion(r, duration, anchor));
 
@@ -240,9 +250,11 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const grip = d ? pickGrip(e.clientX, toPx(d.start), toPx(d.end), e.pointerType) : 'create';
     if (grip === 'move') s.grabDx = t - d!.start;
     s.mode = grip; s.anchor = t; s.anchorX = e.clientX; s.anchorY = e.clientY; s.pressDraft = d; s.dead = createDeadZone(e.pointerType); s.armed = false;
+    // the handle follows the finger by how far it moves (it does not jump to where the finger landed)
+    s.edgeOffset = d && (grip === 'start' || grip === 'end') ? t - (grip === 'start' ? d.start : d.end) : 0;
     // A press on the selection's label picks the selection up (to drop it on a slot).
     const lb = draftLabel.current, ly = e.clientY - r.top, lx = e.clientX - r.left;
-    if (d && onCarry && lb && ly >= 0 && ly <= 28 && lx >= lb.x0 && lx <= lb.x1) { s.mode = 'carry'; s.moved = true; onCarry('start', e.clientX, e.clientY); }
+    if (d && lb && ly >= 0 && ly <= 28 && lx >= lb.x0 && lx <= lb.x1) { s.mode = 'label'; s.moved = true; s.grabDx = t - d.start; }
   };
   const move = (e: PointerEvent) => {
     const s = st.current; if (!s.pointers.has(e.pointerId)) return;
@@ -253,6 +265,12 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       onView(clampView({ start: s.pinch.mid - frac * span, end: s.pinch.mid - frac * span + span }, duration)); return;
     }
     if (s.mode === 'carry') { onCarry?.('move', e.clientX, e.clientY); return; }
+    // The selection's label: sideways moves the whole selection, down carries it to a slot.
+    if (s.mode === 'label') {
+      const ddx = Math.abs(e.clientX - s.anchorX), ddy = Math.abs(e.clientY - s.anchorY);
+      if (ddy > 14 && ddy > ddx && onCarry) { s.mode = 'carry'; onCarry('start', e.clientX, e.clientY); return; }
+      if (ddx > 6) s.mode = 'move'; else return;
+    }
     if (Math.abs(e.clientX - s.anchorX) > s.dead) s.moved = true;
     void prev;
     // A press inside the selection that goes clearly down (towards the slots) carries the selection instead of moving it.
@@ -264,9 +282,11 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     // A new selection only once the finger has clearly travelled: until then the old selection stays untouched.
     if (s.mode === 'create' && !s.armed && Math.abs(e.clientX - s.anchorX) > s.dead) s.armed = true;
     if (s.mode === 'create' && s.armed) setDraft({ start: Math.min(s.anchor, t), end: Math.max(s.anchor, t) }, t >= s.anchor ? 'end' : 'start');
-    else if (s.mode === 'start' && d) setDraft({ start: t, end: d.end }, 'start');
-    else if (s.mode === 'end' && d) setDraft({ start: d.start, end: t }, 'end');
-    else if (s.mode === 'move' && d) { const len = d.end - d.start; const a = Math.max(0, Math.min(duration - len, t - s.grabDx)); onDraft({ start: a, end: a + len }); }
+    else if ((s.mode === 'start' || s.mode === 'end') && d && s.moved) {
+      const te = Math.max(0, Math.min(duration, t - s.edgeOffset));
+      if (s.mode === 'start') setDraft({ start: te, end: d.end }, 'start'); else setDraft({ start: d.start, end: te }, 'end');
+    }
+    else if (s.mode === 'move' && d && s.moved) { const len = d.end - d.start; const a = Math.max(0, Math.min(duration - len, t - s.grabDx)); onDraft({ start: a, end: a + len }); }
   };
   const up = (e: PointerEvent) => {
     const s = st.current; s.pointers.delete(e.pointerId);
@@ -274,7 +294,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     if (s.mode === 'carry') { s.mode = 'none'; onCarry?.('end', e.clientX, e.clientY); return; }
     if (s.pointers.size === 0) {
       // A tap is a press that did not drag, on empty waveform or inside a selection (not on a handle).
-      if ((s.mode === 'create' || s.mode === 'move') && !s.moved) {
+      if (s.mode !== 'pinch' && s.mode !== 'label' && !s.moved) {
         const now = e.timeStamp, t = px2t(e.clientX);
         if (now - s.lastTap.t < 320 && Math.abs(e.clientX - s.lastTap.x) < 24) { s.lastTap = { t: 0, x: 0 }; onDoubleTap(t); }
         else { s.lastTap = { t: now, x: e.clientX }; onSeek(t); }

@@ -345,7 +345,7 @@ export function App() {
                 </div>
                 <div class="wave-read muted"><span class="mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>{zoomLevel > 1.05 && <span>Zoom {zoomLevel.toFixed(1)}×</span>}</div>
               </div>
-              <p class="muted hint">{draft ? 'Drag the round handles to adjust · drag the selection down onto a slot to save it' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
+              <p class="muted hint">{draft ? 'Drag inside the selection to move it, or down onto a slot to save it · the round handles adjust its ends' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
 
               <div class="slots tiles-slots" style={{ '--n': cap }}>
                 {Array.from({ length: cap }, (_, i) => {
@@ -373,7 +373,7 @@ export function App() {
                 })}
               </div>
 
-              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s{draftViability !== null && <> · <b class="ink viab" title="Chance that the key of this selection comes out right, from its sound and its length">viability {Math.round(draftViability * 100)}%</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div></> : 'No selection yet.'}</div>
+              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s{draftViability !== null && <> · <b class="ink viab" title="Chance that the key of this selection comes out right, from its sound and its length">viability {Math.round(draftViability * 100)}%</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div><button class="btn sm clear-sel" onClick={() => { setDraft(null); setEditingId(null); }}>Clear selection</button></> : 'No selection yet.'}</div>
               <div class="actions">
                 <button class="btn primary block xl" disabled={!draft || !!busy} onClick={() => draft && void analyse(draft, editingId ? slots.find((s) => s.id === editingId)!.name : 'Selection')}>Analyse selection{draft ? ` · ${regionSeconds(draft).toFixed(0)} s` : ''}</button>
                 <div class="actions-row">
