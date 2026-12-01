@@ -1,6 +1,6 @@
-# Tonic Engine
+# MCore
 
-The audio and music analysis of Tonic as a library, so other Moshly apps can reuse it (a first candidate: a level and frequency tool for live sound, "Pressure"). It is the part of Tonic that is **ours**: plain TypeScript, no dependencies.
+MCore is the Moshly audio and music analysis engine (not the app: the app is Tonic). It started as the analysis of Tonic and is a library, so other Moshly apps can reuse it (a first candidate: a level and frequency tool for live sound, "Pressure"). It is the part of Tonic that is **ours**: plain TypeScript, no dependencies.
 
 **To reuse it, copy this folder (`src/engine/`) whole.** Nothing outside it is needed, and `tests/unit/engine-boundary.test.ts` fails if that stops being true.
 
@@ -38,7 +38,7 @@ const key = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.
 
 ## The whole analysis
 
-`analyse(input)` (`analyse.ts`) runs everything on a region and returns `AnalysisResult` (schema `tonic.result/1`), with `engine: { name: 'tonic-engine', version }`. Tempo is `tempo.ts` (onset strength, comb autocorrelation, octave prior). Decoding, recording, the worker, the UI and plan logic are app code on purpose.
+`analyse(input)` (`analyse.ts`) runs everything on a region and returns `AnalysisResult` (schema `tonic.result/1`), with `engine: { name: 'mcore', version }`. Tempo is `tempo.ts` (onset strength, comb autocorrelation, octave prior). Decoding, recording, the worker, the UI and plan logic are app code on purpose.
 
 ## Rules for changing it
 

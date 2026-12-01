@@ -1,5 +1,5 @@
 /**
- * Tonic Engine: the audio and music analysis of Tonic, as a library any Moshly app can reuse.
+ * MCore: the audio and music analysis of Tonic, as a library any Moshly app can reuse.
  *
  * What it is: plain TypeScript, no dependencies, no DOM, no network, no storage, no UI framework; deterministic (same samples in,
  * same numbers out). It runs in a browser tab, a Web Worker or Node. What it is not: a decoder or a player. The app hands it

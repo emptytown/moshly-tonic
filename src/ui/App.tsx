@@ -398,7 +398,7 @@ export function App() {
           </>
         )}
       </main>
-      <footer>Tonic · the Tonic Engine, on your device · A Moshly app</footer>
+      <footer>Tonic · MCore, on your device · A Moshly app</footer>
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
       {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={(x) => void recover(x)} onClose={() => setHistoryOpen(false)} />}
       {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} onClose={() => setPaid(null)} />}

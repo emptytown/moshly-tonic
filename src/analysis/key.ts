@@ -1,2 +1,2 @@
-// Moved into the Tonic Engine (src/engine/key.ts); kept so existing imports keep working.
+// Moved into MCore (src/engine/key.ts); kept so existing imports keep working.
 export * from '../engine/key';

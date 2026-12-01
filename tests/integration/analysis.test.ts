@@ -3,7 +3,7 @@ import { MAX_ANALYSIS_SECONDS } from '../../src/analysis/constants';
 import { analyse, ENGINE } from '../../src/engine/analyse';
 import { asInput, chord, clicks, sine } from '../helpers/synth';
 
-// The shipped analysis: the Tonic Engine end to end (no third-party code).
+// The shipped analysis: MCore end to end (no third-party code).
 
 describe('synthetic fixtures', () => {
   it('a 440 Hz sine gives tonic A', () => {

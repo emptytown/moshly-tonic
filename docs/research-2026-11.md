@@ -1,8 +1,8 @@
-# Research notes: techniques, data and legal checks for the Tonic Engine and the next Moshly audio apps
+# Research notes: techniques, data and legal checks for MCore and the next Moshly audio apps
 
 Collected by a research agent on 2026-11-28 from public papers, standards and documentation. Sources are tagged (peer-reviewed / vendor / blog / unverified background). Nothing here is code; verify the flagged numbers before quoting them. Not legal advice.
 
-# Tonic Engine — web research notes (2026-11-28)
+# MCore — web research notes (2026-11-28)
 
 Scope: methods that could improve a small, dependency-free TypeScript audio analysis engine (key, chords, tempo, loudness), plus its next two products: "Pressure" (live SPL) and a sound-system alignment app.
 Labels used below: **[PR]** = peer-reviewed paper or standard; **[DOC]** = vendor or library documentation; **[BLOG]** = practitioner, blog or forum claim; **[KNOW]** = textbook knowledge I could not re-check online this session, so verify before relying on it.

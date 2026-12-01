@@ -32,7 +32,7 @@ export interface AnalyseOptions {
 }
 
 /** Name and version of this engine, written into every result. Bump the version when results change. */
-export const ENGINE = { name: 'tonic-engine', version: '1.1.0' } as const;
+export const ENGINE = { name: 'mcore', version: '1.1.0' } as const;
 
 /**
  * The whole analysis of one region: key (with its prediction set and harmonic function), scales, tempo, loudness, chords, material.

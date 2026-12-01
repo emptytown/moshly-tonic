@@ -1,7 +1,7 @@
 # Provenance: where our algorithms come from
 
 **Rule: what ships to the user is our own code.** Essentia is used for one thing only: as a black-box oracle while we build and check our own engine
-(it was the shipped engine until the Tonic Engine replaced it end to end; it is now a development dependency only, never in the build). Nothing of Essentia's source is copied into `src/engine/`, and nothing in `src/engine/` may import it.
+(it was the shipped engine until MCore replaced it end to end; it is now a development dependency only, never in the build). Nothing of Essentia's source is copied into `src/engine/`, and nothing in `src/engine/` may import it.
 
 ## Clean-room discipline
 

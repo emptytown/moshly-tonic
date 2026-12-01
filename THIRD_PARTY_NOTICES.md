@@ -1,6 +1,6 @@
 # Third-party notices
 
-Tonic is proprietary (see `LICENSE`). Its analysis is the Tonic Engine, our own code. It bundles the components below. Versions are the ones locked in `pnpm-lock.yaml`.
+Tonic is proprietary (see `LICENSE`). Its analysis is MCore, our own code. It bundles the components below. Versions are the ones locked in `pnpm-lock.yaml`.
 
 ## Shipped to the browser
 

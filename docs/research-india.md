@@ -2,9 +2,9 @@
 
 Collected by a research agent on 2026-11-28. Full texts could not be opened from the session (zenodo.org, archives.ismir.net, repositori.upf.edu and others refused), so almost every number is marked [snippet] and must be checked against the papers before quoting. Methods only, no code; no datasets downloaded. Saraga / CompMusic data are NonCommercial: commercial evaluation needs written permission.
 
-# Indian research on acoustics and Indian music: findings for the Tonic Engine
+# Indian research on acoustics and Indian music: findings for MCore
 
-Date: 2026-11-28. Prepared for Tonic Engine / Tonic / Pressure / alignment tool.
+Date: 2026-11-28. Prepared for MCore / Tonic / Pressure / alignment tool.
 
 ## Method and limits (read first)
 
@@ -43,7 +43,7 @@ Date: 2026-11-28. Prepared for Tonic Engine / Tonic / Pressure / alignment tool.
   - Reported 90–100% on Carnatic music **[snippet]**.
 - **Benchmark data:** the CompMusic "Indian Art Music Tonic Datasets" give a tonic in Hz plus tradition and singer gender: https://compmusic.upf.edu/ar/iam-tonic-dataset. The audio comes from commercial releases (see Q6).
 
-**What it means for the Tonic Engine**
+**What it means for MCore**
 
 - **Our chroma-by-harmonic-explanation step is close to the salience step these methods use.** The missing pieces are:
   1. A **continuous pitch histogram** in cents relative to an arbitrary reference (for example 10 cents per bin), rather than 12-TET bins.
@@ -296,12 +296,12 @@ Not covered: IIT Kharagpur, IIT Kanpur, IIIT Hyderabad and the Amrita music grou
 
 ## Six ranked actions
 
-1. **Drone-aware tonic estimator (Tonic Engine). Gain: high. Cost: low to medium (about 1–2 weeks).**
+1. **Drone-aware tonic estimator (MCore). Gain: high. Cost: low to medium (about 1–2 weeks).**
    - Build a 10-cent pitch-salience histogram from our existing harmonic peak explanation.
    - Search for Sa in 110–370 Hz with a Sa + Pa (or Ma) + octave template.
    - Output the tonic in Hz and its offset in cents from 12-TET, as a conformal set (Pa and Ma alternatives).
    - Benefits: Indian, Arabic and Turkish music, drone-based folk, and general robustness of the tuning estimate.
-2. **Tempo hierarchy instead of one BPM (Tonic Engine). Gain: high. Cost: low.**
+2. **Tempo hierarchy instead of one BPM (MCore). Gain: high. Cost: low.**
    - Return candidate periods at integer ratios with scores, plus "surface vs metric" labels.
    - Search cycle lengths of 3, 5, 7, 10, 12, 14 and 16 beats.
    - Directly addresses the tempo octave weakness.

@@ -2,7 +2,7 @@
 
 Collected by a research agent on 2026-11-29. Numbers marked [computed] come from the agent's own numpy check; [snippet] numbers were seen only in search snippets and need checking. Methods only, no code.
 
-# Tonality detection in noisy environments — physics and signal theory for the Tonic Engine
+# Tonality detection in noisy environments — physics and signal theory for MCore
 
 Scope: what each kind of real-world noise does to each stage of the engine (8192-pt FFT @ 44.1 kHz, Blackman-Harris 4-term, peak picking with log-parabolic interpolation, circular-mean tuning, harmonic-explanation chroma, Krumhansl-Kessler (KK) key correlation, YIN, calibrated confidence / conformal sets), and the physically optimal response.
 

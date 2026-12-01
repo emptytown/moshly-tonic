@@ -1,4 +1,4 @@
-# Measurement core (Tonic Engine)
+# Measurement core (MCore)
 
 The measurement core of the future Moshly sound-system alignment app: dual-channel FFT analysis of a **reference** signal
 (what was sent to the system, e.g. the console feed or a generated stimulus) against a **measurement** microphone. It follows

@@ -52,7 +52,7 @@ Research note, 29 November 2026. Only this file was written.
 
 ---
 
-## B. Rules for Tonic Engine
+## B. Rules for MCore
 
 Notation: windows *w* (5 s); 1-s frames *f*; `C[f]` = chroma, `B[f]` = bass chroma (both normalised to sum 1); key *K* with tonic *k*; degrees mod 12 relative to *k*. All thresholds are **[proposal]** and need tuning on the evaluation set (section C).
 

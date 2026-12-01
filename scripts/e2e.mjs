@@ -97,7 +97,7 @@ if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> t
 }
 
 const extra = run.newRequests.filter((u) => !/analysis\.worker/.test(u));
-if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script (the Tonic Engine, no WASM)');
+if (extra.length) fail('unexpected requests during first analysis: ' + extra.join(', ')); else ok('first analysis requested only the worker script (MCore, no WASM)');
 if (run.newRequests.some((u) => /\.wasm$/.test(u))) fail('a WASM file was fetched: third-party code in the shipped path?'); else ok('no WASM anywhere: the analysis is our own TypeScript');
 { const wcsp = (await page.request.get(URL + run.newRequests.find((u) => /analysis\.worker/.test(u)).replace(/^\//, ''))).headers()['content-security-policy'] ?? ''; if (/unsafe-eval|wasm-unsafe-eval/.test(wcsp)) fail('worker CSP still allows eval: ' + wcsp); else ok('worker runs under the strict CSP (no eval, no WASM)'); }
 

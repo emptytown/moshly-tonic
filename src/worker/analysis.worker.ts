@@ -12,7 +12,7 @@ export type WorkerResponse =
 
 const post = (m: WorkerResponse) => (self as unknown as Worker).postMessage(m);
 
-/** The Tonic Engine runs here, off the main thread. Plain TypeScript: nothing to download or start. */
+/** MCore runs here, off the main thread. Plain TypeScript: nothing to download or start. */
 self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const { id } = ev.data;
   try {

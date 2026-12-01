@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 
 const dist = path.resolve('dist');
 const BUDGET_INITIAL_GZIP = 150 * 1024;
-const BUDGET_WASM_GZIP = 0; // no WASM: the analysis is the Tonic Engine (TypeScript)
+const BUDGET_WASM_GZIP = 0; // no WASM: the analysis is MCore (TypeScript)
 const gz = (f) => zlib.gzipSync(fs.readFileSync(f), { level: 9 }).length;
 const kb = (n) => (n / 1024).toFixed(1) + ' KB';
 

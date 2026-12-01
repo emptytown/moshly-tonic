@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// The Tonic Engine (src/engine) is a library other Moshly apps copy whole. It must not lean on anything outside its folder
+// MCore (src/engine) is a library other Moshly apps copy whole. It must not lean on anything outside its folder
 // or on the browser: that is what makes it reusable (a Web Worker, Node, another app's UI). See src/engine/README.md.
 const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 const files = walk('src/engine').filter((f) => /\.ts$/.test(f));
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-describe('Tonic Engine boundary', () => {
+describe('MCore boundary', () => {
   it('has the files we expect (guards against an empty glob)', () => { expect(files.length).toBeGreaterThan(10); expect(files).toContain('src/engine/index.ts'); });
   it('imports only from inside src/engine: no packages, no app code', () => {
     const bad: string[] = [];

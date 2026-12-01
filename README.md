@@ -1,7 +1,9 @@
 # Tonic
 
 Drop an audio file, get its **key, scale, BPM and loudness**. Everything runs in your browser: **no audio is ever uploaded**.
-A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is the **Tonic Engine** (`src/engine/`), our own code with no third-party analysis library.
+A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is **MCore** (`src/engine/`), our own code with no third-party analysis library.
+
+**Names:** *Tonic* is the app; *MCore* is the analysis engine inside it, kept separate so other Moshly apps (Pressure, the sound-system alignment app) can use it under its own name.
 
 - **Waveform with region selection:** drag to select up to 60 s, save up to **3 selections** per file, analyse one or all.
 - **Pinch / Ctrl + scroll zoom**, Shift + scroll or two-finger pan, and an overview strip for the whole file.
@@ -61,7 +63,7 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
-- **Tonic Engine** (`src/engine/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
+- **MCore** (`src/engine/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
 - **Vitest 5** for tests. **Playwright + Chromium** for `scripts/e2e.mjs` (not a runtime dependency).
 
 ### The reference oracle (development only, never shipped)
@@ -110,7 +112,7 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 | Measure | Result |
 |---|---|
 | Initial bundle, gzip (HTML + JS + CSS, no worker) | **32.2 KB** (budget 150 KB) |
-| Analysis worker = the whole Tonic Engine, gzip (lazy) | **10.0 KB** (was 48 KB worker + 527 KB WASM with the third-party engine) |
+| Analysis worker = the whole MCore, gzip (lazy) | **10.0 KB** (was 48 KB worker + 527 KB WASM with the third-party engine) |
 | Analysing a 60 s region, in the worker | about **1.8 s** (was about 3.2 s) |
 | Click on "Analyse" to results on screen, 60 s, warm cache | about 2.0 s |
 | Extra browser memory during a 60 s analysis | about **+33 MB** (was +106 MB) (resident memory of the whole Chromium process tree, sampled every 50 ms; baseline about 750 MB) |

@@ -14,7 +14,7 @@ for (const { idx, spec } of items) {
   if (task === 'features') parentPort!.postMessage({ idx, value: opts.engine === 'own' ? extractChromaOwn(mono, SR, () => {}, opts) : extractChromaFeatures(E, mono, SR, () => {}, opts) });
   else {
     const input = { left: mono, right: mono, sampleRate: SR, fileName: 'synth', fileDurationSeconds: spec.seconds, fileSampleRate: SR, fileChannels: 1, regionStart: 0 };
-    // the shipped Tonic Engine unless the reference pipeline is asked for
+    // the shipped MCore unless the reference pipeline is asked for
     parentPort!.postMessage({ idx, value: opts.engine === 'essentia' ? analyse(E, input) : engineAnalyse(input) });
   }
 }

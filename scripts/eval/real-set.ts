@@ -45,7 +45,7 @@ for (const [file, title, keyText, chordText, start, bpmText, endText] of rows) {
     for (const [wa, wb] of windows) {
       const left = lAll.subarray(wa, wb), right = rAll.subarray(wa, wb);
       const inp = { left, right, sampleRate: SR, fileName: file, fileDurationSeconds: lAll.length / SR, fileSampleRate: null, fileChannels: 2, regionStart: Number(start || 0) + wa / SR };
-      // 'own' is the shipped Tonic Engine end to end (chroma, key, tempo, loudness); 'essentia' is the reference pipeline (oracle).
+      // 'own' is the shipped MCore end to end (chroma, key, tempo, loudness); 'essentia' is the reference pipeline (oracle).
       const r = chroma === 'own' ? engineAnalyse(inp, () => {}, { ownChroma, key: ownKey }) : analyse(E, inp, () => {}, { chroma });
       first ??= r; totalSec += r.region.seconds;
       r.chroma.forEach((v, k) => (chromaSum[k] += v * r.region.seconds));
