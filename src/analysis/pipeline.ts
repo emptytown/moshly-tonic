@@ -7,8 +7,8 @@ import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
 } from './theory';
 
-import type { EssentiaLike } from '../../engine/src/types';
-import { dispose } from '../../engine/src/types';
+import type { EssentiaLike } from '../../audio-core/src/types';
+import { dispose } from '../../audio-core/src/types';
 
 export type { EssentiaLike };
 

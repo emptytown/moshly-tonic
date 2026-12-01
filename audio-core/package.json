@@ -1,0 +1,19 @@
+{
+  "name": "@moshly/audio-core",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "description": "Moshly Audio Core: essentia.js loader, worker shim, typed essentia surface and the pitch tracker. Shared by Tonic and Hz.",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --root . --dir tests"
+  },
+  "peerDependencies": {
+    "essentia.js": "^0.1.3"
+  },
+  "devDependencies": {
+    "essentia.js": "0.1.3",
+    "vitest": "5.1.2"
+  }
+}

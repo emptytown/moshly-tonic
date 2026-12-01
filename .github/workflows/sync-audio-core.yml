@@ -1,0 +1,85 @@
+name: Sync Moshly Audio Core
+
+# Keeps audio-core/ in step with emptytown/moshly-modules (modules/MoshlyAudioCore). Runs daily, when moshly-modules
+# signals a change (repository_dispatch from moshly-modules/.github/workflows/audio-core.yml), or by hand with any ref.
+# A PR is opened only when Tonic's tests (the core's contract tests included), build and size budget pass.
+# The browser check (scripts/e2e.mjs) needs audio fixtures and is run by hand before merging; see the README.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  repository_dispatch:
+    types: [audio-core-updated]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'moshly-modules branch, tag or commit (empty = its default branch)'
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-audio-core
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Copy the audio core from moshly-modules
+        id: sync
+        env:
+          # AUDIO_CORE_REF (repository variable) pins a moshly-modules branch, e.g. while its default branch has no module yet.
+          REF: ${{ inputs.ref || github.event.client_payload.sha || vars.AUDIO_CORE_REF }}
+        run: |
+          if [ -n "$REF" ]; then node scripts/sync-audio-core.mjs --ref "$REF"; else node scripts/sync-audio-core.mjs; fi
+
+      - name: Install
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Unit, integration and contract tests
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm test
+
+      - name: Build and size budget
+        if: steps.sync.outputs.changed == 'true'
+        run: pnpm build && pnpm size
+
+      - name: Open the update PR
+        id: pr
+        if: steps.sync.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/audio-core
+          delete-branch: true
+          add-paths: |
+            audio-core
+            package.json
+            pnpm-lock.yaml
+          commit-message: 'Sync Moshly Audio Core ${{ steps.sync.outputs.version }} (${{ steps.sync.outputs.sha }})'
+          title: 'Moshly Audio Core → ${{ steps.sync.outputs.version }}'
+          body: |
+            ${{ steps.sync.outputs.summary }}
+
+            Changes in the module: https://github.com/emptytown/moshly-modules/compare/${{ steps.sync.outputs.old_sha }}...${{ steps.sync.outputs.sha }}
+
+            Checked on the new core in this run: unit, integration and contract tests, production build and size budget.
+            Not run by the bot: the browser check (`node scripts/e2e.mjs <fixtures>`).
+            Merging deploys Tonic to production.
+
+      - name: Merge automatically (only if AUDIO_CORE_AUTOMERGE is "true")
+        if: steps.pr.outputs.pull-request-number && vars.AUDIO_CORE_AUTOMERGE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge ${{ steps.pr.outputs.pull-request-number }} --squash --delete-branch

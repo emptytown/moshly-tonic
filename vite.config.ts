@@ -7,7 +7,7 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0, // the WASM must stay a separate, cacheable file
     sourcemap: false,
-    chunkSizeWarningLimit: 700, // the worker chunk carries the engine; the initial bundle has its own budget (scripts/size.mjs)
+    chunkSizeWarningLimit: 700, // the worker chunk carries the audio core; the initial bundle has its own budget (scripts/size.mjs)
   },
   // Classic (IIFE) worker on purpose: the essentia WASM glue only detects a worker via importScripts,
   // which module workers do not have.

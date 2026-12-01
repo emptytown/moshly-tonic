@@ -1,0 +1,21 @@
+{
+  "repo": "emptytown/moshly-modules",
+  "path": "modules/MoshlyAudioCore",
+  "ref": "local:claude/compassionate-edison-y8rm4b",
+  "sha": "720322e3242b72505935d0a46c9fe77eb3da42e0",
+  "version": "0.3.0",
+  "essentia": "^0.1.3",
+  "files": [
+    "src/document-shim.ts",
+    "src/essentia.d.ts",
+    "src/index.ts",
+    "src/loader.ts",
+    "src/pitch.ts",
+    "src/types.ts",
+    "src/version.ts",
+    "tests/contract.test.ts",
+    "tests/node-essentia.ts",
+    "tests/pluck.ts",
+    "package.json"
+  ]
+}
