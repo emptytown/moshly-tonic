@@ -1,34 +1,49 @@
 # MCore
 
-MCore is the Moshly audio and music analysis engine (not the app: the app is Tonic). It started as the analysis of Tonic and is a library, so other Moshly apps can reuse it (a first candidate: a level and frequency tool for live sound, "Pressure"). It is the part of Tonic that is **ours**: plain TypeScript, no dependencies.
+MCore is the Moshly audio and music analysis engine. It is not an app: **Tonic** and **Hz** are the apps that use it.
 
-**To reuse it, copy this folder (`src/engine/`) whole.** Nothing outside it is needed, and `tests/unit/engine-boundary.test.ts` fails if that stops being true.
+**Source of truth: `emptytown/moshly-modules`, `modules/MCore/`.** Apps carry a copy (Tonic: `src/mcore/`); change it there and copy it over.
+
+## Shape: one core, one bridge per app
+
+```
+core/            the one shared base: DSP, pitch, key, chords, tempo, loudness, SPL, measurement
+bridges/tonic/   Tonic: a region of a file analysed at once (analyse → AnalysisResult, viability of a selection)
+bridges/hz/      Hz: real time, block by block (tuner: note, Hz, cents; peak and RMS in dBFS; third-octave RTA)
+index.ts         core, plus the bridges as namespaces (tonic, hz)
+```
+
+Rules (checked by `tests/unit/mcore-boundary.test.ts`):
+- `core/` imports nothing from outside `core/`.
+- Each bridge imports only `core/` and itself. **Bridges never import each other**: each app's needs stay its own.
+- Nothing in MCore touches the browser or the runtime (no DOM, storage, network, audio devices): the app reads the
+  microphone or decodes the file and hands MCore samples.
+- A need shared by two apps moves into `core/`; a need of one app stays in its bridge.
 
 ## Contract
 
 - No DOM, no network, no storage, no UI framework, no decoder or player. Runs in a browser tab, a Web Worker or Node.
 - Deterministic: the same samples in give the same numbers out.
-- It never imports third-party analysis code (`tests/unit/provenance.test.ts`, `tests/unit/engine-boundary.test.ts`). A reference extractor is used only in development, outside this folder, to compare against.
+- It never imports third-party analysis code (`tests/unit/provenance.test.ts`, `tests/unit/mcore-boundary.test.ts`). A reference extractor is used only in development, outside this folder, to compare against.
 - Input is mono `Float32Array` samples and their sample rate (decode and mix down in the app). Output is plain data.
 
-## What is inside
+## What is inside `core/`
 
 | Area | Files | Gives |
 |---|---|---|
 | Signal | `fft.ts`, `window.ts`, `spectral.ts`, `spectrogram.ts`, `loudness.ts` | FFT, windows, spectral peaks and centroid, a log-band spectrogram, ITU-R BS.1770 loudness (K-weighting, gating) |
 | Pitch | `chroma.ts`, `pitch.ts` | Chroma by harmonic explanation of spectral peaks (a note is credited for the partials it explains, not for each partial), tuning estimate, bass chroma, stiff-string option |
 | Tempo | `tempo.ts` | Onset strength in log bands, autocorrelation scored on a comb of the period's multiples, log-normal octave prior |
-| Whole analysis | `analyse.ts` | Everything above on one region, as `AnalysisResult` |
 | Key | `key.ts`, `function.ts`, `calibration.ts`, `conformal.ts` | 24-key ranking by profile ensemble, harmonic-function evidence (V -> I), calibrated confidence, conformal prediction sets |
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |
 | Types | `types.ts` | `ChromaFeatures`, `AnalysisResult` (schema `tonic.result/1`) |
 | SPL | `spl/weighting.ts`, `spl/levels.ts`, `spl/bands.ts`, `spl/advice.ts` | A/C/Z weighting filters, F/S time weighting, Leq/LAeq (running, sliding), LCpeak, calibration offset, 1/1 and 1/3-octave bands, "lower band i by g dB" advice. Not certified, see `spl/README.md` |
 
-`index.ts` is the public surface: import from there.
+`core/index.ts` is the core's public surface; the bridges have their own `index.ts`.
 
 ```ts
-import { extractChromaOwn, estimateKey, stepsOf, estimateChordsInKey, meanChroma, DEFAULT_KEY_OPTIONS, CONFORMAL_Q } from './engine';
+import { extractChromaOwn, estimateKey, stepsOf, estimateChordsInKey, meanChroma, DEFAULT_KEY_OPTIONS, CONFORMAL_Q } from './mcore/core';
 
 const f = extractChromaOwn(mono, sampleRate);                       // chroma per frame, tuning, bass chroma
 const steps = stepsOf(estimateChordsInKey(f.chroma, f.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 }));
@@ -36,9 +51,15 @@ const key = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.
   { ...DEFAULT_KEY_OPTIONS, profiles: ['krumhansl'], compress: 0.5, conformalQ: CONFORMAL_Q.own });
 ```
 
-## The whole analysis
+## Tonic bridge: the whole analysis
 
-`analyse(input)` (`analyse.ts`) runs everything on a region and returns `AnalysisResult` (schema `tonic.result/1`), with `engine: { name: 'mcore', version }`. Tempo is `tempo.ts` (onset strength, comb autocorrelation, octave prior). Decoding, recording, the worker, the UI and plan logic are app code on purpose.
+`analyse(input)` (`bridges/tonic/analyse.ts`) runs everything on a region and returns `AnalysisResult` (schema `tonic.result/1`), with `engine: { name: 'mcore', version }`. Tempo is `tempo.ts` (onset strength, comb autocorrelation, octave prior). Decoding, recording, the worker, the UI and plan logic are app code on purpose.
+
+## Hz bridge: real time
+
+`hzFrame(time, spectrumDb, sampleRate, fftSize)` (`bridges/hz/live.ts`) turns one block of live samples and its spectrum (as a
+browser AnalyserNode gives them) into a frame: peak and RMS in dBFS, the note (YIN on a low band, so a phone microphone that loses
+the fundamental still reads E1) with Hz and cents, and third-octave levels. `livePitch`, `noteOf` and `levelOf` are there too.
 
 ## Rules for changing it
 

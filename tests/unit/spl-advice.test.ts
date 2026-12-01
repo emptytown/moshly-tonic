@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutNeeded, effectOfCut, effectOfCuts, maxDropOf, planCuts } from '../../src/engine/spl/advice';
+import { cutNeeded, effectOfCut, effectOfCuts, maxDropOf, planCuts } from '../../src/mcore/core/spl/advice';
 
 describe('effectOfCut: dL = 10 log10(1 - p (1 - 10^(-g/10)))', () => {
   it('known values', () => {

@@ -1,2 +1,2 @@
-// Moved into MCore (src/engine/classify.ts); kept so existing imports keep working.
-export * from '../engine/classify';
+// Moved into MCore (src/mcore/core/classify.ts); kept so existing imports keep working.
+export * from '../mcore/core/classify';

@@ -1,2 +1,2 @@
-// Moved into MCore (src/engine/chords.ts); kept so existing imports keep working.
-export * from '../engine/chords';
+// Moved into MCore (src/mcore/core/chords.ts); kept so existing imports keep working.
+export * from '../mcore/core/chords';

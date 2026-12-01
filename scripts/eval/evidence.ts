@@ -9,7 +9,7 @@ import { windowChromas } from '../../src/analysis/chroma';
 import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys } from '../../src/analysis/key';
 import { relativeOf } from '../../src/analysis/theory';
-import { extractChromaOwn } from '../../src/engine/chroma';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { runPool } from './pool';
 import { PROGRESSION_KIND, corpus } from './synth';

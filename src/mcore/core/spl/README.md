@@ -1,6 +1,6 @@
 # SPL core (for "Pressure")
 
-Sound-level maths for a live-sound tool that keeps a show under a limit (e.g. 100 dB(A) LAeq) by suggesting which frequency bands to lower instead of the master fader. Plain TypeScript, no dependencies, same contract as the rest of `src/engine/`.
+Sound-level maths for a live-sound tool that keeps a show under a limit (e.g. 100 dB(A) LAeq) by suggesting which frequency bands to lower instead of the master fader. Plain TypeScript, no dependencies, same contract as the rest of `src/mcore/core/`.
 
 | File | Gives |
 |---|---|

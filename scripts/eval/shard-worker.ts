@@ -2,8 +2,8 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { analyse } from '../oracle/pipeline';
 import { extractChromaFeatures } from '../oracle/features';
-import { analyse as engineAnalyse } from '../../src/engine/analyse';
-import { extractChromaOwn } from '../../src/engine/chroma';
+import { analyse as engineAnalyse } from '../../src/mcore/bridges/tonic/analyse';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { SR, makeClip, type ClipSpec } from './synth';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandBins, computeSpectrogram, spectrogramPixels } from '../../src/engine/spectrogram';
+import { bandBins, computeSpectrogram, spectrogramPixels } from '../../src/mcore/core/spectrogram';
 
 const SR = 44100;
 const tone = (f: number, secs: number) => Float32Array.from({ length: Math.round(secs * SR) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * f * i) / SR));

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ANALYSIS_SECONDS } from '../../src/analysis/constants';
-import { analyse, ENGINE } from '../../src/engine/analyse';
+import { analyse, ENGINE } from '../../src/mcore/bridges/tonic/analyse';
 import { asInput, chord, clicks, sine } from '../helpers/synth';
 
 // The shipped analysis: MCore end to end (no third-party code).

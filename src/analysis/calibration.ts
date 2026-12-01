@@ -1,2 +1,2 @@
-// Moved into MCore (src/engine/calibration.ts); kept so existing imports keep working.
-export * from '../engine/calibration';
+// Moved into MCore (src/mcore/core/calibration.ts); kept so existing imports keep working.
+export * from '../mcore/core/calibration';

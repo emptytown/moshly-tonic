@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateTempo } from '../../src/engine/tempo';
+import { estimateTempo } from '../../src/mcore/core/tempo';
 
 const SR = 44100;
 const clicks = (bpm: number, seconds: number, jitterMs = 0) => {

@@ -1,5 +1,5 @@
-/** Audit of src/engine/loudness.ts: K-weighting at 44.1 and 48 kHz vs the analogue prototype and BS.1770-4 tables, EBU 3341 style sine tests. */
-import { kWeighting, integratedLoudness } from '../../src/engine/loudness';
+/** Audit of src/mcore/core/loudness.ts: K-weighting at 44.1 and 48 kHz vs the analogue prototype and BS.1770-4 tables, EBU 3341 style sine tests. */
+import { kWeighting, integratedLoudness } from '../../src/mcore/core/loudness';
 type Bq = { b0: number; b1: number; b2: number; a1: number; a2: number };
 const resp = (q: Bq, f: number, sr: number) => {
   const w = (2 * Math.PI * f) / sr, c1 = [Math.cos(w), -Math.sin(w)], c2 = [Math.cos(2 * w), -Math.sin(2 * w)];

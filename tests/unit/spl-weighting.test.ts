@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WeightingFilter, analyticWeightingDb, analyticWeightingPower, applyWeighting } from '../../src/engine/spl/weighting';
+import { WeightingFilter, analyticWeightingDb, analyticWeightingPower, applyWeighting } from '../../src/mcore/core/spl/weighting';
 
 /** Nominal 1/3-octave centres 10 Hz .. 20 kHz; the exact base-10 centre is 10^(n/10) with n = 10 .. 43. */
 const NOMINAL = [10, 12.5, 16, 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];

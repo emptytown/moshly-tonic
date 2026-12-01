@@ -1,7 +1,7 @@
 # Tonic
 
 Drop an audio file, get its **key, scale, BPM and loudness**. Everything runs in your browser: **no audio is ever uploaded**.
-A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is **MCore** (`src/engine/`), our own code with no third-party analysis library.
+A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is **MCore** (`src/mcore/core/`), our own code with no third-party analysis library.
 
 **Names:** *Tonic* is the app; *MCore* is the analysis engine inside it, kept separate so other Moshly apps (Pressure, the sound-system alignment app) can use it under its own name.
 
@@ -63,7 +63,7 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
-- **MCore** (`src/engine/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
+- **MCore** (`src/mcore/core/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
 - **Vitest 5** for tests. **Playwright + Chromium** for `scripts/e2e.mjs` (not a runtime dependency).
 
 ### The reference oracle (development only, never shipped)
@@ -124,7 +124,7 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 - **Key:** per-frame spectral peaks give the recording's **tuning** (in cents, from how far peaks sit from the nearest semitone), then each peak is explained by the fundamental that produces it (harmonic explanation with iterative cancellation), giving chroma on a tuning-corrected grid and a separate **bass chroma** (< 250 Hz, where chord roots live) added at weight 0.25.
   The 24 keys are ranked by the mean Pearson correlation with the **Temperley (2005) and Krumhansl-Kessler (1982)** profiles; using both is as accurate as the best one alone and depends less on a single model.
   `score` is a softmax share (sums to 1), `correlation` is Pearson r, `margin` is r(1st) minus r(2nd). See [Key confidence](#key-confidence).
-- **Tempo:** `src/engine/tempo.ts`: onset strength in 24 log bands, autocorrelation scored on a comb of the period's multiples (sub-frame precision), log-normal prior at 120 BPM for the octave (Ellis 2007). On the real set 6/6 confirmed BPMs within 2 %, 24/24 synthetic songs; like the reference it reads a 174 BPM click as 87 (half/double are always listed). The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
+- **Tempo:** `src/mcore/core/tempo.ts`: onset strength in 24 log bands, autocorrelation scored on a comb of the period's multiples (sub-frame precision), log-normal prior at 120 BPM for the octave (Ellis 2007). On the real set 6/6 confirmed BPMs within 2 %, 24/24 synthetic songs; like the reference it reads a 174 BPM click as 87 (half/double are always listed). The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
 - **Material type:** simple deterministic rules on length, onset rate, decay and how well the length fits whole bars. Confidence is the winner's softmax share (scores halved so it does not read as certainty). It is a guess, not a classifier trained on data.
 - **Scale by goal:** conventions, not guarantees. The UI and the JSON both say so.
 - **Chords:** triads only (major and minor) from 1 s windows of chroma. Rough by design.

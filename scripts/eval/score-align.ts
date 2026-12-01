@@ -2,9 +2,9 @@
  * Usage: npx tsx scripts/eval/score-align.ts score.musicxml audio.wav out.csv   (transposition T at the top; set for the score at hand). */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { analyse } from '../../src/engine/analyse';
-import { extractChromaOwn } from '../../src/engine/chroma';
-import { parseChord } from '../../src/engine/chords';
+import { analyse } from '../../src/mcore/bridges/tonic/analyse';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { parseChord } from '../../src/mcore/core/chords';
 const [xml, wav, out] = process.argv.slice(2), SR = 44100, T = 1; // transpose +1: C -> D♭
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const NAMES = ['D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'C♭', 'C'].map((_, i, a) => a[(i + 11) % 12]); // index by pc

@@ -1,18 +1,18 @@
 # Provenance: where our algorithms come from
 
 **Rule: what ships to the user is our own code.** Essentia is used for one thing only: as a black-box oracle while we build and check our own engine
-(it was the shipped engine until MCore replaced it end to end; it is now a development dependency only, never in the build). Nothing of Essentia's source is copied into `src/engine/`, and nothing in `src/engine/` may import it.
+(it was the shipped engine until MCore replaced it end to end; it is now a development dependency only, never in the build). Nothing of Essentia's source is copied into `src/mcore/core/`, and nothing in `src/mcore/core/` may import it.
 
 ## Clean-room discipline
 
 - Implement from the published reference (a paper, a standard, a textbook), never from Essentia's source. Compare against Essentia's **outputs** only, as one compares against a reference meter.
 - Do not paste code, constants tables or comments from Essentia. If a number is needed, take it from the published source and say which one.
 - Every new algorithm gets a line in the table below before it is merged. If you cannot name a public reference, say so; that is a flag, not a formality.
-- `tests/unit/provenance.test.ts` fails if `src/engine/` mentions Essentia, and if new files outside the known adapter list start referencing it.
+- `tests/unit/provenance.test.ts` fails if `src/mcore/core/` mentions Essentia, and if new files outside the known adapter list start referencing it.
 
 This is an engineering discipline, not legal advice. Whether a given implementation is a derivative work is a question for a lawyer; the discipline above is what keeps the question easy to answer.
 
-## References for the code in `src/engine/` and the music analysis
+## References for the code in `src/mcore/core/` and the music analysis
 
 | Piece | Public reference | Notes |
 |---|---|---|

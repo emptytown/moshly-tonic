@@ -1,6 +1,6 @@
 import type { WorkerRequest, WorkerResponse } from '../worker/analysis.worker';
 import type { AnalysisInput, AnalysisResult, Stage } from '../analysis/types';
-import type { ChromaFeatures } from '../engine/types';
+import type { ChromaFeatures } from '../mcore/core/types';
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -48,7 +48,7 @@ export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fra
 
 /**
  * The features of the whole file (chroma, bass, energy per frame), computed once in a worker of its own, so the page can tell
- * the viability of any selection at once (src/engine/viability.ts). Its own worker: cancelling an analysis does not lose them.
+ * the viability of any selection at once (src/mcore/bridges/tonic/viability.ts). Its own worker: cancelling an analysis does not lose them.
  * `signal` aborted (a new file) terminates it.
  */
 export function computeFeatures(mono: Float32Array, sampleRate: number, signal: AbortSignal): Promise<ChromaFeatures> {

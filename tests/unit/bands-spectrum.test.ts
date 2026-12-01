@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsFromSpectrum } from '../../src/engine/spl/bands';
+import { bandsFromSpectrum } from '../../src/mcore/core/spl/bands';
 
 describe('third-octave bands from a live FFT spectrum (RTA)', () => {
   it('puts a 1 kHz tone in the 1 kHz band, about 40 dB above the rest', () => {

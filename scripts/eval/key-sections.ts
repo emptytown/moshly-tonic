@@ -3,10 +3,10 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OWN_KEY_OPTIONS } from '../../src/engine/analyse';
-import { extractChromaOwn } from '../../src/engine/chroma';
-import { keyPath } from '../../src/engine/key';
-import { windowChromas } from '../../src/engine/pitch';
+import { OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { keyPath } from '../../src/mcore/core/key';
+import { windowChromas } from '../../src/mcore/core/pitch';
 
 const args = process.argv.slice(2), root = path.resolve(args[args.indexOf('--root') + 1]);
 const p = JSON.parse(args.find((a) => a.startsWith('{')) ?? '{}');

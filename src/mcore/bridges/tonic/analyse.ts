@@ -1,17 +1,17 @@
-import { classifyMaterial } from './classify';
-import { addSevenths, estimateChordsInKey, progressionOf } from './chords';
-import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from './conformal';
-import { meanChroma, normalise, windowChromas } from './pitch';
-import { integratedLoudness } from './loudness';
-import { estimateTempo } from './tempo';
-import { trackNotes } from './bass';
-import { extractChromaOwn, type OwnChromaOptions } from './chroma';
-import { stepsOf } from './function';
-import { DEFAULT_KEY_OPTIONS, estimateKey, keyPath, type KeyOptions } from './key';
-import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
+import { classifyMaterial } from '../../core/classify';
+import { addSevenths, estimateChordsInKey, progressionOf } from '../../core/chords';
+import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from '../../core/conformal';
+import { meanChroma, normalise, windowChromas } from '../../core/pitch';
+import { integratedLoudness } from '../../core/loudness';
+import { estimateTempo } from '../../core/tempo';
+import { trackNotes } from '../../core/bass';
+import { extractChromaOwn, type OwnChromaOptions } from '../../core/chroma';
+import { stepsOf } from '../../core/function';
+import { DEFAULT_KEY_OPTIONS, estimateKey, keyPath, type KeyOptions } from '../../core/key';
+import type { AnalysisInput, AnalysisResult, ProgressFn } from '../../core/types';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
-} from './theory';
+} from '../../core/theory';
 
 const db = (x: number) => (x > 1e-9 ? 20 * Math.log10(x) : -180);
 

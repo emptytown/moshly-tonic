@@ -12,11 +12,11 @@
  * fitted by logistic regression on selections of real songs with known keys (scripts/eval/fit-viability.ts).
  */
 import { OWN_KEY_OPTIONS } from './analyse';
-import { estimateChordsInKey } from './chords';
-import { stepsOf } from './function';
-import { estimateKey, type KeyOptions } from './key';
-import { meanChroma, windowChromas } from './pitch';
-import type { ChromaFeatures } from './types';
+import { estimateChordsInKey } from '../../core/chords';
+import { stepsOf } from '../../core/function';
+import { estimateKey, type KeyOptions } from '../../core/key';
+import { meanChroma, windowChromas } from '../../core/pitch';
+import type { ChromaFeatures } from '../../core/types';
 
 /** Fitted coefficients (see the file header). */
 export const VIABILITY = { a: -0.026, b: 0.593, c: 0.423 }; // 1966 selections of 18 real songs, 3-60 s; held-out Brier 0.253 -> 0.213

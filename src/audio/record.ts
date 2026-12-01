@@ -1,4 +1,3 @@
-import { DEFAULT_BASS, bassBand, yinFrame } from '../engine/bass';
 
 /** Records from the microphone inside the page. The sound never leaves the browser: it is kept as a Blob and decoded like a dropped file. */
 
@@ -43,31 +42,12 @@ export interface Recording {
 }
 
 /** Meter position 0..1 for an RMS level, on a decibel scale from -60 dBFS (empty) to 0 dBFS (full): a quiet raw microphone still moves it. */
-export const levelOf = (rms: number) => (rms > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(rms) + 60) / 60)) : 0);
+export { levelOf } from '../mcore/bridges/hz';
 
-export interface LiveNote { note: string; hz: number; cents: number; clarity: number }
-const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-/** Note name with octave and cents from a frequency (A4 = 440 Hz). */
-export function noteOf(hz: number): { note: string; cents: number } {
-  const m = 69 + 12 * Math.log2(hz / 440), r = Math.round(m);
-  return { note: `${NAMES[((r % 12) + 12) % 12]}${Math.floor(r / 12) - 1}`, cents: Math.round(100 * (m - r)) };
-}
+export { noteOf, livePitch, type LiveNote } from '../mcore/bridges/hz';
+import { levelOf, livePitch, type LiveNote } from '../mcore/bridges/hz';
 
 /** Asks for the microphone and starts recording. Echo cancelling, noise suppression and auto gain are off: they would change the music being measured. */
-/**
- * The note of a block of live samples (30 Hz - 1 kHz), the way a tuner reads it: YIN on a low-passed, decimated copy, so the
- * period survives a phone microphone that drops the fundamental. null when the block is silent or not clearly periodic.
- */
-export function livePitch(buf: Float32Array, sr: number): LiveNote | null {
-  let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
-  if (e / buf.length < 1e-6) return null;
-  const d = 4, low = bassBand(buf, sr, { ...DEFAULT_BASS, decimate: d, cutoffHz: 1100 }), dsr = sr / d;
-  const tMin = Math.floor(dsr / 1000), tMax = Math.ceil(dsr / 30), W = low.length - tMax - 2;
-  if (W < tMax) return null;
-  const f = yinFrame(low, 0, W, tMin, tMax, 0.15, dsr);
-  if (!(f.clarity >= 0.8) || !(f.hz > 0)) return null;
-  return { ...noteOf(f.hz), hz: f.hz, clarity: f.clarity };
-}
 
 export async function startRecording(onLimit: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });

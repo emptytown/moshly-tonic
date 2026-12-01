@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { smoothPower, smoothComplex } from '../../src/engine/measure/smoothing';
-import { minimumPhase, excessPhase, groupDelay, splitEqable } from '../../src/engine/measure/phase';
+import { smoothPower, smoothComplex } from '../../src/mcore/core/measure/smoothing';
+import { minimumPhase, excessPhase, groupDelay, splitEqable } from '../../src/mcore/core/measure/phase';
 import { peaking, response } from './measure-signals';
 
 const FS = 48000, SIZE = 16384, BINS = SIZE / 2 + 1, BIN_HZ = FS / SIZE;

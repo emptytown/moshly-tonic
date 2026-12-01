@@ -5,12 +5,12 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OWN_KEY_OPTIONS } from '../../src/engine/analyse';
-import { extractChromaOwn } from '../../src/engine/chroma';
-import { conformalQuantile } from '../../src/engine/conformal';
-import { rankKeys } from '../../src/engine/key';
-import { meanChroma } from '../../src/engine/pitch';
-import type { ChromaFeatures } from '../../src/engine/types';
+import { OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { conformalQuantile } from '../../src/mcore/core/conformal';
+import { rankKeys } from '../../src/mcore/core/key';
+import { meanChroma } from '../../src/mcore/core/pitch';
+import type { ChromaFeatures } from '../../src/mcore/core/types';
 import { runPool } from './pool';
 import { parseKey } from './score';
 import { corpus, SR } from './synth';

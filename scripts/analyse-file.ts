@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { analyse } from './oracle/pipeline';
 import { extractChromaFeatures } from './oracle/features';
-import { extractChromaOwn } from '../src/engine/chroma';
+import { extractChromaOwn } from '../src/mcore/core/chroma';
 import { windowChromas } from '../src/analysis/chroma';
 import { rankKeys, DEFAULT_KEY_OPTIONS } from '../src/analysis/key';
 import { NOTE_NAMES, keyName } from '../src/analysis/theory';

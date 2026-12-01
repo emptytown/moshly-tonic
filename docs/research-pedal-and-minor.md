@@ -5,7 +5,7 @@ Research note, 29 November 2026. Only this file was written.
 ## How to read this
 
 - **Full texts were not opened.** WebFetch could not reach `www.mtosmt.org` or `napulen.github.io` from this session (DNS refused). To check the PDFs, those hosts need to be allowed in the session's network settings. Each claim is tagged: **[snippet]** = taken from a search-engine summary of the cited page; **[recall]** = background knowledge of a standard text, not re-checked this session; **[code]** = read from our repository; **[proposal]** = a rule or number I designed, not a published value.
-- Engine facts used below **[code]**: `src/engine/key.ts` adds the bass chroma to the chroma (`bassWeight` 0.25) before the Pearson correlation. `keyPath` spreads the move probability evenly over the 23 other keys (`(1 - 0.99) / 23`), and it already joins relative-key neighbours. `OWN_KEY_OPTIONS` (`analyse.ts`) uses **Krumhansl profiles only**.
+- Engine facts used below **[code]**: `src/mcore/core/key.ts` adds the bass chroma to the chroma (`bassWeight` 0.25) before the Pearson correlation. `keyPath` spreads the move probability evenly over the 23 other keys (`(1 - 0.99) / 23`), and it already joins relative-key neighbours. `OWN_KEY_OPTIONS` (`analyse.ts`) uses **Krumhansl profiles only**.
 - One observation matters for problem 2. The Krumhansl–Kessler minor profile gives the raised 7th (3.17) **less** weight than the flat 7th (3.34). Temperley's minor profile in the same file gives 4.0 against 1.5. So the profile the own engine uses barely rewards B♯ in C♯ minor.
 
 ---

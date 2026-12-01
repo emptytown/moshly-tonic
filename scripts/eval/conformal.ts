@@ -4,12 +4,12 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CONFORMAL_Q, conformalQuantile, predictionSet } from '../../src/engine/conformal';
+import { CONFORMAL_Q, conformalQuantile, predictionSet } from '../../src/mcore/core/conformal';
 import { clopperPearson, songsNeeded } from './stats';
 import { meanChroma } from '../../src/analysis/chroma';
 import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
-import { extractChromaOwn } from '../../src/engine/chroma';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { runPool } from './pool';
 import { label, parseKey } from './score';
@@ -60,7 +60,7 @@ for (const engine of ['essentia', 'own'] as const) {
   console.log(`   real-only conformal (leave one out): coverage ${looCov}/${n} (95 % interval ${(100 * llo).toFixed(0)}-${(100 * lhi).toFixed(0)} %), q from ${Math.min(...looQ).toFixed(3)} to ${Math.max(...looQ).toFixed(3)}; q on all ${n} songs ${conformalQuantile(realGaps, ALPHA).toFixed(3)} vs synthetic ${q.toFixed(3)}`);
 }
 if (!args.includes('--no-write') && !args.includes('--real-only')) {
-  const p = path.resolve('src/engine/conformal.ts');
+  const p = path.resolve('src/mcore/core/conformal.ts');
   fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/export const CONFORMAL_Q = \{[^}]*\};/, `export const CONFORMAL_Q = { hpcp: ${final.essentia.toFixed(3)}, own: ${final.own.toFixed(3)} };`));
-  console.log('\nwrote src/engine/conformal.ts');
+  console.log('\nwrote src/mcore/core/conformal.ts');
 }

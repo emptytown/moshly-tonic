@@ -1,6 +1,6 @@
 import type { AnalysisResult } from '../analysis/types';
-import { NOTE_NAMES, SCALES, scaleById, scalePitchClasses } from '../engine/theory';
-import { parseChord } from '../engine/chords';
+import { NOTE_NAMES, SCALES, scaleById, scalePitchClasses } from '../mcore/core/theory';
+import { parseChord } from '../mcore/core/chords';
 import { fmtTime } from '../state/slots';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;

@@ -1,15 +1,9 @@
 /**
- * MCore: the audio and music analysis of Tonic, as a library any Moshly app can reuse.
- *
- * What it is: plain TypeScript, no dependencies, no DOM, no network, no storage, no UI framework; deterministic (same samples in,
- * same numbers out). It runs in a browser tab, a Web Worker or Node. What it is not: a decoder or a player. The app hands it
- * mono Float32Array samples (use any decoder) and gets numbers back. See ./README.md for the contract.
- *
- * Reuse by copying this folder (`src/engine/`) whole; nothing outside it is needed. `tests/unit/engine-boundary.test.ts` keeps it so.
+ * MCore core: the one shared base of Moshly audio and music analysis (DSP, pitch, key, chords, tempo, loudness, SPL, measurement).
+ * Plain TypeScript, no dependencies, no DOM, no network, no storage; deterministic. Imports nothing from outside core/.
+ * App-specific needs live in bridges (../bridges/tonic, ../bridges/hz), which depend on core and never on each other.
  */
 
-// the whole analysis of a region
-export { analyse, ENGINE, OWN_KEY_OPTIONS, type AnalyseOptions } from './analyse';
 export { trackBass, trackNotes, bassBand, yinFrame, DEFAULT_BASS, type BassOptions, type BassFrame, type NoteEvent } from './bass';
 export { estimateTempo, onsetEnvelope, DEFAULT_TEMPO, type TempoOptions, type TempoResult } from './tempo';
 
@@ -47,4 +41,3 @@ export { gccPhat, phaseSlopeDelay, type DelayEstimate, type GccPhatOptions, type
 export { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer, type LogSweep, type SweepOptions, type SweepImpulse, type IrFromTransferOptions } from './measure/impulse';
 export { smoothPower, smoothComplex, type OctaveFraction } from './measure/smoothing';
 export { minimumPhase, excessPhase, groupDelay, splitEqable, type PhaseParts, type EqSplit, type EqSplitOptions } from './measure/phase';
-export { selectionViability, viabilityOf, regionKey, VIABILITY, VIABILITY_MIN_SECONDS } from './viability';

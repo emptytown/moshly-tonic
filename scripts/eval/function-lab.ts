@@ -10,7 +10,7 @@ import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
 import { functionScore, stepsOf, type Step } from '../../src/analysis/function';
 import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
 import { relativeOf, type KeyId } from '../../src/analysis/theory';
-import { extractChromaOwn } from '../../src/engine/chroma';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { parseKey } from './score';
 import { corpus, makeClip, SR } from './synth';

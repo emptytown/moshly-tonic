@@ -3,12 +3,12 @@ import { MAX_ANALYSIS_SECONDS, SLOTS_COMPLEX, SLOTS_SIMPLE } from '../analysis/c
 import type { AnalysisResult, Stage } from '../analysis/types';
 import { decodeBuffer, decodeFile, extractRegion, validateFile, type Decoded } from '../audio/decode';
 import { cancelAnalysis, computeFeatures, isCancelled, runAnalysis } from '../audio/runner';
-import type { ChromaFeatures } from '../engine/types';
-import { selectionViability } from '../engine/viability';
+import type { ChromaFeatures } from '../mcore/core/types';
+import { selectionViability } from '../mcore/bridges/tonic/viability';
 import {
   addSlot, clampRegion, fingerprint, fmtTime, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
-import { computeSpectrogram, type Spectrogram } from '../engine/spectrogram';
+import { computeSpectrogram, type Spectrogram } from '../mcore/core/spectrogram';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
 import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';

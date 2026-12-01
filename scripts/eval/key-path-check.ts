@@ -4,11 +4,11 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OWN_KEY_OPTIONS } from '../../src/engine/analyse';
-import { extractChromaOwn } from '../../src/engine/chroma';
-import { keyPath } from '../../src/engine/key';
-import { windowChromas } from '../../src/engine/pitch';
-import { NOTE_NAMES } from '../../src/engine/theory';
+import { OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
+import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { keyPath } from '../../src/mcore/core/key';
+import { windowChromas } from '../../src/mcore/core/pitch';
+import { NOTE_NAMES } from '../../src/mcore/core/theory';
 import { corpus, makeClip, SR } from './synth';
 
 const root = path.resolve(process.argv[process.argv.indexOf('--root') + 1] ?? '.');

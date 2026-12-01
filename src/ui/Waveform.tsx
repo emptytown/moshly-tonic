@@ -1,7 +1,7 @@
 import { hex6, rgbOf, skinColor } from '../lib/skin';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { minMax } from '../audio/decode';
-import { spectrogramPixels, type Spectrogram } from '../engine/spectrogram';
+import { spectrogramPixels, type Spectrogram } from '../mcore/core/spectrogram';
 import type { Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
 import { clampRegion, fmtTime, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
@@ -39,7 +39,7 @@ interface Props {
   onDoubleTap(t: number): void;
   /** Carrying the selection away (to drop it on a slot): starts on its label, or when a press inside it goes clearly down. */
   onCarry?(phase: 'start' | 'move' | 'end', clientX: number, clientY: number): void;
-  /** Chance (0..1) that each selection's key comes out right (src/engine/viability.ts); drawn inside it. null = not known yet. */
+  /** Chance (0..1) that each selection's key comes out right (src/mcore/bridges/tonic/viability.ts); drawn inside it. null = not known yet. */
   viability?: { draft: number | null; slots: (number | null)[] };
   /** Simplified: the luminous envelope on its own. Complicated: the same, plus the spectrogram behind it and a grid. */
   look: Look;

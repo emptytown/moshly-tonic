@@ -1,2 +1,2 @@
-// Moved into MCore (src/engine/conformal.ts); kept so existing imports keep working.
-export * from '../engine/conformal';
+// Moved into MCore (src/mcore/core/conformal.ts); kept so existing imports keep working.
+export * from '../mcore/core/conformal';

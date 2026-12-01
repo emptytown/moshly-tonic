@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { meanChroma } from '../src/analysis/chroma';
 import { extractChromaFeatures } from './oracle/features';
-import { extractChromaOwn } from '../src/engine/chroma';
+import { extractChromaOwn } from '../src/mcore/core/chroma';
 import { NOTE_NAMES } from '../src/analysis/theory';
 import { nodeEssentia } from '../tests/helpers/essentia-node';
 

@@ -16,7 +16,7 @@ All of these on the confirmed real set (`scripts/eval/real-set.ts`) and the synt
 Only then does the licence question (the repository is AGPL-3.0 because it ships Essentia) go back to the owners.
 
 Goal: Moshly products own their analysis. Today the Tonic engine is Essentia (a C++ library compiled to WebAssembly, AGPL-3.0).
-We are replacing it piece by piece with plain TypeScript in `src/engine/`: no WASM, no third-party DSP, evolvable by us.
+We are replacing it piece by piece with plain TypeScript in `src/mcore/core/`: no WASM, no third-party DSP, evolvable by us.
 
 ## Rule: Essentia is the oracle, not the boss
 
@@ -28,9 +28,9 @@ Essentia stays in the shipped bundle until every piece below is done and verifie
 
 | # | Piece | Status |
 |---|---|---|
-| 1 | FFT, windows, spectral peaks, centroid | done, tested (`src/engine/fft.ts`, `window.ts`, `spectral.ts`) |
+| 1 | FFT, windows, spectral peaks, centroid | done, tested (`src/mcore/core/fft.ts`, `window.ts`, `spectral.ts`) |
 | 2 | Loudness (BS.1770-4 / EBU R128) | done; matches the published reference values; within 0.1 LU of Essentia on stationary signals, 0.12 LU on dynamic music (cause not yet found; EBU Tech 3341 files still to test) |
-| 3 | Chroma front-end (tuning, harmonic explanation, bass chroma) | done, experimental (`src/engine/chroma.ts`, `analyse(..., { chroma: 'own' })`). Each peak is explained by the fundamental that produces it. Measured, see below |
+| 3 | Chroma front-end (tuning, harmonic explanation, bass chroma) | done, experimental (`src/mcore/core/chroma.ts`, `analyse(..., { chroma: 'own' })`). Each peak is explained by the fundamental that produces it. Measured, see below |
 | 4 | Key (our profiles, learned from confirmed tracks) | needs real labelled audio (see below) |
 | 5 | Tempo (onset strength, tempogram, octave-error handling) | **next, and required to drop Essentia**: today the shipped tempo is still Essentia's |
 | 6 | Chords and material type | chords reuse the chroma; material rules already ours |
@@ -198,7 +198,7 @@ scripts/eval/key-sections.ts. Research behind it: docs/research-pedal-and-minor.
 ## Viability of a selection (shown on the waveform), 1.1.0
 
 Before analysing, each selection and saved slot shows its viability: the chance its key comes out right
-(`src/engine/viability.ts`). The chroma of the whole file is computed once in a worker after loading; every selection is
+(`src/mcore/bridges/tonic/viability.ts`). The chroma of the whole file is computed once in a worker after loading; every selection is
 answered from its frames with the same key model as `analyse()`. The key confidence ignores length, which matters most, so
 it is recalibrated: `viability = sigmoid(a + b * logit(confidence) + c * log2(seconds / 20))`, fitted by logistic regression
 on 1966 selections (3-60 s) of the 18 real songs (Moonlight against its aligned score), `scripts/eval/fit-viability.ts`.

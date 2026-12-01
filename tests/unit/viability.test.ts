@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { selectionViability, viabilityOf, VIABILITY_MIN_SECONDS } from '../../src/engine/viability';
-import type { ChromaFeatures } from '../../src/engine/types';
+import { selectionViability, viabilityOf, VIABILITY_MIN_SECONDS } from '../../src/mcore/bridges/tonic/viability';
+import type { ChromaFeatures } from '../../src/mcore/core/types';
 
 /** Frames of a C major texture (C E G strong, the rest of the scale weaker), 10 per second. */
 function cMajor(seconds: number): ChromaFeatures {

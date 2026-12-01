@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyse } from '../oracle/pipeline';
-import { analyse as engineAnalyse } from '../../src/engine/analyse';
+import { analyse as engineAnalyse } from '../../src/mcore/bridges/tonic/analyse';
 import { DEFAULT_KEY_OPTIONS, rankKeys } from '../../src/analysis/key';
 import { NOTE_NAMES } from '../../src/analysis/theory';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';

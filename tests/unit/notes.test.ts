@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trackNotes } from '../../src/engine/bass';
+import { trackNotes } from '../../src/mcore/core/bass';
 
 const SR = 44100;
 /** A bass played into a phone: stiff-string partials 1..12, a steep 4th-order low-cut at `cut` Hz (the fundamental is mostly gone), noise. */

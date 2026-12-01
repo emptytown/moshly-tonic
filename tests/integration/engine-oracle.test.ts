@@ -2,10 +2,10 @@
 // agreement just shows the new code does what the established implementation does.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EssentiaLike } from '../../scripts/oracle/pipeline';
-import { FFT } from '../../src/engine/fft';
-import { integratedLoudness } from '../../src/engine/loudness';
-import { spectralPeaks } from '../../src/engine/spectral';
-import { blackmanHarris62 } from '../../src/engine/window';
+import { FFT } from '../../src/mcore/core/fft';
+import { integratedLoudness } from '../../src/mcore/core/loudness';
+import { spectralPeaks } from '../../src/mcore/core/spectral';
+import { blackmanHarris62 } from '../../src/mcore/core/window';
 import { makeClip } from '../../scripts/eval/synth';
 import { nodeEssentia } from '../helpers/essentia-node';
 import { SR, chord, clicks, sine } from '../helpers/synth';

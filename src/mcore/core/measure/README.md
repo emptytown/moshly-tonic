@@ -3,7 +3,7 @@
 The measurement core of the future Moshly sound-system alignment app: dual-channel FFT analysis of a **reference** signal
 (what was sent to the system, e.g. the console feed or a generated stimulus) against a **measurement** microphone. It follows
 the engine contract (`../README.md`): plain TypeScript, no dependencies, no DOM, network or storage, deterministic, nothing
-imported from outside `src/engine`. Inputs are sample arrays and a sample rate; outputs are plain arrays and numbers.
+imported from outside `src/mcore`. Inputs are sample arrays and a sample rate; outputs are plain arrays and numbers.
 
 Every module is written from the published formulas (textbooks and papers listed below). No code was taken from other projects.
 

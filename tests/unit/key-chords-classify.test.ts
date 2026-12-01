@@ -135,7 +135,7 @@ describe('material classification', () => {
 
 describe('sevenths (opt-in)', () => {
   it('parses Tonic chord symbols with sevenths', async () => {
-    const { parseChord } = await import('../../src/engine/chords');
+    const { parseChord } = await import('../../src/mcore/core/chords');
     expect(parseChord('Cmaj7')).toEqual({ root: 0, minor: false, seventh: 'maj7' });
     expect(parseChord('F♯m7')).toEqual({ root: 6, minor: true, seventh: 'm7' });
     expect(parseChord('B♭7')).toEqual({ root: 10, minor: false, seventh: '7' });
@@ -144,7 +144,7 @@ describe('sevenths (opt-in)', () => {
     expect(parseChord('H7')).toBeNull();
   });
   it('names the seventh when it sounds with the triad and leaves the triad alone', async () => {
-    const { addSevenths } = await import('../../src/engine/chords');
+    const { addSevenths } = await import('../../src/mcore/core/chords');
     const frame = (pcs: number[]) => { const v = new Float32Array(12); pcs.forEach((p) => (v[p] = 1)); return v; };
     const frames = [...Array(10)].map(() => frame([7, 11, 2, 5])); // G B D F = G7
     const out = addSevenths([{ chord: 'G', start: 0, end: 1 }], frames, 0.1);
@@ -156,7 +156,7 @@ describe('sevenths (opt-in)', () => {
 
 describe('key over time', () => {
   it('finds a modulation from C major to E major, at the right window, and nothing when the key holds', async () => {
-    const { keyPath } = await import('../../src/engine/key');
+    const { keyPath } = await import('../../src/mcore/core/key');
     const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
     const w = [...Array(8)].map(() => prof(0)).concat([...Array(8)].map(() => prof(4)));
     const s = keyPath(w, 5);
@@ -165,18 +165,18 @@ describe('key over time', () => {
     expect(keyPath([...Array(16)].map(() => prof(0)), 5).map((x) => x.key)).toEqual(['C major']);
   });
   it('does not call a move to the relative key (same notes) a modulation', async () => {
-    const { keyPath } = await import('../../src/engine/key');
+    const { keyPath } = await import('../../src/mcore/core/key');
     const c = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[d] = 1)); v[tonic] = 2.5; return v; };
     expect(keyPath([...Array(8)].map(() => c(0)).concat([...Array(8)].map(() => c(9))), 5)).toHaveLength(1);
   });
   it('merges a passing section shorter than the minimum', async () => {
-    const { keyPath } = await import('../../src/engine/key');
+    const { keyPath } = await import('../../src/mcore/core/key');
     const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; return v; };
     const w = [...Array(8)].map(() => prof(0)).concat([prof(6), prof(6)], [...Array(8)].map(() => prof(0)));
     expect(keyPath(w, 5).map((x) => x.key)).toEqual(['C major']);
   });
   it('hears a section standing on the dominant as a preparation of the key that follows (pedal rule)', async () => {
-    const { keyPath } = await import('../../src/engine/key');
+    const { keyPath } = await import('../../src/mcore/core/key');
     const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
     const bassOn = (pc: number) => { const b = new Array(12).fill(0.05); b[pc] = 1; return b; };
     // E major, then 40 s in B major over a B pedal, then E major again: the B section prepares E
@@ -188,7 +188,7 @@ describe('key over time', () => {
     expect(keyPath(w, 5, moving, undefined, { regionSeconds: 0 }).map((x) => x.key)).toEqual(['E major', 'B major', 'E major']);
   });
   it('treats a short excursion to a related key, with the home key on both sides, as a region (monotonality)', async () => {
-    const { keyPath } = await import('../../src/engine/key');
+    const { keyPath } = await import('../../src/mcore/core/key');
     const prof = (tonic: number) => { const v = new Array(12).fill(0.1); [0, 2, 4, 5, 7, 9, 11].forEach((d) => (v[(tonic + d) % 12] = 1)); v[tonic] = 2; v[(tonic + 7) % 12] = 1.5; return v; };
     const w = (mid: number, n: number) => [...Array(8)].map(() => prof(0)).concat([...Array(n)].map(() => prof(mid)), [...Array(8)].map(() => prof(0)));
     expect(keyPath(w(5, 8), 5).map((x) => x.key)).toEqual(['C major']); // 40 s in F (IV): a region
@@ -199,8 +199,8 @@ describe('key over time', () => {
 
 describe('leading tone of the minor (gated by the bass)', () => {
   it('lets a raised seventh decide C-sharp minor over E major only when the bass leans to C-sharp', async () => {
-    const { rankKeys } = await import('../../src/engine/key');
-    const { OWN_KEY_OPTIONS } = await import('../../src/engine/analyse');
+    const { rankKeys } = await import('../../src/mcore/core/key');
+    const { OWN_KEY_OPTIONS } = await import('../../src/mcore/bridges/tonic/analyse');
     // the seven shared notes of E major / C-sharp minor, both tonics equally loud, plus B-sharp (C) as the leading tone
     const v = new Array(12).fill(0.05); [4, 6, 8, 9, 11, 1, 3].forEach((p) => (v[p] = 1)); v[1] = 1.6; v[4] = 1.6; v[0] = 0.7;
     const bass = (pc: number) => { const b = new Array(12).fill(0.05); b[pc] = 1; return b; };

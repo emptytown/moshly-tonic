@@ -1,2 +1,2 @@
-// Moved into MCore (src/engine/function.ts); kept so existing imports keep working.
-export * from '../engine/function';
+// Moved into MCore (src/mcore/core/function.ts); kept so existing imports keep working.
+export * from '../mcore/core/function';

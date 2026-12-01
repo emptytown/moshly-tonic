@@ -84,7 +84,7 @@ describe('transpositions', () => {
 
 describe('compatible scales above the chroma noise floor', () => {
   it('ranks mixolydian above major when the flat seventh is heard, even with a floor on every note', async () => {
-    const { compatibleScales } = await import('../../src/engine/theory');
+    const { compatibleScales } = await import('../../src/mcore/core/theory');
     // A mixolydian (A B C# D E F# G) with every other note at a 4 % floor, as a real mix gives
     const c = new Array(12).fill(0.04); [9, 11, 1, 2, 4, 6, 7].forEach((pc) => (c[pc] = 0.15)); c[9] = 0.25;
     const s = compatibleScales(9, c, 0);
