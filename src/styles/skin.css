@@ -145,6 +145,9 @@
 .in-meter.warm i { background: var(--tonic-led-hot, #FFC24D); } .in-meter.hot i { background: var(--tonic-level-hot, #FF5A5A); }
 .in-tuner .note { font: 900 64px/1 var(--nb-font-family-display, inherit); letter-spacing: -.04em; } .in-tuner .note.in { color: var(--tonic-led-tonic, #D8FF54); }
 .in-tuner .hz { text-align: right; } .in-tuner .hz b { font: 900 30px/1 var(--nb-font-family-display, inherit); }
+.in-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.in-grid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .in-grid b { font: 900 22px/1.1 var(--nb-font-family-display, inherit); } .in-grid span { font-size: 11px; }
+@media (max-width: 380px) { .in-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .in-needle { position: relative; height: 34px; border-radius: 8px; background: var(--nb-paper-2, #111); border: 1.5px solid var(--nb-line, #333); overflow: hidden; }
 .in-needle .window { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: color-mix(in srgb, var(--tonic-led-tonic, #D8FF54) 25%, transparent); }
 .in-needle i { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--nb-ink, #fff); transition: left 80ms linear; }

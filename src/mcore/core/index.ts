@@ -10,7 +10,8 @@ export { estimateTempo, onsetEnvelope, DEFAULT_TEMPO, type TempoOptions, type Te
 // signal processing
 export { FFT } from './fft';
 export { hann, blackmanHarris62 } from './window';
-export { integratedLoudness, kWeighting } from './loudness';
+export { integratedLoudness, kWeighting, loudnessProfile, truePeakDb, type LoudnessProfile } from './loudness';
+export { oddPartialRatio, checkOctave } from './octave';
 export { spectralCentroid, spectralPeaks, type Peak } from './spectral';
 export { computeSpectrogram, spectrogramPixels, bandBins, type Spectrogram } from './spectrogram';
 
@@ -32,7 +33,7 @@ export type * from './types';
 // SPL (for "Pressure"): frequency weightings, sound levels, fractional-octave bands, band-lowering advice. Not certified; see ./spl/README.md
 export { WeightingFilter, applyWeighting, analyticWeightingDb, analyticWeightingPower, WEIGHTING_POLES_HZ, type Weighting } from './spl/weighting';
 export { TimeWeighting, RunningLeq, SlidingLeq, meanSquare, leqDb, peakDb, powerToDb, dbToPower, dbfsToSpl, splToDbfs, calibrationOffsetFor, TAU_FAST, TAU_SLOW, FLOOR_DB } from './spl/levels';
-export { fractionalOctaveBands, bandPowers, energyShares, OCTAVE_RATIO, type Band, type BandLevel, type BandOptions, type BandFraction } from './spl/bands';
+export { fractionalOctaveBands, bandPowers, energyShares, OCTAVE_RATIO, type Band, type BandLevel, type BandOptions, type BandFraction, bandsFromSpectrum, rtaBands, type RtaBand } from './spl/bands';
 export { effectOfCut, effectOfCuts, cutNeeded, maxDropOf, planCuts, type BandCut, type CutPlan } from './spl/advice';
 
 // Measurement: dual-channel FFT for sound-system alignment (reference vs microphone). See ./measure/README.md
@@ -41,3 +42,7 @@ export { gccPhat, phaseSlopeDelay, type DelayEstimate, type GccPhatOptions, type
 export { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer, type LogSweep, type SweepOptions, type SweepImpulse, type IrFromTransferOptions } from './measure/impulse';
 export { smoothPower, smoothComplex, type OctaveFraction } from './measure/smoothing';
 export { minimumPhase, excessPhase, groupDelay, splitEqable, type PhaseParts, type EqSplit, type EqSplitOptions } from './measure/phase';
+
+// Room acoustics: propagation physics and ISO 3382 parameters from an impulse response. See ./room/
+export { speedOfSound, delayForDistance, distanceForDelay, roomModes, schroederFrequency, criticalDistance, airAbsorption, sabine, eyring, type RoomMode, type ModeKind } from './room/physics';
+export { schroederDecay, roomParameters, roomParametersByOctave, octaveBandpass, onsetOf, ISO3382_OCTAVES, type DecayResult, type RoomParameters } from './room/decay';

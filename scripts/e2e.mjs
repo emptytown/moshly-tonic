@@ -170,6 +170,9 @@ if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullP
   const peak = await inp.locator('.in-peak').innerText().catch(() => '');
   const bars = await inp.locator('canvas.rta').evaluate((c) => { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }).catch(() => 0);
   if (/dBFS/.test(peak) && bars > 100) ok('Input (Complicated): live peak and RTA bars drawn'); else fail('Input screen: ' + JSON.stringify({ peak, bars }));
+  await solo.waitForFunction(() => /LAeq\s*[+-]\d+\.\d/.test(document.querySelector('.in-levels')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  const lv = await inp.locator('.in-levels').innerText().catch(() => '');
+  if (/LAF[\s\S]*[+-]\d+\.\d[\s\S]*LAeq[\s\S]*\d+ s[\s\S]*LCpeak/.test(lv)) ok('Input: A-weighted meter reads (LAF, LAS, LAeq, LCpeak)'); else fail('Input meter: ' + JSON.stringify(lv));
   await inp.getByRole('button', { name: 'Close the input' }).click(); await sleep(300);
   if (!(await solo.getByRole('dialog').count())) ok('Input closes from the red button'); else fail('Input did not close');
   // a second file, then Recover a scan brings the first back (audio kept)

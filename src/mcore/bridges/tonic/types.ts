@@ -35,7 +35,11 @@ export interface AnalysisResult {
   /** Notes of the lowest clear line in Hz and cents (a tuner's view); present when the analysis was asked for them. */
   notes?: NoteEvent[];
   tempo: { bpm: number | null; confidence: number; alternatives: number[]; note: string | null };
-  levels: { integratedLufs: number | null; peakDbfs: number; rmsDbfs: number; spectralCentroidHz: number };
+  levels: {
+    integratedLufs: number | null; peakDbfs: number; rmsDbfs: number; spectralCentroidHz: number;
+    /** EBU R128 extras (MCore 1.2; absent in older saved scans). True peak dBTP (4x oversampled), the loudest 400 ms and 3 s, and the loudness range (LRA, LU). */
+    truePeakDbtp?: number; momentaryMaxLufs?: number | null; shortTermMaxLufs?: number | null; loudnessRangeLu?: number | null;
+  };
   chords: { progression: string[]; spans: ChordSpan[]; confidence: number };
   paths: { camelot: string; compatible: { code: string; key: string; why: string }[]; transpositions: Transposition[] };
   chroma: number[];

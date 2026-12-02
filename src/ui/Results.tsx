@@ -80,7 +80,7 @@ export function Results({ label, r, simple = false, onLocked, tabs }: { label: s
 
       <div class="tiles">
         <div class="tile"><small>BPM</small><b>{r.tempo.bpm ? r.tempo.bpm.toFixed(1) : '—'}</b><span class="muted">{r.tempo.bpm ? `or ${r.tempo.alternatives[0]} half-time` : r.tempo.note ?? ''}</span></div>
-        <div class="tile"><small>LOUDNESS</small><b>{num(r.levels.integratedLufs, '', 1).trim()}</b><span class="muted">LUFS · peak {num(r.levels.peakDbfs, 'dBFS')}</span></div>
+        <div class="tile"><small>LOUDNESS</small><b>{num(r.levels.integratedLufs, '', 1).trim()}</b><span class="muted">LUFS · {r.levels.truePeakDbtp !== undefined ? `true peak ${num(r.levels.truePeakDbtp, 'dBTP')}` : `peak ${num(r.levels.peakDbfs, 'dBFS')}`}</span></div>
         <div class="tile"><small>TUNING</small><b>{r.key.tuningCents === null ? '—' : `${r.key.tuningCents >= 0 ? '+' : ''}${r.key.tuningCents.toFixed(0)} ¢`}</b><span class="muted">from A = 440 Hz</span></div>
         <div class="tile"><small>MATERIAL</small><b class="cap">{r.material.type}</b><span class="muted">{pct(r.material.confidence)} · {r.material.reason}</span></div>
       </div>
@@ -125,6 +125,7 @@ export function Results({ label, r, simple = false, onLocked, tabs }: { label: s
           <div><b>Notes outside {r.outOfScale.scale}</b>{r.outOfScale.notes.length ? r.outOfScale.notes.map((n) => <span class="chip warn" key={n.note}>{n.note} {pct(n.share)}</span>) : <span class="muted"> none above 5%</span>}</div>
           <div><b>Camelot</b><span class="chip accent">{r.paths.camelot}</span>{r.paths.compatible.map((c) => <span class="chip" key={c.code} title={c.why}>{c.code} · {c.key}</span>)}</div>
           <div><b>Transpose</b>{r.paths.transpositions.filter((t) => t.mixesWithOriginal).map((t) => <span class="chip" key={t.semitones}>{t.semitones > 0 ? '+' : ''}{t.semitones} → {t.key} ({t.camelot})</span>)}</div>
+          {r.levels.truePeakDbtp !== undefined && <div><b>Loudness (EBU R128)</b><span class="chip">integrated {num(r.levels.integratedLufs, 'LUFS')}</span><span class="chip" title="Loudest 3 s">short-term max {num(r.levels.shortTermMaxLufs ?? null, 'LUFS')}</span><span class="chip" title="Loudest 400 ms">momentary max {num(r.levels.momentaryMaxLufs ?? null, 'LUFS')}</span><span class="chip" title="Loudness range: spread of the short-term loudness, 10th to 95th percentile">LRA {num(r.levels.loudnessRangeLu ?? null, 'LU')}</span><span class={`chip${r.levels.truePeakDbtp > -1 ? ' warn' : ''}`} title="Peak between samples (4× oversampled). Above -1 dBTP it may clip after encoding.">true peak {num(r.levels.truePeakDbtp, 'dBTP')}</span><span class="chip">sample peak {num(r.levels.peakDbfs, 'dBFS')}</span></div>}
           <div><b>File</b><span class="chip">{r.file.name}</span><span class="chip">{r.file.sampleRate ? `${(r.file.sampleRate / 1000).toFixed(1)} kHz` : 'rate n/a'}</span><span class="chip">RMS {num(r.levels.rmsDbfs, 'dB')}</span><span class="chip">centroid {(r.levels.spectralCentroidHz / 1000).toFixed(2)} kHz</span></div>
         </div>
         <div class="goals">{r.scales.byGoal.map((g) => <div class="card goal" key={g.goal}><small>{g.goal.toUpperCase()}</small><b>{g.scale}</b><p>{g.why}</p></div>)}</div>

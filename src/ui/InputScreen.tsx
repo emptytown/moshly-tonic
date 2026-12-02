@@ -8,7 +8,8 @@ const HOLD_MS = 1500;
 const fmtDb = (d: number) => (Number.isFinite(d) && d > -120 ? `${d >= 0 ? '+' : ''}${d.toFixed(1)}` : '—'); // silence reads as a dash, not minus infinity
 
 /**
- * INPUT: the microphone, live. Peak (dBFS, with a 1.5 s hold), a simple tuner (note, Hz, cents) and a third-octave RTA.
+ * INPUT: the microphone, live. Peak (dBFS, with a 1.5 s hold), an A-weighted meter (Fast, Slow, LAeq, LCpeak, true peak),
+ * a tuner (note, Hz, cents) and a third-octave RTA (bands with too few FFT bins drawn faint).
  * Nothing is recorded or sent; the microphone is released on close.
  */
 export function InputScreen({ onClose }: { onClose(): void }) {
@@ -19,6 +20,7 @@ export function InputScreen({ onClose }: { onClose(): void }) {
   const sheet = useRef<HTMLDivElement>(null);
   const peaks = useRef<number[]>([]);
 
+  const liveRef = useRef<LiveInput | null>(null);
   useEffect(() => {
     let live: LiveInput | null = null, raf = 0, holdAt = 0, holdDb = -Infinity, closed = false;
     const back = document.activeElement as HTMLElement | null; sheet.current?.focus();
@@ -33,7 +35,7 @@ export function InputScreen({ onClose }: { onClose(): void }) {
       setFrame(f); draw(f);
       raf = requestAnimationFrame(tick);
     };
-    openLiveInput().then((l) => { if (closed) { l.close(); return; } live = l; tick(); }, (e) => setError(micErrorMessage(e)));
+    openLiveInput().then((l) => { if (closed) { l.close(); return; } live = l; liveRef.current = l; tick(); }, (e) => setError(micErrorMessage(e)));
     return () => {
       closed = true; cancelAnimationFrame(raf); live?.close();
       document.removeEventListener('keydown', esc); document.removeEventListener('visibilitychange', hidden);
@@ -56,7 +58,9 @@ export function InputScreen({ onClose }: { onClose(): void }) {
     f.bands.forEach((b, i) => {
       const x = i * (bw + gap), yy = y(b.db);
       peaks.current[i] = Math.max(Number.isFinite(b.db) ? b.db : -90, (peaks.current[i] ?? -90) - 0.6);
+      g.globalAlpha = b.reliable ? 1 : 0.35;
       g.fillStyle = b.db > -12 ? hot : bar; g.fillRect(x, yy, bw, bottom - yy);
+      g.globalAlpha = 1;
       g.fillStyle = ink; g.fillRect(x, y(peaks.current[i]) - 1, bw, 2);
       if ([31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].includes(b.nominal)) { g.fillStyle = `rgba(${ir},${ig},${ib},0.6)`; g.fillText(b.nominal >= 1000 ? `${b.nominal / 1000}k` : String(b.nominal), x + bw / 2, h - 4); }
     });
@@ -75,6 +79,15 @@ export function InputScreen({ onClose }: { onClose(): void }) {
           <div class={`in-meter ${(frame?.peakDb ?? -99) > -3 ? 'hot' : (frame?.peakDb ?? -99) > -12 ? 'warm' : ''}`}><i style={{ width: `${meter * 100}%` }} /></div>
           <span class="muted">RMS {fmtDb(frame?.rmsDb ?? -Infinity)} dBFS</span>
         </section>
+        <section class="card in-levels" aria-label="Sound level, A-weighted">
+          <div class="row between"><small>LEVEL · dBFS(A)</small><button class="chip btn-chip" onClick={() => liveRef.current?.resetMeter()}>Reset</button></div>
+          <div class="in-grid mono">
+            <div><small>LAF</small><b>{fmtDb(frame?.levels.laf ?? -Infinity)}</b><span class="muted">max {fmtDb(frame?.levels.lafMax ?? -Infinity)}</span></div>
+            <div><small>LAS</small><b>{fmtDb(frame?.levels.las ?? -Infinity)}</b><span class="muted">max {fmtDb(frame?.levels.lasMax ?? -Infinity)}</span></div>
+            <div><small>LAeq</small><b>{fmtDb(frame?.levels.laeq ?? -Infinity)}</b><span class="muted">{frame ? `${Math.floor(frame.levels.seconds)} s` : ''}</span></div>
+            <div><small>LCpeak</small><b>{fmtDb(frame?.levels.lcpeak ?? -Infinity)}</b><span class="muted">true pk {fmtDb(frame?.levels.truePeak ?? -Infinity)}</span></div>
+          </div>
+        </section>
         <section class="card in-tuner" aria-label="Tuner">
           <small>TUNER</small>
           <div class="row between">
@@ -90,7 +103,7 @@ export function InputScreen({ onClose }: { onClose(): void }) {
           <small>RTA · 1/3 OCTAVE</small>
           <canvas ref={rta} class="rta" />
         </section>
-        <p class="muted">dBFS from your microphone, not a calibrated SPL meter. Nothing is recorded or sent.</p>
+        <p class="muted">dBFS from your microphone, not a calibrated SPL meter (phone microphones also roll off the lows). Nothing is recorded or sent.</p>
       </div>
       <SheetClose onClose={onClose} label="Close the input" />
     </div>

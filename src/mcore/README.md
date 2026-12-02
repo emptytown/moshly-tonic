@@ -9,7 +9,7 @@ MCore is the Moshly audio and music analysis engine. It is not an app: **Tonic**
 ```
 core/            the one shared base: DSP, pitch, key, chords, tempo, loudness, SPL, measurement
 bridges/tonic/   Tonic: a region of a file analysed at once (analyse → AnalysisResult, viability of a selection; its types)
-bridges/hz/      Hz: real time, block by block (tuner: note, Hz, cents; peak and RMS in dBFS; third-octave RTA)
+bridges/hz/      Hz: real time, block by block (tuner, level meter, two-resolution RTA) and room / system measurement
 index.ts         core, plus the bridges as namespaces (tonic, hz)
 ```
 
@@ -31,14 +31,16 @@ Rules (checked by `tests/unit/mcore-boundary.test.ts`):
 
 | Area | Files | Gives |
 |---|---|---|
-| Signal | `fft.ts`, `window.ts`, `spectral.ts`, `spectrogram.ts`, `loudness.ts` | FFT, windows, spectral peaks and centroid, a log-band spectrogram, ITU-R BS.1770 loudness (K-weighting, gating) |
+| Signal | `fft.ts`, `window.ts`, `spectral.ts`, `spectrogram.ts`, `loudness.ts` | FFT, windows, spectral peaks and centroid, a log-band spectrogram, ITU-R BS.1770 / EBU R128 loudness: integrated, momentary and short-term maxima, loudness range (Tech 3342), true peak (4x oversampled) |
+| Octave check | `octave.ts` | Whether a pitch is really an octave lower: the odd partials of f/2 (Goertzel) |
 | Pitch | `chroma.ts`, `pitch.ts` | Chroma by harmonic explanation of spectral peaks (a note is credited for the partials it explains, not for each partial), tuning estimate, bass chroma, stiff-string option |
 | Tempo | `tempo.ts` | Onset strength in log bands, autocorrelation scored on a comb of the period's multiples, log-normal octave prior |
 | Key | `key.ts`, `function.ts`, `calibration.ts`, `conformal.ts` | 24-key ranking by profile ensemble, harmonic-function evidence (V -> I), calibrated confidence, conformal prediction sets |
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |
 | Types | `types.ts` | `ChromaFeatures` (Tonic's `AnalysisInput` / `AnalysisResult`, schema `tonic.result/1`, are in `bridges/tonic/types.ts`) |
-| SPL | `spl/weighting.ts`, `spl/levels.ts`, `spl/bands.ts`, `spl/advice.ts` | A/C/Z weighting filters, F/S time weighting, Leq/LAeq (running, sliding), LCpeak, calibration offset, 1/1 and 1/3-octave bands, "lower band i by g dB" advice. Not certified, see `spl/README.md` |
+| SPL | `spl/weighting.ts`, `spl/levels.ts`, `spl/bands.ts`, `spl/advice.ts` | A/C/Z weighting filters, F/S time weighting, Leq/LAeq (running, sliding), LCpeak, calibration offset, 1/1 and 1/3-octave bands, an RTA from two FFT lengths (long one for the bands below 200 Hz, `reliable` per band), "lower band i by g dB" advice. Not certified, see `spl/README.md` |
+| Room | `room/physics.ts`, `room/decay.ts` | Speed of sound and delay with temperature, rectangular room modes, Schroeder frequency, critical distance, air absorption (ISO 9613-1), Sabine / Eyring; from an impulse response, ISO 3382-1 EDT, T20, T30, C50, C80, D50, Ts per octave (Schroeder integration with Lundeby truncation) |
 
 `core/index.ts` is the core's public surface; the bridges have their own `index.ts`.
 
@@ -59,7 +61,13 @@ const key = estimateKey(meanChroma(f.chroma, f.energy), 5, { bass: meanChroma(f.
 
 `hzFrame(time, spectrumDb, sampleRate, fftSize)` (`bridges/hz/live.ts`) turns one block of live samples and its spectrum (as a
 browser AnalyserNode gives them) into a frame: peak and RMS in dBFS, the note (YIN on a low band, so a phone microphone that loses
-the fundamental still reads E1) with Hz and cents, and third-octave levels. `livePitch`, `noteOf` and `levelOf` are there too.
+the fundamental still reads E1, then the octave check) with Hz and cents, and third-octave levels; pass a longer FFT of the
+same input as `lowSpectrum` for the bands below 200 Hz. `livePitch`, `noteOf` and `levelOf` are there too.
+
+`HzMeter` (`bridges/hz/meter.ts`) is a level meter on the lines of IEC 61672-1, fed with each block's new samples: LAF and LAS
+with maxima, LAeq, LCpeak and true peak, in dBFS plus a calibration offset. `roomReport(ir, sampleRate, dims?)`
+(`bridges/hz/room.ts`) gives the ISO 3382 parameters per octave and the mid-frequency RT60, and with the room's dimensions its
+modes below the Schroeder frequency and the critical distance; `alignmentDelay` sets a fill speaker's delay at the air temperature.
 
 ## Rules for changing it
 

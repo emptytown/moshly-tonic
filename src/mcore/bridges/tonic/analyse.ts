@@ -2,7 +2,7 @@ import { classifyMaterial } from '../../core/classify';
 import { addSevenths, estimateChordsInKey, progressionOf } from '../../core/chords';
 import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from '../../core/conformal';
 import { meanChroma, normalise, windowChromas } from '../../core/pitch';
-import { integratedLoudness } from '../../core/loudness';
+import { loudnessProfile, truePeakDb } from '../../core/loudness';
 import { estimateTempo } from '../../core/tempo';
 import { trackNotes } from '../../core/bass';
 import { extractChromaOwn, type OwnChromaOptions } from '../../core/chroma';
@@ -32,7 +32,7 @@ export interface AnalyseOptions {
 }
 
 /** Name and version of this engine, written into every result. Bump the version when results change. */
-export const ENGINE = { name: 'mcore', version: '1.1.0' } as const;
+export const ENGINE = { name: 'mcore', version: '1.2.0' } as const;
 
 /**
  * The whole analysis of one region: key (with its prediction set and harmonic function), scales, tempo, loudness, chords, material.
@@ -117,10 +117,12 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
 
   /* ---- Loudness ---- */
   progress('loudness', 0);
-  let lufs: number | null = null;
+  let lufs: number | null = null, profile: ReturnType<typeof loudnessProfile> | null = null, truePeak = db(peak);
   if (seconds >= 0.5 && peak >= 1e-4) {
-    lufs = integratedLoudness(left, right, sr);
+    profile = loudnessProfile(left, right, sr);
+    lufs = profile.integrated;
     if (lufs !== null && !(lufs > -70)) lufs = null;
+    truePeak = Math.max(truePeakDb(left), truePeakDb(right));
   }
   progress('loudness', 1);
 
@@ -167,7 +169,11 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
     },
     outOfScale: { scale: `${NOTE_NAMES[top.tonic]} ${baseScale.name}`, notes: outOfScaleNotes(top.tonic, baseScale, chromaNorm) },
     tempo: { bpm: bpm === null ? null : Math.round(bpm * 10) / 10, confidence: bpmConfidence, alternatives: bpm ? [Math.round(bpm * 5) / 10, Math.round(bpm * 20) / 10] : [], note: tempoNote },
-    levels: { integratedLufs: lufs, peakDbfs: db(peak), rmsDbfs, spectralCentroidHz: centroidHz },
+    levels: {
+      integratedLufs: lufs, peakDbfs: db(peak), rmsDbfs, spectralCentroidHz: centroidHz,
+      truePeakDbtp: truePeak, momentaryMaxLufs: profile?.momentaryMax ?? null, shortTermMaxLufs: profile?.shortTermMax ?? null,
+      loudnessRangeLu: profile?.range ?? null,
+    },
     chords: { progression: progressionOf(spans), spans, confidence: seconds > 0 ? covered / seconds : 0 },
     paths: {
       camelot: camelotCode(topId),

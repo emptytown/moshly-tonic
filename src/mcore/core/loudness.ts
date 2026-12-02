@@ -63,3 +63,69 @@ export function integratedLoudness(left: ArrayLike<number>, right: ArrayLike<num
   const gated = abs.filter((p) => lufs(p) > relThreshold);
   return gated.length ? lufs(gated.reduce((a, b) => a + b, 0) / gated.length) : null;
 }
+
+const lufsOf = (meanSquare: number) => -0.691 + 10 * Math.log10(meanSquare);
+
+/** EBU R128 loudness profile of a stereo signal (EBU Tech 3341 / 3342). */
+export interface LoudnessProfile {
+  /** Integrated loudness, LUFS (gated, as integratedLoudness). */
+  integrated: number | null;
+  /** Highest momentary loudness (400 ms window), LUFS. */
+  momentaryMax: number | null;
+  /** Highest short-term loudness (3 s window), LUFS. */
+  shortTermMax: number | null;
+  /** Loudness range LRA, LU: the spread between the 10th and 95th percentile of the gated short-term loudness (Tech 3342). */
+  range: number | null;
+}
+
+/**
+ * Momentary, short-term and range on top of the integrated value, from the same 100 ms K-weighted energies: momentary = 4
+ * segments (400 ms), short-term = 30 segments (3 s), both sliding by 100 ms. LRA gates the short-term values at -70 LUFS
+ * (absolute) and 20 LU below their power mean (relative), then takes P95 - P10.
+ */
+export function loudnessProfile(left: ArrayLike<number>, right: ArrayLike<number>, sr: number): LoudnessProfile {
+  const seg = Math.round(sr * 0.1), filters = kWeighting(sr);
+  const el = segmentEnergies(left, filters, seg), er = segmentEnergies(right, filters, seg);
+  const window = (w: number) => {
+    const out: number[] = [];
+    for (let i = 0; i + w <= el.length; i++) { let s = 0; for (let j = i; j < i + w; j++) s += el[j] + er[j]; out.push(s / (w * seg)); }
+    return out;
+  };
+  const maxL = (xs: number[]) => (xs.length ? lufsOf(Math.max(...xs)) : null);
+  const momentary = window(4), short = window(30);
+  let range: number | null = null;
+  const abs = short.filter((p) => lufsOf(p) > -70);
+  if (abs.length) {
+    const rel = lufsOf(abs.reduce((a, b) => a + b, 0) / abs.length) - 20;
+    const gated = abs.map(lufsOf).filter((l) => l > rel).sort((a, b) => a - b);
+    const pct = (q: number) => gated[Math.min(gated.length - 1, Math.max(0, Math.round(q * (gated.length - 1))))];
+    if (gated.length >= 2) range = pct(0.95) - pct(0.1);
+  }
+  return { integrated: integratedLoudness(left, right, sr), momentaryMax: maxL(momentary), shortTermMax: maxL(short), range };
+}
+
+/**
+ * True peak, dBTP (ITU-R BS.1770 Annex 2): the peak of the signal reconstructed between samples, by 4x oversampling with a
+ * windowed-sinc interpolator (48 taps, Kaiser-like Blackman window). A sample peak can miss up to ~3 dB of the analogue peak.
+ */
+export function truePeakDb(x: ArrayLike<number>): number {
+  const L = 4, half = 24, taps: Float64Array[] = [];
+  for (let p = 0; p < L; p++) {
+    const h = new Float64Array(2 * half);
+    for (let k = -half; k < half; k++) {
+      const t = k - p / L, w = 0.42 + 0.5 * Math.cos((Math.PI * t) / half) + 0.08 * Math.cos((2 * Math.PI * t) / half);
+      h[k + half] = (t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * (Math.abs(t) <= half ? w : 0);
+    }
+    taps.push(h);
+  }
+  let peak = 0;
+  for (let n = 0; n < x.length; n++) {
+    const a = Math.abs(x[n]); if (a > peak) peak = a;
+    for (let p = 1; p < L; p++) {
+      let s = 0; const h = taps[p];
+      for (let k = -half + 1; k <= half; k++) { const i = n + k; if (i >= 0 && i < x.length) s += x[i] * h[half - k]; }
+      const v = Math.abs(s); if (v > peak) peak = v;
+    }
+  }
+  return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+}

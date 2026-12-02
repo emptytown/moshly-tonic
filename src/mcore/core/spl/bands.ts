@@ -132,3 +132,22 @@ export function bandsFromSpectrum(dbPerBin: ArrayLike<number>, sampleRate: numbe
   }
   return bands.map(({ power, ...b }) => ({ ...b, db: power > 0 ? 10 * Math.log10(power) : -Infinity }));
 }
+
+/** A band read from a spectrum, with how many FFT bins fell in it and whether that is enough to trust it. */
+export interface RtaBand extends Band { db: number; bins: number; reliable: boolean }
+
+/**
+ * Third-octave RTA from two spectra of the same signal: a long FFT for the low bands and a short one above `splitHz`.
+ * One FFT cannot serve both: at 48 kHz an 8192-point FFT has 5.9 Hz bins, so the 25 Hz band (5.8 Hz wide) holds one bin and the
+ * 20 Hz band none; a 32768-point FFT gives the lows 4-10 bins but reacts in 0.7 s. A band with fewer than `minBins` bins is
+ * marked unreliable (show it greyed). Each spectrum is dB per bin (AnalyserNode.getFloatFrequencyData).
+ */
+export function rtaBands(short: { db: ArrayLike<number>; fftSize: number }, long: { db: ArrayLike<number>; fftSize: number } | null, sampleRate: number, opts: { splitHz?: number; fmin?: number; fmax?: number; minBins?: number } = {}): RtaBand[] {
+  const { splitHz = 200, fmin = 20, fmax = 16000, minBins = 2 } = opts;
+  const hi = bandsFromSpectrum(short.db, sampleRate, short.fftSize, 3, fmin, fmax);
+  const lo = long ? bandsFromSpectrum(long.db, sampleRate, long.fftSize, 3, fmin, fmax) : null;
+  return hi.map((b, i) => {
+    const src = lo && b.upper <= splitHz ? lo[i] : b;
+    return { ...src, reliable: src.bins >= minBins };
+  });
+}
