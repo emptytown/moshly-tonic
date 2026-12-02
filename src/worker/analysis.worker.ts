@@ -1,6 +1,7 @@
 import { analyse } from '../mcore/bridges/tonic/analyse';
 import { extractChromaOwn } from '../mcore/core/chroma';
-import type { AnalysisInput, AnalysisResult, ChromaFeatures, Stage } from '../mcore/core/types';
+import type { ChromaFeatures } from '../mcore/core/types';
+import type { AnalysisInput, AnalysisResult, Stage } from '../mcore/bridges/tonic/types';
 
 /** An analysis of one region, or the features of the whole file (for the viability of any selection, answered on the page). */
 export type WorkerRequest = { id: number; input: AnalysisInput } | { id: number; features: { mono: Float32Array; sampleRate: number } };

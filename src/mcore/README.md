@@ -8,7 +8,7 @@ MCore is the Moshly audio and music analysis engine. It is not an app: **Tonic**
 
 ```
 core/            the one shared base: DSP, pitch, key, chords, tempo, loudness, SPL, measurement
-bridges/tonic/   Tonic: a region of a file analysed at once (analyse → AnalysisResult, viability of a selection)
+bridges/tonic/   Tonic: a region of a file analysed at once (analyse → AnalysisResult, viability of a selection; its types)
 bridges/hz/      Hz: real time, block by block (tuner: note, Hz, cents; peak and RMS in dBFS; third-octave RTA)
 index.ts         core, plus the bridges as namespaces (tonic, hz)
 ```
@@ -37,7 +37,7 @@ Rules (checked by `tests/unit/mcore-boundary.test.ts`):
 | Key | `key.ts`, `function.ts`, `calibration.ts`, `conformal.ts` | 24-key ranking by profile ensemble, harmonic-function evidence (V -> I), calibrated confidence, conformal prediction sets |
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |
-| Types | `types.ts` | `ChromaFeatures`, `AnalysisResult` (schema `tonic.result/1`) |
+| Types | `types.ts` | `ChromaFeatures` (Tonic's `AnalysisInput` / `AnalysisResult`, schema `tonic.result/1`, are in `bridges/tonic/types.ts`) |
 | SPL | `spl/weighting.ts`, `spl/levels.ts`, `spl/bands.ts`, `spl/advice.ts` | A/C/Z weighting filters, F/S time weighting, Leq/LAeq (running, sliding), LCpeak, calibration offset, 1/1 and 1/3-octave bands, "lower band i by g dB" advice. Not certified, see `spl/README.md` |
 
 `core/index.ts` is the core's public surface; the bridges have their own `index.ts`.

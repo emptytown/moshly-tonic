@@ -27,6 +27,11 @@ describe('MCore boundary (one core, independent bridges)', () => {
       for (const i of importsOf(f)) if (!i.to.startsWith('src/mcore/core') && !i.to.startsWith(`src/mcore/bridges/${b}`)) bad.push(`${f} -> ${i.spec}`);
     expect(bad).toEqual([]);
   });
+  it("Tonic's result shape lives in its bridge, not in the core", () => {
+    const core = strip(fs.readFileSync('src/mcore/core/types.ts', 'utf8'));
+    expect(core).not.toMatch(/AnalysisResult|AnalysisInput/);
+    expect(fs.readFileSync('src/mcore/bridges/tonic/types.ts', 'utf8')).toMatch(/export interface AnalysisResult/);
+  });
   it('the top index only gathers core and the bridges', () => {
     expect(importsOf('src/mcore/index.ts').every((i) => i.to.startsWith('src/mcore/'))).toBe(true);
   });
@@ -36,9 +41,11 @@ describe('MCore boundary (one core, independent bridges)', () => {
     expect(files.filter((f) => banned.test(strip(fs.readFileSync(f, 'utf8'))))).toEqual([]);
   });
   it('the app side re-exports are thin: src/analysis modules moved into MCore core are one-line shims', () => {
-    for (const f of ['calibration', 'chords', 'classify', 'conformal', 'function', 'key', 'theory', 'chroma', 'types']) {
+    for (const f of ['calibration', 'chords', 'classify', 'conformal', 'function', 'key', 'theory', 'chroma']) {
       const body = strip(fs.readFileSync(`src/analysis/${f}.ts`, 'utf8')).trim();
       expect(body).toMatch(/^export \* from '\.\.\/mcore\/core\/[a-z]+';$/);
     }
+    // types: the core's (ChromaFeatures) and the Tonic bridge's (AnalysisInput, AnalysisResult)
+    expect(strip(fs.readFileSync('src/analysis/types.ts', 'utf8')).trim()).toBe("export * from '../mcore/core/types';\nexport * from '../mcore/bridges/tonic/types';");
   });
 });

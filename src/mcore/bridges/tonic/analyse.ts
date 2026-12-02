@@ -8,7 +8,7 @@ import { trackNotes } from '../../core/bass';
 import { extractChromaOwn, type OwnChromaOptions } from '../../core/chroma';
 import { stepsOf } from '../../core/function';
 import { DEFAULT_KEY_OPTIONS, estimateKey, keyPath, type KeyOptions } from '../../core/key';
-import type { AnalysisInput, AnalysisResult, ProgressFn } from '../../core/types';
+import type { AnalysisInput, AnalysisResult, ProgressFn } from './types';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
 } from '../../core/theory';
