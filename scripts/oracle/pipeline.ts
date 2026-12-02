@@ -9,7 +9,7 @@ import { extractChromaFeatures } from './features';
 import { extractChromaOwn, type OwnChromaOptions } from '../../src/mcore/core/chroma';
 import { stepsOf } from '../../src/mcore/core/function';
 import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/mcore/core/key';
-import type { AnalysisInput, AnalysisResult, ProgressFn } from '../../src/mcore/core/types';
+import type { AnalysisInput, AnalysisResult, ProgressFn } from '../../src/mcore/bridges/tonic/types';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
 } from '../../src/mcore/core/theory';
