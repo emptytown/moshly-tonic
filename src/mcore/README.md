@@ -2,7 +2,7 @@
 
 MCore is the Moshly audio and music analysis engine. It is not an app: **Tonic** and **Hz** are the apps that use it.
 
-**Source of truth: `emptytown/moshly-modules`, `modules/MCore/`.** Apps carry a copy (Tonic: `src/mcore/`); change it there and copy it over.
+**Source of truth: this folder (`emptytown/moshly-modules`, `modules/MCore/`).** Apps carry a copy (Tonic: `src/mcore/`, updated with its `scripts/sync-mcore.sh`); change MCore here, then copy it into each app. `tests/` holds the boundary rules and a bridge test.
 
 ## Shape: one core, one bridge per app
 
