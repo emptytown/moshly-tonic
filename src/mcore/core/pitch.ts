@@ -60,3 +60,21 @@ export const normalise = (c: ArrayLike<number>): number[] => {
   const s = a.reduce((p, q) => p + q, 0);
   return s > 0 ? a.map((x) => x / s) : a.map(() => 0);
 };
+
+/**
+ * Share of the (energy-weighted) frames that have a bass note, 0..1. A bass line is evidence for the key only when there is one:
+ * in every song of the real-audio set it sounds in 92-100 % of the frames, while in an a cappella or solo line the "bass" is just
+ * the lowest notes of the melody (a sung B-flat3 at the end of a C minor phrase, 29 %), which would pull the key towards them.
+ */
+export function bassCoverage(bass: ArrayLike<number>[], weights: ArrayLike<number>, from = 0, to = bass.length): number {
+  let w = 0, has = 0;
+  for (let i = from; i < Math.min(to, bass.length); i++) {
+    w += weights[i];
+    let s = 0; for (let k = 0; k < 12; k++) s += bass[i][k];
+    if (s > 0) has += weights[i];
+  }
+  return w > 0 ? has / w : 0;
+}
+
+/** Below this bass coverage the bass chroma is left out of the key evidence (see bassCoverage). */
+export const MIN_BASS_COVERAGE = 0.5;

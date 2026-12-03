@@ -1,7 +1,7 @@
 import { classifyMaterial } from '../../core/classify';
 import { addSevenths, estimateChordsInKey, progressionOf } from '../../core/chords';
 import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from '../../core/conformal';
-import { meanChroma, normalise, windowChromas } from '../../core/pitch';
+import { bassCoverage, meanChroma, MIN_BASS_COVERAGE, normalise, windowChromas } from '../../core/pitch';
 import { loudnessProfile, truePeakDb } from '../../core/loudness';
 import { estimateTempo } from '../../core/tempo';
 import { trackNotes } from '../../core/bass';
@@ -32,7 +32,7 @@ export interface AnalyseOptions {
 }
 
 /** Name and version of this engine, written into every result. Bump the version when results change. */
-export const ENGINE = { name: 'mcore', version: '1.2.0' } as const;
+export const ENGINE = { name: 'mcore', version: '1.3.0' } as const;
 
 /**
  * The whole analysis of one region: key (with its prediction set and harmonic function), scales, tempo, loudness, chords, material.
@@ -81,16 +81,20 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
   /* ---- Key, scales, paths ---- */
   const winFrames = Math.max(1, Math.round(5 / feats.frameSeconds));
   const keyOptions: KeyOptions = { ...OWN_KEY_OPTIONS, ...opts.key };
+  // No bass line (a voice or a solo instrument alone): its lowest notes are melody, not bass, and with no root motion the chord
+  // order is not evidence either (on a held sung note the voice's own 5th harmonic reads as a major third). The notes alone decide.
+  const hasBass = bassCoverage(feats.bass, weights) >= MIN_BASS_COVERAGE;
+  const bassWins = hasBass ? windowChromas(feats.bass, weights, winFrames) : undefined;
   const key = estimateKey(meanC, 5, {
-    bass: meanChroma(feats.bass, weights),
+    bass: hasBass ? meanChroma(feats.bass, weights) : undefined,
     windows: windowChromas(feats.chroma, weights, winFrames),
-    bassWindows: windowChromas(feats.bass, weights, winFrames),
+    bassWindows: bassWins,
     tuningCents: feats.tuningCents,
-    steps: stepsOf(estimateChordsInKey(chromaFrames, feats.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })),
+    steps: hasBass ? stepsOf(estimateChordsInKey(chromaFrames, feats.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })) : undefined,
   }, keyOptions);
   {
     const kw = windowChromas(feats.chroma, weights, winFrames);
-    const sections = keyPath(kw, winFrames * feats.frameSeconds, windowChromas(feats.bass, weights, winFrames), keyOptions);
+    const sections = keyPath(kw, winFrames * feats.frameSeconds, bassWins, keyOptions);
     if (sections.length > 1) { key.sections = sections.map((x) => ({ ...x, start: x.start + input.regionStart, end: Math.min(x.end, seconds) + input.regionStart })); warnings.push(`The key moves: ${sections.map((x) => x.key).join(' then ')}.`); }
   }
   const top = key.candidates[0];

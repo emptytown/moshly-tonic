@@ -205,3 +205,19 @@ on 1966 selections (3-60 s) of the 18 real songs (Moonlight against its aligned 
 Held out one song at a time it is calibrated: Brier 0.253 (raw confidence) -> 0.213; by length predicted / right 42/42 % at
 3 s, 49/47 % at 5 s, 71/71 % at 20 s, 83/79 % at 60 s; by predicted band 25/30, 40/42, 61/59, 78/74, 88/90 %. Overlapping
 selections are not independent: 18 songs is the real sample size. Refit as songs are added.
+
+## No bass line, no bass evidence (1.3.0)
+
+A 5.3 s a cappella vocal loop labelled C minor by its sample pack (sung C D E♭ F G B♭, the first phrase ending on a long C4)
+came out G minor. Cause: the bass limit is 250 Hz, so the singer's lowest note (B♭3, 233 Hz, at the end of the loop) was read as
+the bass, and the bass weight pulled the key to B♭ / G minor. Without it the notes alone say C minor (0.533 vs C major 0.530);
+the chord order then flipped it to C major, because on a held sung C the voice's 5th harmonic reads as an E (a "C major chord").
+
+Rule: bass chroma, bass windows and chord-order steps are key evidence only when a bass note sounds in at least half of the
+energy-weighted frames (`bassCoverage` ≥ `MIN_BASS_COVERAGE` = 0.5). Measured coverage: every song of the real set 92-100 %,
+the vocal loop 29 %. Two polyphony measures (top-note share, notes per frame) did not separate the vocal from the songs
+(0.51 / 3.3 vs 0.29-0.50 / 3.0-5.6), so they are not used.
+
+Real set (19 files): the 18 songs give exactly the same results; whole-region key 17/19 -> 18/19 (the vocal: C minor, shown
+as ambiguous with C major at 35 %, which is fair for one short E♭). Tempo on the loop is still wrong (71.1 vs 90): 8 beats are
+too few for the comb.

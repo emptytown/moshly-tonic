@@ -15,7 +15,7 @@ import { OWN_KEY_OPTIONS } from './analyse';
 import { estimateChordsInKey } from '../../core/chords';
 import { stepsOf } from '../../core/function';
 import { estimateKey, type KeyOptions } from '../../core/key';
-import { meanChroma, windowChromas } from '../../core/pitch';
+import { bassCoverage, meanChroma, MIN_BASS_COVERAGE, windowChromas } from '../../core/pitch';
 import type { ChromaFeatures } from '../../core/types';
 
 /** Fitted coefficients (see the file header). */
@@ -31,13 +31,13 @@ const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 export function regionKey(f: ChromaFeatures, start: number, end: number, keyOptions: KeyOptions = OWN_KEY_OPTIONS) {
   const a = Math.max(0, Math.floor(start / f.frameSeconds)), b = Math.min(f.chroma.length, Math.ceil(end / f.frameSeconds));
   const chroma = f.chroma.slice(a, b), bass = f.bass.slice(a, b), w = f.energy.slice(a, b);
-  const win = Math.max(1, Math.round(5 / f.frameSeconds));
+  const win = Math.max(1, Math.round(5 / f.frameSeconds)), hasBass = bassCoverage(bass, w) >= MIN_BASS_COVERAGE;
   return estimateKey(meanChroma(chroma, w), 5, {
-    bass: meanChroma(bass, w),
+    bass: hasBass ? meanChroma(bass, w) : undefined,
     windows: windowChromas(chroma, w, win),
-    bassWindows: windowChromas(bass, w, win),
+    bassWindows: hasBass ? windowChromas(bass, w, win) : undefined,
     tuningCents: f.tuningCents,
-    steps: stepsOf(estimateChordsInKey(chroma, f.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })),
+    steps: hasBass ? stepsOf(estimateChordsInKey(chroma, f.frameSeconds, { tonic: 0, mode: 'major' }, { offKeyPenalty: 0 })) : undefined,
   }, keyOptions);
 }
 

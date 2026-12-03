@@ -17,7 +17,7 @@ export { computeSpectrogram, spectrogramPixels, bandBins, type Spectrogram } fro
 
 // pitch: chroma front-end (spectral peaks explained by their fundamentals) and the tools around it
 export { extractChromaOwn, explainFrame, DEFAULT_OWN_CHROMA, stiffnessAt, type OwnChromaOptions } from './chroma';
-export { estimateTuningCents, tunedC4, meanChroma, windowChromas, normalise, C4_HZ, type PeakFrame } from './pitch';
+export { estimateTuningCents, tunedC4, meanChroma, windowChromas, normalise, bassCoverage, MIN_BASS_COVERAGE, C4_HZ, type PeakFrame } from './pitch';
 export type { ChromaFeatures } from './types';
 
 // music theory and analysis
