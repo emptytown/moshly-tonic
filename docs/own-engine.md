@@ -221,3 +221,22 @@ the vocal loop 29 %. Two polyphony measures (top-note share, notes per frame) di
 Real set (19 files): the 18 songs give exactly the same results; whole-region key 17/19 -> 18/19 (the vocal: C minor, shown
 as ambiguous with C major at 35 %, which is fair for one short E♭). Tempo on the loop is still wrong (71.1 vs 90): 8 beats are
 too few for the comb.
+
+## Tempo of a loop from its length and its grid (1.4.0)
+
+The a cappella loop (2 bars at 90 BPM, 5.333 s) read 71.1 BPM: the voice enters on off-beats and sixteenths with rests, so the
+autocorrelation comb has few onsets and none on the beat. A loop cut to whole bars starts on a downbeat, so its tempo is one of
+60 n / duration (n = 4, 8, 16 ... beats), and the right one puts the attacks on its grid counted from the first sample.
+
+`loopTempo` scores each candidate as the energy-weighted mean of cos(2 pi t / P) over the attacks, for the beat, eighth and
+sixteenth grids (none finer than 120 ms). The attacks come from `attackEnvelope` (E^0.3 rise in 10 ms frames): the tempo's
+spectral-flux envelope peaks 20-35 ms before the attack (long frames, log compression), which is harmless for periods but ruins
+phase against time zero. Used by the Tonic bridge only when the whole file is analysed.
+
+| | grid score of the best candidate |
+|---|---|
+| 460 random 4-16 s cuts of the 18 real songs | median 0.03, p99 0.15, max 0.19 |
+| the vocal loop | 0.29 at 90.00 BPM (71.1 scores at chance level) |
+
+Threshold `LOOP_GRID_MIN` = 0.25: no random cut passes it. It rests on one real loop; more loops should set it. The loop now reads
+90 BPM and is classified as a loop (it was a one-shot).

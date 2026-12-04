@@ -136,3 +136,56 @@ export function estimateTempo(mono: Float32Array, sr: number, opts: Partial<Temp
   const alternatives = [bpm / 2, bpm * 2].filter((x) => x >= 30 && x <= 300).map((x) => Math.round(x * 10) / 10);
   return { bpm, confidence, alternatives, onset, hopSeconds };
 }
+
+/** What loopTempo found: the tempo, how many beats the file holds, and how well its onsets sit on that grid from time zero. */
+export interface LoopTempo { bpm: number; beats: number; score: number }
+
+/** Grid score above which a file counts as a loop cut to whole bars. On 460 random 4-16 s cuts of the real songs it never
+ * exceeded 0.19 (99 % below 0.15); the one real loop measured so far (an a cappella vocal) scores 0.29. More loops will move it. */
+export const LOOP_GRID_MIN = 0.25;
+
+/**
+ * Attack times for phase work: the rise of the compressed energy (E^0.3) in 10 ms frames, 2.5 ms apart, stamped at the frame
+ * centre. The tempo's spectral-flux envelope uses long frames and log compression, so its peaks come 20-35 ms before the
+ * attack (fine for periods, wrong for phase); this one is within a few ms.
+ */
+export function attackEnvelope(mono: Float32Array, sr: number): { env: Float64Array; times: Float64Array } {
+  const N = Math.max(16, Math.round(0.01 * sr)), hop = Math.max(4, Math.round(N / 4)), count = Math.max(0, Math.floor((mono.length - N) / hop) + 1);
+  const env = new Float64Array(count), times = new Float64Array(count);
+  let prev = 0;
+  for (let f = 0; f < count; f++) {
+    let e = 0; for (let i = f * hop; i < f * hop + N; i++) e += mono[i] * mono[i];
+    const c = (e / N) ** 0.3;
+    env[f] = Math.max(0, c - prev); prev = c; times[f] = (f * hop + N / 2) / sr;
+  }
+  return { env, times };
+}
+
+/** Finest grid loopTempo scores, s: below this the attacks' own spread (a sung consonant, a few ms of timing) makes any grid fit by chance. */
+const MIN_GRID_SECONDS = 0.12;
+
+/**
+ * Tempo of a loop: a file cut to whole bars (as sample-pack loops are) starts on a downbeat and lasts a whole number of bars,
+ * so its tempo is one of 60 n / duration for n = 4, 8, 16 ... beats (1, 2, 4 ... bars of 4/4). For each candidate, how well do
+ * the attacks sit on its beat, eighth or sixteenth grid (not finer than 120 ms) counted from the first sample: the
+ * energy-weighted mean of cos(2 pi t / P) over attackEnvelope (1 = every attack on the grid, about 0 = no relation). The best
+ * candidate above LOOP_GRID_MIN wins; candidates that fit almost as well (the same grid at half or double tempo) are decided by
+ * the same octave prior as estimateTempo. Null when no candidate fits: the file is not a loop, or not cut on the beat.
+ * It finds the tempo where the autocorrelation cannot: a sparse part (a voice on off-beats, with rests) has few onsets and none
+ * on the beat.
+ */
+export function loopTempo(mono: Float32Array, sr: number, o: TempoOptions = DEFAULT_TEMPO): LoopTempo | null {
+  const dur = mono.length / sr, { env, times } = attackEnvelope(mono, sr);
+  let total = 0; for (let i = 0; i < env.length; i++) total += env[i];
+  if (!(total > 0)) return null;
+  const score = (P: number) => { let s = 0; for (let i = 0; i < env.length; i++) s += env[i] * Math.cos((2 * Math.PI * times[i]) / P); return s / total; };
+  const cands: LoopTempo[] = [];
+  for (let n = 4; (60 * n) / dur <= o.maxBpm; n *= 2) {
+    const bpm = (60 * n) / dur; if (bpm < o.minBpm) continue;
+    const grids = [1, 2, 4].map((d) => 60 / bpm / d).filter((P) => P >= MIN_GRID_SECONDS);
+    cands.push({ bpm, beats: n, score: Math.max(-1, ...grids.map(score)) });
+  }
+  const top = Math.max(-1, ...cands.map((c) => c.score));
+  if (top < LOOP_GRID_MIN) return null;
+  return cands.filter((c) => c.score >= top - 0.05).sort((a, b) => Math.abs(Math.log2(a.bpm / o.priorBpm)) - Math.abs(Math.log2(b.bpm / o.priorBpm)))[0];
+}

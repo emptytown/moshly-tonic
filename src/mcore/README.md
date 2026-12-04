@@ -33,8 +33,8 @@ Rules (checked by `tests/unit/mcore-boundary.test.ts`):
 |---|---|---|
 | Signal | `fft.ts`, `window.ts`, `spectral.ts`, `spectrogram.ts`, `loudness.ts` | FFT, windows, spectral peaks and centroid, a log-band spectrogram, ITU-R BS.1770 / EBU R128 loudness: integrated, momentary and short-term maxima, loudness range (Tech 3342), true peak (4x oversampled) |
 | Octave check | `octave.ts` | Whether a pitch is really an octave lower: the odd partials of f/2 (Goertzel) |
-| Pitch | `chroma.ts`, `pitch.ts` | Chroma by harmonic explanation of spectral peaks (a note is credited for the partials it explains, not for each partial), tuning estimate, bass chroma, stiff-string option |
-| Tempo | `tempo.ts` | Onset strength in log bands, autocorrelation scored on a comb of the period's multiples, log-normal octave prior |
+| Pitch | `chroma.ts`, `pitch.ts` | Chroma by harmonic explanation of spectral peaks (a note is credited for the partials it explains, not for each partial), tuning estimate, bass chroma, stiff-string option; `bassCoverage` (bass is key evidence only when a bass line sounds in at least half the frames) |
+| Tempo | `tempo.ts` | Onset strength in log bands, autocorrelation scored on a comb of the period's multiples, log-normal octave prior; `loopTempo` for a file cut to whole bars (tempo from its length, checked by the attacks on the grid from the first sample) |
 | Key | `key.ts`, `function.ts`, `calibration.ts`, `conformal.ts` | 24-key ranking by profile ensemble, harmonic-function evidence (V -> I), calibrated confidence, conformal prediction sets |
 | Chords | `chords.ts` | Key-aware chord path by Viterbi over triads |
 | Theory | `theory.ts`, `classify.ts` | Scales and modes, Camelot, transpositions, scale-by-goal, material classification |

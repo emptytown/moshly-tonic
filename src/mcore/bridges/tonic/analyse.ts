@@ -3,7 +3,7 @@ import { addSevenths, estimateChordsInKey, progressionOf } from '../../core/chor
 import { CONFORMAL_Q, CONFORMAL_Q_BY_MODE } from '../../core/conformal';
 import { bassCoverage, meanChroma, MIN_BASS_COVERAGE, normalise, windowChromas } from '../../core/pitch';
 import { loudnessProfile, truePeakDb } from '../../core/loudness';
-import { estimateTempo } from '../../core/tempo';
+import { estimateTempo, loopTempo } from '../../core/tempo';
 import { trackNotes } from '../../core/bass';
 import { extractChromaOwn, type OwnChromaOptions } from '../../core/chroma';
 import { stepsOf } from '../../core/function';
@@ -32,7 +32,7 @@ export interface AnalyseOptions {
 }
 
 /** Name and version of this engine, written into every result. Bump the version when results change. */
-export const ENGINE = { name: 'mcore', version: '1.3.0' } as const;
+export const ENGINE = { name: 'mcore', version: '1.4.0' } as const;
 
 /**
  * The whole analysis of one region: key (with its prediction set and harmonic function), scales, tempo, loudness, chords, material.
@@ -116,6 +116,13 @@ export function analyse(input: AnalysisInput, progress: ProgressFn = () => {}, o
     const t = estimateTempo(mono, sr);
     bpm = t.bpm; bpmConfidence = t.confidence;
     if (bpm !== null && bpmConfidence < 0.3) tempoNote = 'Low confidence: the beat is weak or irregular.';
+    // A whole file that is a loop cut to whole bars: its length and the onsets on the grid from the first sample give the tempo.
+    const wholeFile = !truncated && Math.abs(input.regionStart) < 0.01 && Math.abs(seconds - input.fileDurationSeconds) < 0.05;
+    const loop = wholeFile ? loopTempo(mono, sr) : null;
+    if (loop) {
+      bpm = loop.bpm; bpmConfidence = Math.min(1, loop.score / 0.5);
+      tempoNote = `From the loop: ${loop.beats / 4} bar${loop.beats === 4 ? '' : 's'} of 4/4, the onsets on this grid from the start.`;
+    }
   }
   progress('tempo', 1);
 

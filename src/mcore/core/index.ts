@@ -5,7 +5,7 @@
  */
 
 export { trackBass, trackNotes, bassBand, yinFrame, DEFAULT_BASS, type BassOptions, type BassFrame, type NoteEvent } from './bass';
-export { estimateTempo, onsetEnvelope, DEFAULT_TEMPO, type TempoOptions, type TempoResult } from './tempo';
+export { estimateTempo, onsetEnvelope, loopTempo, attackEnvelope, LOOP_GRID_MIN, DEFAULT_TEMPO, type TempoOptions, type TempoResult, type LoopTempo } from './tempo';
 
 // signal processing
 export { FFT } from './fft';
