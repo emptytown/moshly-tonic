@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { crossSpectra } from '../../src/mcore/core/measure/spectra';
-import { gccPhat, phaseSlopeDelay } from '../../src/mcore/core/measure/delay';
+import { crossSpectra } from '@emptytown/mcore/core';
+import { gccPhat, phaseSlopeDelay } from '@emptytown/mcore/core';
 import { gaussian, shapeCircular } from './measure-signals';
 
 const FS = 48000;

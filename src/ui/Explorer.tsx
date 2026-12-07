@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { AnalysisResult } from '../analysis/types';
-import { NOTE_NAMES, type KeyId, type Mode } from '../analysis/theory';
+import type { AnalysisResult } from '@emptytown/mcore/music';
+import { NOTE_NAMES, type KeyId, type Mode } from '@emptytown/mcore/music';
 import { MOODS, explore, relatedKeys, scaleSet, tempoToolbox, type MoodId } from '../music/explorer';
 import { playProgression, stopAudition } from './audition';
 

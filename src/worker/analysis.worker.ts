@@ -1,7 +1,7 @@
-import { analyse } from '../mcore/bridges/tonic/analyse';
-import { extractChromaOwn } from '../mcore/core/chroma';
-import type { ChromaFeatures } from '../mcore/core/types';
-import type { AnalysisInput, AnalysisResult, Stage } from '../mcore/bridges/tonic/types';
+import { analyse } from '@emptytown/mcore/music';
+import { extractChromaOwn } from '@emptytown/mcore/music';
+import type { ChromaFeatures } from '@emptytown/mcore/music';
+import type { AnalysisInput, AnalysisResult, Stage } from '@emptytown/mcore/music';
 
 /** An analysis of one region, or the features of the whole file (for the viability of any selection, answered on the page). */
 export type WorkerRequest = { id: number; input: AnalysisInput } | { id: number; features: { mono: Float32Array; sampleRate: number } };

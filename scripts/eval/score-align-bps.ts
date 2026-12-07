@@ -6,11 +6,11 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { analyse, OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
-import { parseChord } from '../../src/mcore/core/chords';
-import { keyPath } from '../../src/mcore/core/key';
-import { windowChromas } from '../../src/mcore/core/pitch';
+import { analyse, OWN_KEY_OPTIONS } from '@emptytown/mcore/music';
+import { extractChromaOwn } from '@emptytown/mcore/core';
+import { parseChord } from '@emptytown/mcore/core';
+import { keyPath } from '@emptytown/mcore/core';
+import { windowChromas } from '@emptytown/mcore/core';
 
 const [notesF, chordsF, wav, out] = process.argv.slice(2), SR = 44100, SLOT = 0.5; // score slot, crotchet beats
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];

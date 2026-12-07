@@ -3,7 +3,7 @@
  * the newest few also keep the audio exactly as it was loaded (the file or the recording), so RECOVER can bring the waveform back.
  * The browser may evict stored data under storage pressure: a scan whose audio is gone still has its results.
  */
-import type { AnalysisResult } from '../analysis/types';
+import type { AnalysisResult } from '@emptytown/mcore/music';
 import type { Region, Slot } from './slots';
 
 export interface ScanEntry { label: string; region: Region; result: AnalysisResult }

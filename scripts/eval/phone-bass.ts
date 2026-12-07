@@ -1,8 +1,8 @@
 // A bass played into a phone: single notes B0..A2 (5-string range) with stiff strings, through a phone-like steep low-cut, with noise.
 // Scores the note named by the chroma (the strongest pitch class) and the share of chroma energy on phantom notes (not the note played).
 //   tsx scripts/eval/phone-bass.ts [--own '{json}']
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
-import { NOTE_NAMES } from '../../src/mcore/core/theory';
+import { extractChromaOwn } from '@emptytown/mcore/core';
+import { NOTE_NAMES } from '@emptytown/mcore/core';
 const SR = 44100, opts = JSON.parse(process.argv[process.argv.indexOf('--own') + 1] ?? '{}');
 function bassNote(midi: number, hpHz: number, secs: number, B: number) {
   const f0 = 440 * 2 ** ((midi - 69) / 12), x = new Float32Array(SR * secs);

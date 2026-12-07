@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bassCoverage, MIN_BASS_COVERAGE } from '../../src/mcore/core/pitch';
+import { bassCoverage, MIN_BASS_COVERAGE } from '@emptytown/mcore/core';
 
 const frame = (pc: number | null) => Array.from({ length: 12 }, (_, i) => (i === pc ? 1 : 0));
 

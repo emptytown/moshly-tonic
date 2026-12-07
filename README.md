@@ -1,7 +1,7 @@
 # Tonic
 
 Drop an audio file, get its **key, scale, BPM and loudness**. Everything runs in your browser: **no audio is ever uploaded**.
-A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is **MCore** (`src/mcore/core/`), our own code with no third-party analysis library.
+A free app in the [Moshly](https://moshly.io) set. Proprietary (see [Licence](#licence)). Its analysis is **MCore** (the `@emptytown/mcore` package, source in emptytown/moshly-modules), our own code with no third-party analysis library.
 
 **Names:** *Tonic* is the app; *MCore* is the analysis engine inside it, kept separate so other Moshly apps (Pressure, the sound-system alignment app) can use it under its own name.
 
@@ -63,7 +63,7 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
-- **MCore** (`src/mcore/core/`, see its README): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
+- **MCore** (`@emptytown/mcore`; Tonic uses its `music` and `tuner` bridges, see MCore's README in moshly-modules): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
 - **Vitest 5** for tests. **Playwright + Chromium** for `scripts/e2e.mjs` (not a runtime dependency).
 
 ### The reference oracle (development only, never shipped)
@@ -72,9 +72,11 @@ essentia.js 0.1.3 (AGPL-3.0) is a **dev dependency** used as a black-box referen
 
 ## Build, test, run
 
-Node 22 and pnpm 10.
+Node 22 and pnpm 10. MCore comes from GitHub Packages (`.npmrc`), so installing needs a GitHub token with `read:packages`
+in `NODE_AUTH_TOKEN`:
 
 ```bash
+export NODE_AUTH_TOKEN=<GitHub token with read:packages>
 pnpm install
 pnpm test          # 53 unit + integration tests (synthetic audio, no network)
 pnpm build         # type-check + production build into dist/, no warnings
@@ -102,7 +104,7 @@ pnpm eval -- labels.csv --root /path/to/audio
 
 ```bash
 pnpm eval:synth                 # synthetic corpus, with a calibration table; --seed N for a corpus the model never saw
-pnpm eval:calibrate             # refit the confidence model (cross-validated) and rewrite src/analysis/calibration.ts
+pnpm eval:calibrate             # refit the confidence model (cross-validated) and rewrite core/calibration.ts in MCore's source (MCORE_SRC, default ../moshly-modules/modules/MCore), then release MCore
 ```
 
 ## Measured numbers
@@ -124,7 +126,7 @@ Measured on **this CI-style container** (4 vCPU Intel Xeon 2.1 GHz, 16 GB RAM, C
 - **Key:** per-frame spectral peaks give the recording's **tuning** (in cents, from how far peaks sit from the nearest semitone), then each peak is explained by the fundamental that produces it (harmonic explanation with iterative cancellation), giving chroma on a tuning-corrected grid and a separate **bass chroma** (< 250 Hz, where chord roots live) added at weight 0.25.
   The 24 keys are ranked by the mean Pearson correlation with the **Temperley (2005) and Krumhansl-Kessler (1982)** profiles; using both is as accurate as the best one alone and depends less on a single model.
   `score` is a softmax share (sums to 1), `correlation` is Pearson r, `margin` is r(1st) minus r(2nd). See [Key confidence](#key-confidence).
-- **Tempo:** `src/mcore/core/tempo.ts`: onset strength in 24 log bands, autocorrelation scored on a comb of the period's multiples (sub-frame precision), log-normal prior at 120 BPM for the octave (Ellis 2007). On the real set 6/6 confirmed BPMs within 2 %, 24/24 synthetic songs; like the reference it reads a 174 BPM click as 87 (half/double are always listed). The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
+- **Tempo:** MCore `core/tempo.ts`: onset strength in 24 log bands, autocorrelation scored on a comb of the period's multiples (sub-frame precision), log-normal prior at 120 BPM for the octave (Ellis 2007). On the real set 6/6 confirmed BPMs within 2 %, 24/24 synthetic songs; like the reference it reads a 174 BPM click as 87 (half/double are always listed). The tempo is dropped ("No beat detected") when the signal is steady and has almost no onsets. Half and double time are always listed as alternatives.
 - **Material type:** simple deterministic rules on length, onset rate, decay and how well the length fits whole bars. Confidence is the winner's softmax share (scores halved so it does not read as certainty). It is a guess, not a classifier trained on data.
 - **Scale by goal:** conventions, not guarantees. The UI and the JSON both say so.
 - **Chords:** triads only (major and minor) from 1 s windows of chroma. Rough by design.
@@ -140,7 +142,7 @@ The app reports two separate, calibrated numbers, because they answer different 
 | **Same notes** (key or its relative) | "C major / A minor, 96 % sure" | For writing or sampling, the note set is usually what matters, and it is much more certain. |
 
 Confidence is the estimated probability of being right, from a logistic model on three observable features: the **margin** to the runner-up, the **strength** of the match and the **agreement** between ~5 s windows
-(`src/analysis/calibration.ts`, fitted by `pnpm eval:calibrate`). It is forced to be monotonic (more margin, strength or agreement never lowers it), anchored at "no information", and **capped by the margin**
+(MCore `core/calibration.ts`, fitted by `pnpm eval:calibrate`). It is forced to be monotonic (more margin, strength or agreement never lowers it), anchored at "no information", and **capped by the margin**
 (a near tie is at most about 50 %, even if every window agrees: a constant tone agrees with itself everywhere).
 "Ambiguous" means the estimated chance of the exact key is under 60 %.
 
@@ -164,6 +166,12 @@ percussive material, and sections shorter than a few seconds.
 
 Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants on cached features in seconds; each choice above was picked there, not guessed).
 
+## MCore version
+
+`package.json` pins `@emptytown/mcore` to one version. To take a new MCore: read its `CHANGELOG.md`, raise the version here,
+`pnpm install`, `pnpm test`. The app imports MCore only through bridges (`@emptytown/mcore/music`, `/tuner`), checked by
+`tests/unit/mcore-bridges.test.ts`; scripts and tests may use `@emptytown/mcore/core`.
+
 ## Deploy (Cloudflare Pages)
 
 | Setting | Value |
@@ -171,7 +179,7 @@ Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants o
 | Build command | `pnpm build` |
 | Build output directory | `dist` |
 | Node version | 22 |
-| Environment variables | none; there are no secrets in the bundle |
+| Environment variables | `NODE_AUTH_TOKEN`: a GitHub token with `read:packages`, to install `@emptytown/mcore` at build time (it is not in the bundle) |
 
 The Pages project `moshly-tonic` is connected to this repository: a push to `main` deploys to production, any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
 

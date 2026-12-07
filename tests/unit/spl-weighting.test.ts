@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WeightingFilter, analyticWeightingDb, analyticWeightingPower, applyWeighting } from '../../src/mcore/core/spl/weighting';
+import { WeightingFilter, analyticWeightingDb, analyticWeightingPower, applyWeighting } from '@emptytown/mcore/core';
 
 /** Nominal 1/3-octave centres 10 Hz .. 20 kHz; the exact base-10 centre is 10^(n/10) with n = 10 .. 43. */
 const NOMINAL = [10, 12.5, 16, 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
@@ -40,7 +40,7 @@ describe('analytic A and C curves (Rimell et al. 2015 / IEC 61672-1 analogue des
 
 describe('digital A and C filters vs the analytic curves', () => {
   for (const fs of [44100, 48000]) for (const w of ['A', 'C'] as const) {
-    it(`${w} at ${fs} Hz: within the Class 1 limits 10 Hz-20 kHz and within 0.9 dB up to 10 kHz`, () => {
+    it(`${w} at ${fs} Hz: within the Class 1 limits 10 Hz-20 kHz and within 0.05 dB up to 10 kHz`, () => {
       const f = new WeightingFilter(w, fs);
       expect(f.responseDb(1000)).toBeCloseTo(0, 10);
       let worst = 0;
@@ -52,7 +52,9 @@ describe('digital A and C filters vs the analytic curves', () => {
         expect(err, `${nom} Hz`).toBeGreaterThanOrEqual(lo);
         if (fc <= 10000) { expect(Math.abs(err), `${nom} Hz`).toBeLessThanOrEqual(0.9); worst = Math.max(worst, Math.abs(err)); }
       });
-      expect(worst).toBeGreaterThan(0.5); // measured: 0.85 dB (44.1 kHz) and 0.70 dB (48 kHz), at 8 kHz
+      // MCore 1.2 replaced the bilinear f4 section with a magnitude-matched one: the 0.85 dB (44.1 kHz) / 0.70 dB (48 kHz) error at
+      // 8 kHz that this test used to pin is gone (MCore checks the curves against IEC 61672-1 Table 3 itself).
+      expect(worst).toBeLessThan(0.05);
     });
   }
 

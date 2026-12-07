@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { integratedLoudness, loudnessProfile, truePeakDb } from '../../src/mcore/core/loudness';
-import { checkOctave } from '../../src/mcore/core/octave';
-import { HzMeter } from '../../src/mcore/bridges/hz';
-import { rtaBands } from '../../src/mcore/core/spl/bands';
+import { integratedLoudness, loudnessProfile, truePeakDb } from '@emptytown/mcore/core';
+import { checkOctave } from '@emptytown/mcore/core';
+import { HzMeter } from '@emptytown/mcore/tuner';
+import { rtaBands } from '@emptytown/mcore/core';
 
 const sr = 48000;
 const sine = (hz: number, amp: number, s: number, phase = 0) => Float32Array.from({ length: Math.round(s * sr) }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / sr + phase));

@@ -1,18 +1,18 @@
 // REFERENCE ONLY, never shipped: the analysis as it ran with the third-party (AGPL) extractor, kept to compare our engine against.
-// The shipped analysis is src/mcore/bridges/tonic/analyse.ts. Do not import this file from src/.
-import { classifyMaterial } from '../../src/mcore/core/classify';
-import { estimateChordsInKey, progressionOf } from '../../src/mcore/core/chords';
-import { CONFORMAL_Q } from '../../src/mcore/core/conformal';
+// The shipped analysis is MCore music bridge, analyse. Do not import this file from src/.
+import { classifyMaterial } from '@emptytown/mcore/core';
+import { estimateChordsInKey, progressionOf } from '@emptytown/mcore/core';
+import { CONFORMAL_Q } from '@emptytown/mcore/core';
 import { ANALYSIS_SAMPLE_RATE, MAX_ANALYSIS_SECONDS } from '../../src/analysis/constants';
-import { meanChroma, normalise, windowChromas } from '../../src/mcore/core/pitch';
+import { meanChroma, normalise, windowChromas } from '@emptytown/mcore/core';
 import { extractChromaFeatures } from './features';
-import { extractChromaOwn, type OwnChromaOptions } from '../../src/mcore/core/chroma';
-import { stepsOf } from '../../src/mcore/core/function';
-import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/mcore/core/key';
-import type { AnalysisInput, AnalysisResult, ProgressFn } from '../../src/mcore/bridges/tonic/types';
+import { extractChromaOwn, type OwnChromaOptions } from '@emptytown/mcore/core';
+import { stepsOf } from '@emptytown/mcore/core';
+import { DEFAULT_KEY_OPTIONS, estimateKey } from '@emptytown/mcore/core';
+import type { AnalysisInput, AnalysisResult, ProgressFn } from '@emptytown/mcore/music';
 import {
   NOTE_NAMES, camelotCode, camelotCompatible, compatibleScales, keyName, outOfScaleNotes, scaleById, suggestByGoal, transpositions,
-} from '../../src/mcore/core/theory';
+} from '@emptytown/mcore/core';
 
 /** The slice of the essentia.js API we use. Injected so the same code runs in the worker and in Node tests. */
 export interface EssentiaLike {

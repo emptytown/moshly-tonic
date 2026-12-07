@@ -9,15 +9,14 @@ const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 const ALLOWED = new Set<string>([]); // nothing under src/ may reference the reference extractor any more
 
 describe('provenance: what ships is our own code', () => {
-  it('src/mcore never mentions Essentia', () => {
-    const offenders = src.filter((f) => f.startsWith('src/mcore/core/') && /essentia/i.test(fs.readFileSync(f, 'utf8')));
-    expect(offenders).toEqual([]);
+  it('MCore comes from the package, not a copy: no src/mcore folder (MCore checks its own provenance)', () => {
+    expect(fs.existsSync('src/mcore')).toBe(false);
   });
   it('nothing under src/ references the reference extractor (it is a development oracle only)', () => {
     const refs = src.filter((f) => /essentia/i.test(fs.readFileSync(f, 'utf8')));
     expect(refs.filter((f) => !ALLOWED.has(f))).toEqual([]);
   });
-  it('the music-theory and explorer modules are free of Essentia', () => {
-    for (const f of ['src/mcore/core/theory.ts', 'src/music/explorer.ts', 'src/mcore/core/chords.ts', 'src/mcore/core/pitch.ts']) expect(/essentia/i.test(fs.readFileSync(f, 'utf8'))).toBe(false);
+  it('the explorer is free of Essentia', () => {
+    for (const f of ['src/music/explorer.ts']) expect(/essentia/i.test(fs.readFileSync(f, 'utf8'))).toBe(false);
   });
 });

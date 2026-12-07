@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FFT } from '../../src/mcore/core/fft';
-import { blackmanHarris62, hann } from '../../src/mcore/core/window';
-import { integratedLoudness, kWeighting } from '../../src/mcore/core/loudness';
-import { spectralCentroid, spectralPeaks } from '../../src/mcore/core/spectral';
+import { FFT } from '@emptytown/mcore/core';
+import { blackmanHarris62, hann } from '@emptytown/mcore/core';
+import { integratedLoudness, kWeighting } from '@emptytown/mcore/core';
+import { spectralCentroid, spectralPeaks } from '@emptytown/mcore/core';
 
 const SR = 44100;
 const tone = (f: number, secs: number, amp = 1) => Float32Array.from({ length: Math.round(secs * SR) }, (_, i) => amp * Math.sin((2 * Math.PI * f * i) / SR));

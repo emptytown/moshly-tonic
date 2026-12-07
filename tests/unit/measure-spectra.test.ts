@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { crossSpectra, transferFunction, h1, h2, coherence, unwrapPhase, wrapPhase } from '../../src/mcore/core/measure/spectra';
-import { FFT } from '../../src/mcore/core/fft';
+import { crossSpectra, transferFunction, h1, h2, coherence, unwrapPhase, wrapPhase } from '@emptytown/mcore/core';
+import { FFT } from '@emptytown/mcore/core';
 import { biquad, fir, gaussian, peaking, response } from './measure-signals';
 
 const FS = 48000;
@@ -89,7 +89,7 @@ describe('Welch cross-spectra: H1, H2, coherence', () => {
 
 describe('public surface', () => {
   it('the engine index exports the measurement core', async () => {
-    const e = await import('../../src/mcore');
+    const e = await import('@emptytown/mcore');
     for (const name of ['crossSpectra', 'h1', 'h2', 'coherence', 'transferFunction', 'gccPhat', 'phaseSlopeDelay', 'logSweep', 'deconvolve', 'irFromTransfer', 'smoothPower', 'smoothComplex', 'minimumPhase', 'excessPhase', 'groupDelay', 'splitEqable'])
       expect(typeof (e as Record<string, unknown>)[name]).toBe('function');
   });

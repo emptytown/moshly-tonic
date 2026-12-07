@@ -1,6 +1,6 @@
-/** Audit of src/mcore/core/window.ts and fft.ts: window figures of merit, FFT vs naive DFT, Parseval, magnitude normalisation. */
-import { FFT } from '../../src/mcore/core/fft';
-import { blackmanHarris62, hann } from '../../src/mcore/core/window';
+/** Audit of MCore core, window and fft.ts: window figures of merit, FFT vs naive DFT, Parseval, magnitude normalisation. */
+import { FFT } from '@emptytown/mcore/core';
+import { blackmanHarris62, hann } from '@emptytown/mcore/core';
 const N = 8192;
 // Dense DTFT magnitude of a window: W(nu) at fractional bin nu, via zero-padded FFT (x16)
 function dtft(w: Float64Array, pad = 16) {

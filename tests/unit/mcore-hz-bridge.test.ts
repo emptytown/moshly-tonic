@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hzFrame } from '../../src/mcore/bridges/hz';
+import { hzFrame } from '@emptytown/mcore/tuner';
 
 describe('MCore Hz bridge (real time)', () => {
   it('reads a low E from a block with its fundamental removed (phone microphone), with level and RTA', () => {

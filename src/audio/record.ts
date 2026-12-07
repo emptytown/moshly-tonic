@@ -42,10 +42,10 @@ export interface Recording {
 }
 
 /** Meter position 0..1 for an RMS level, on a decibel scale from -60 dBFS (empty) to 0 dBFS (full): a quiet raw microphone still moves it. */
-export { levelOf } from '../mcore/bridges/hz';
+export { levelOf } from '@emptytown/mcore/tuner';
 
-export { noteOf, livePitch, type LiveNote } from '../mcore/bridges/hz';
-import { levelOf, livePitch, type LiveNote } from '../mcore/bridges/hz';
+export { noteOf, livePitch, type LiveNote } from '@emptytown/mcore/tuner';
+import { levelOf, livePitch, type LiveNote } from '@emptytown/mcore/tuner';
 
 /** Asks for the microphone and starts recording. Echo cancelling, noise suppression and auto gain are off: they would change the music being measured. */
 

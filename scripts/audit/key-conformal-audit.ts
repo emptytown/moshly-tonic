@@ -1,10 +1,10 @@
 /** Audit of key.ts profiles/rotation, conformal.ts coverage, calibration.ts cap, chords.ts Viterbi (brute force MAP), function.ts scale. */
-import { rankKeys } from '../../src/mcore/core/key';
-import { conformalQuantile, predictionSet } from '../../src/mcore/core/conformal';
-import { marginCap, confidenceOf, CALIBRATION } from '../../src/mcore/core/calibration';
-import { estimateChordsInKey } from '../../src/mcore/core/chords';
-import { functionScore, FUNCTION_LAMBDA, type Step } from '../../src/mcore/core/function';
-import { NOTE_NAMES } from '../../src/mcore/core/theory';
+import { rankKeys } from '@emptytown/mcore/core';
+import { conformalQuantile, predictionSet } from '@emptytown/mcore/core';
+import { marginCap, confidenceOf, CALIBRATION } from '@emptytown/mcore/core';
+import { estimateChordsInKey } from '@emptytown/mcore/core';
+import { functionScore, FUNCTION_LAMBDA, type Step } from '@emptytown/mcore/core';
+import { NOTE_NAMES } from '@emptytown/mcore/core';
 let seed = 5; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 // ---- 1. profile numbers / rotation direction
 const KKmaj = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]; // Krumhansl & Kessler 1982, Table

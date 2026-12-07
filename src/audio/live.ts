@@ -5,7 +5,7 @@
  * below (enough FFT bins in the 25-160 Hz thirds). The meter gets only the samples that arrived since the last read, measured
  * by the audio clock, so its Fast/Slow averages and LAeq see each sample once.
  */
-import { HzMeter, hzFrame, type HzFrame, type HzLevels } from '../mcore/bridges/hz';
+import { HzMeter, hzFrame, type HzFrame, type HzLevels } from '@emptytown/mcore/tuner';
 
 /** One frame of the live input: what MCore's Hz bridge reads from it, plus the meter's levels. */
 export type LiveFrame = HzFrame & { levels: HzLevels };

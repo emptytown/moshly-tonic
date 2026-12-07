@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { C4_HZ, estimateTuningCents, meanChroma, normalise, tunedC4, windowChromas, type PeakFrame } from '../../src/analysis/chroma';
+import { C4_HZ, estimateTuningCents, meanChroma, normalise, tunedC4, windowChromas, type PeakFrame } from '@emptytown/mcore/core';
 
 const peaksAt = (cents: number): PeakFrame[] => {
   const frames: PeakFrame[] = [];

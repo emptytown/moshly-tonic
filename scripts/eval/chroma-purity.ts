@@ -1,8 +1,8 @@
 // How much of the chroma energy lands on the notes actually played? Own chroma versus Essentia's HPCP.
 //   tsx scripts/eval/chroma-purity.ts
-import { meanChroma } from '../../src/analysis/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
 import { extractChromaFeatures } from '../oracle/features';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { extractChromaOwn } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { SR, chord } from '../../tests/helpers/synth';
 

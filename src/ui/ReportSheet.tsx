@@ -1,6 +1,6 @@
 import { SheetClose } from './SheetClose';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { AnalysisResult } from '../analysis/types';
+import type { AnalysisResult } from '@emptytown/mcore/music';
 import type { Region, Slot } from '../state/slots';
 import { Explorer } from './Explorer';
 import { Results } from './Results';
