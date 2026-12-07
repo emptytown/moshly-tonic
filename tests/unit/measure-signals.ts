@@ -1,5 +1,5 @@
 // Synthetic signals for the measurement tests (seeded, deterministic). Not a test file itself.
-import { FFT } from '../../src/mcore/core/fft';
+import { FFT } from '@emptytown/mcore/core';
 
 export function rng(seed: number): () => number { // mulberry32
   let a = seed >>> 0;

@@ -1,4 +1,4 @@
-import type { AnalysisInput } from '../../src/analysis/types';
+import type { AnalysisInput } from '@emptytown/mcore/music';
 
 export const SR = 44100;
 

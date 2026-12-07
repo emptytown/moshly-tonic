@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loopTempo } from '../../src/mcore/core/tempo';
+import { loopTempo } from '@emptytown/mcore/core';
 
 const sr = 22050;
 /** Short sung-like notes (a tone with a fast attack) at the given times, in a file of `seconds`. */

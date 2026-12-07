@@ -4,7 +4,7 @@
  * Everything here is a stylistic CONVENTION from common practice, not a rule and not a guarantee. Chord names and Roman numerals are
  * computed from semitone offsets, never typed by hand, so they cannot drift apart.
  */
-import { NOTE_NAMES, SCALES, camelotCode, camelotCompatible, keyName, parallelOf, relativeOf, scaleById, scalePitchClasses, type KeyId, type Mode } from '../analysis/theory';
+import { NOTE_NAMES, SCALES, camelotCode, camelotCompatible, keyName, parallelOf, relativeOf, scaleById, scalePitchClasses, type KeyId, type Mode } from '@emptytown/mcore/music';
 
 export type Quality = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'maj7' | 'min7' | 'sus4';
 export interface ChordSpec { offset: number; quality: Quality }

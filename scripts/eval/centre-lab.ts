@@ -5,12 +5,12 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
-import { estimateChordsInKey, parseChord } from '../../src/mcore/core/chords';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
-import { rankKeys } from '../../src/mcore/core/key';
-import { meanChroma } from '../../src/mcore/core/pitch';
-import { aboveFloor, NOTE_NAMES } from '../../src/mcore/core/theory';
+import { OWN_KEY_OPTIONS } from '@emptytown/mcore/music';
+import { estimateChordsInKey, parseChord } from '@emptytown/mcore/core';
+import { extractChromaOwn } from '@emptytown/mcore/core';
+import { rankKeys } from '@emptytown/mcore/core';
+import { meanChroma } from '@emptytown/mcore/core';
+import { aboveFloor, NOTE_NAMES } from '@emptytown/mcore/core';
 
 const root = path.resolve(process.argv[process.argv.indexOf('--root') + 1] ?? '.');
 const MODES = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'], MAJOR = [0, 2, 4, 5, 7, 9, 11];

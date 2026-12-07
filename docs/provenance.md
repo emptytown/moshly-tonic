@@ -8,7 +8,7 @@
 - Implement from the published reference (a paper, a standard, a textbook), never from Essentia's source. Compare against Essentia's **outputs** only, as one compares against a reference meter.
 - Do not paste code, constants tables or comments from Essentia. If a number is needed, take it from the published source and say which one.
 - Every new algorithm gets a line in the table below before it is merged. If you cannot name a public reference, say so; that is a flag, not a formality.
-- `tests/unit/provenance.test.ts` fails if `src/mcore/core/` mentions Essentia, and if new files outside the known adapter list start referencing it.
+- `tests/unit/provenance.test.ts` fails if a copy of MCore reappears under `src/` or if anything under `src/` references Essentia; MCore checks its own provenance in moshly-modules (`tests/mcore-provenance.test.ts`).
 
 This is an engineering discipline, not legal advice. Whether a given implementation is a derivative work is a question for a lawyer; the discipline above is what keeps the question easy to answer.
 

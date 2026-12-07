@@ -1,13 +1,13 @@
-// REFERENCE ONLY, never shipped: HPCP chroma through the third-party extractor, the oracle for src/mcore/core/chroma.ts.
+// REFERENCE ONLY, never shipped: HPCP chroma through the third-party extractor, the oracle for MCore core, chroma.
 import { HOP_SIZE, FRAME_SIZE } from '../../src/analysis/constants';
-import { PeakFrame, estimateTuningCents, tunedC4, C4_HZ } from '../../src/mcore/core/pitch';
+import { PeakFrame, estimateTuningCents, tunedC4, C4_HZ } from '@emptytown/mcore/core';
 import type { EssentiaLike } from './pipeline';
 
 const dispose = (...xs: any[]) => { for (const x of xs) { try { x?.delete?.(); } catch { /* already freed */ } } };
 const toArray = (E: EssentiaLike, v: any): Float32Array => { try { return v.size() ? E.vectorToArray(v) : new Float32Array(0); } catch { return new Float32Array(0); } };
 
-export type { ChromaFeatures } from '../../src/mcore/core/types';
-import type { ChromaFeatures } from '../../src/mcore/core/types';
+export type { ChromaFeatures } from '@emptytown/mcore/core';
+import type { ChromaFeatures } from '@emptytown/mcore/core';
 
 export interface ExtractOptions {
   /** Essentia HPCP `harmonics`: how many sub-harmonics each peak also votes for (0 = off). Default DEFAULT_HARMONICS. */

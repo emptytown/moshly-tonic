@@ -1,8 +1,8 @@
 // Stiff strings (piano, harp, guitar bass strings): partial n sits at n * f0 * sqrt(1 + B n^2), not at n * f0.
 // How much of the own chroma lands on the notes played, for chords of stiff-string tones, with and without modelling B?
 //   tsx scripts/eval/inharmonic.ts
-import { meanChroma } from '../../src/analysis/chroma';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
+import { extractChromaOwn } from '@emptytown/mcore/core';
 
 const SR = 44100;
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);

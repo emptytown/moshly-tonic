@@ -1,5 +1,5 @@
 /** Audit of chroma.ts harmonic explanation: tolerance conversion, Fletcher stiffness, and greedy mis-attribution on synthetic dyads/triads. */
-import { explainFrame, DEFAULT_OWN_CHROMA as O, stiffnessAt } from '../../src/mcore/core/chroma';
+import { explainFrame, DEFAULT_OWN_CHROMA as O, stiffnessAt } from '@emptytown/mcore/core';
 const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 // 1. tolerance conversion: 40 cents -> ln ratio
 const tol = (40 / 1200) * Math.LN2; console.log('tol (ln ratio) =', tol.toFixed(6), ' exp(tol)=', Math.exp(tol).toFixed(6), ' 2^(40/1200)=', (2 ** (40 / 1200)).toFixed(6), ' (equal -> correct natural-log ratio; nearest() uses |ln(f/hz)|)');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCALES } from '../../src/analysis/theory';
+import { SCALES } from '@emptytown/mcore/core';
 import { MOODS, chordName, chordPitchClasses, diatonicChords, explore, relatedKeys, romanNumeral, scaleNotes, tempoToolbox } from '../../src/music/explorer';
 
 const A = 9, C = 0, D = 2;

@@ -2,9 +2,9 @@
 //   pnpm tsx scripts/eval/lab.ts [--per 4] [--seconds 20] [--fresh]
 import fs from 'node:fs';
 import path from 'node:path';
-import { meanChroma } from '../../src/analysis/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
 import type { ChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions, type ProfileName } from '../../src/analysis/key';
+import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions, type ProfileName } from '@emptytown/mcore/core';
 import { mirexScore } from './score';
 import { runPool } from './pool';
 import { PROGRESSION_KIND, corpus } from './synth';

@@ -1,11 +1,11 @@
-// Fit the viability model (src/mcore/bridges/tonic/viability.ts) on selections of real songs with known keys, and check its calibration
+// Fit the viability model (MCore music bridge, viability) on selections of real songs with known keys, and check its calibration
 // leaving one song out at a time. Features once per file, every selection answered from its frames (as the app does).
 //   tsx scripts/eval/fit-viability.ts --root /folder/with/real/audio
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
-import { regionKey, viabilityOf } from '../../src/mcore/bridges/tonic/viability';
+import { extractChromaOwn } from '@emptytown/mcore/core';
+import { regionKey, viabilityOf } from '@emptytown/mcore/music';
 import { label, parseKey } from './score';
 
 const args = process.argv.slice(2), root = path.resolve(args[args.indexOf('--root') + 1] ?? '.');

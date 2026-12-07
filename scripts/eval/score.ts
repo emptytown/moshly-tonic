@@ -1,4 +1,4 @@
-import { NOTE_NAMES, type KeyId } from '../../src/analysis/theory';
+import { NOTE_NAMES, type KeyId } from '@emptytown/mcore/core';
 
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 

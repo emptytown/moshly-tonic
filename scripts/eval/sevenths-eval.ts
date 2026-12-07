@@ -1,8 +1,8 @@
 // Chord quality with sevenths on the jazz/classical corpus, frame by frame (MIREX-style): majmin (root + major/minor) and sevenths
 // (root + maj, min, 7, maj7, m7). Bars with chords outside that vocabulary (m7b5, dim7, sus) are skipped.
 //   tsx scripts/eval/sevenths-eval.ts [--grid]
-import { addSevenths, estimateChordsInKey, parseChord, type ChordSpan } from '../../src/mcore/core/chords';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { addSevenths, estimateChordsInKey, parseChord, type ChordSpan } from '@emptytown/mcore/core';
+import { extractChromaOwn } from '@emptytown/mcore/core';
 import { SR } from './synth';
 import { PROGS, barSecondsOf, clip, type Q } from './synth-jazz';
 

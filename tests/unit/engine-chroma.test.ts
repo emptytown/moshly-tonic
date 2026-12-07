@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { meanChroma } from '../../src/analysis/chroma';
-import { DEFAULT_OWN_CHROMA, explainFrame, extractChromaOwn } from '../../src/mcore/core/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
+import { DEFAULT_OWN_CHROMA, explainFrame, extractChromaOwn } from '@emptytown/mcore/core';
 import { SR, chord, sine } from '../helpers/synth';
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);

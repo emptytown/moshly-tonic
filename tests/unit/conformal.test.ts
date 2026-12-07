@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { conformalQuantile, predictionSet } from '../../src/analysis/conformal';
-import { estimateKey } from '../../src/analysis/key';
+import { conformalQuantile, predictionSet } from '@emptytown/mcore/core';
+import { estimateKey } from '@emptytown/mcore/core';
 
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 

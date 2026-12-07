@@ -1,8 +1,8 @@
-/** Cross-check src/mcore/core/loudness.ts against an independent BS.1770 implementation (Essentia LoudnessEBUR128, used here as a test oracle only) on real files. */
+/** Cross-check MCore core, loudness against an independent BS.1770 implementation (Essentia LoudnessEBUR128, used here as a test oracle only) on real files. */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { integratedLoudness } from '../../src/mcore/core/loudness';
+import { integratedLoudness } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 const root = process.argv[2], SR = 44100, E = await nodeEssentia();
 for (const f of fs.readdirSync(root).filter((x) => x.endsWith('.wav')).slice(0, 6)) {

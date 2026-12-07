@@ -1,14 +1,14 @@
 // Fit the key-confidence model (logistic regression on margin, strength, agreement) on the synthetic corpus,
-// check it with 4-fold cross-validation grouped by key, print a reliability table, and write src/mcore/core/calibration.ts.
+// check it with 4-fold cross-validation grouped by key, print a reliability table, and write MCore core, calibration.
 //   pnpm eval:calibrate [--per 8] [--seconds 20] [--engine own|essentia] [--no-write]   (own is the shipped engine; essentia only to compare)
 import fs from 'node:fs';
 import path from 'node:path';
-import { meanChroma, windowChromas } from '../../src/analysis/chroma';
+import { meanChroma, windowChromas } from '@emptytown/mcore/core';
 import type { ChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/analysis/key';
-import { OWN_KEY_OPTIONS } from '../../src/mcore/bridges/tonic/analyse';
-import { confidenceOf, type Calibration } from '../../src/mcore/core/calibration';
-import { relativeOf } from '../../src/analysis/theory';
+import { DEFAULT_KEY_OPTIONS, estimateKey } from '@emptytown/mcore/core';
+import { OWN_KEY_OPTIONS } from '@emptytown/mcore/music';
+import { confidenceOf, type Calibration } from '@emptytown/mcore/core';
+import { relativeOf } from '@emptytown/mcore/core';
 import { runPool } from './pool';
 import { corpus } from './synth';
 
@@ -88,10 +88,11 @@ for (const m of ['exact', 'family'] as Model[]) {
   console.log('fitted on all clips:', JSON.stringify(Object.fromEntries(Object.entries(finals[m]).map(([k, v]) => [k, +v.toFixed(3)]))));
 }
 if (!args.includes('--no-write')) {
-  const p = path.resolve('src/mcore/core/calibration.ts');
+  // MCore's source is emptytown/moshly-modules; the constants are written there, then released (MCORE_SRC, default ../moshly-modules).
+  const p = path.resolve(process.env.MCORE_SRC ?? '../moshly-modules/modules/MCore', 'core/calibration.ts');
   let s = fs.readFileSync(p, 'utf8');
   const line = (name: string, c: Calibration) => `export const ${name}: Calibration = { bias: ${c.bias.toFixed(3)}, margin: ${c.margin.toFixed(3)}, strength: ${c.strength.toFixed(3)}, agreement: ${c.agreement.toFixed(3)} };`;
   s = s.replace(/export const CALIBRATION: Calibration = \{[^}]*\};/, line('CALIBRATION', finals.exact)).replace(/export const FAMILY_CALIBRATION: Calibration = \{[^}]*\};/, line('FAMILY_CALIBRATION', finals.family));
   fs.writeFileSync(p, s);
-  console.log('\nwrote src/mcore/core/calibration.ts');
+  console.log(`\nwrote ${p}: release a new MCore version, then raise it here`);
 }

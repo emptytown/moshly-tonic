@@ -5,11 +5,11 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { windowChromas } from '../../src/analysis/chroma';
+import { windowChromas } from '@emptytown/mcore/core';
 import { extractChromaFeatures, type ChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, rankKeys } from '../../src/analysis/key';
-import { relativeOf } from '../../src/analysis/theory';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { DEFAULT_KEY_OPTIONS, rankKeys } from '@emptytown/mcore/core';
+import { relativeOf } from '@emptytown/mcore/core';
+import { extractChromaOwn } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { runPool } from './pool';
 import { PROGRESSION_KIND, corpus } from './synth';

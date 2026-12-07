@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { OCTAVE_RATIO, bandPowers, energyShares, fractionalOctaveBands } from '../../src/mcore/core/spl/bands';
-import { analyticWeightingPower } from '../../src/mcore/core/spl/weighting';
-import { meanSquare } from '../../src/mcore/core/spl/levels';
+import { OCTAVE_RATIO, bandPowers, energyShares, fractionalOctaveBands } from '@emptytown/mcore/core';
+import { analyticWeightingPower } from '@emptytown/mcore/core';
+import { meanSquare } from '@emptytown/mcore/core';
 
 const FS = 48000;
 const sine = (f: number, amp: number, secs: number) => Float64Array.from({ length: Math.round(secs * FS) }, (_, i) => amp * Math.sin((2 * Math.PI * f * i) / FS));

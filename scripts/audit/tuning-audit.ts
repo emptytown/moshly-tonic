@@ -1,5 +1,5 @@
-/** Audit of src/mcore/core/pitch.ts estimateTuningCents: type-I error, power, and the systematic bias of harmonic partials. */
-import { estimateTuningCents, type PeakFrame } from '../../src/mcore/core/pitch';
+/** Audit of MCore core, pitch estimateTuningCents: type-I error, power, and the systematic bias of harmonic partials. */
+import { estimateTuningCents, type PeakFrame } from '@emptytown/mcore/core';
 let seed = 99; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
 const hz = (semis: number, cents: number) => 440 * 2 ** ((semis + cents / 100) / 12);

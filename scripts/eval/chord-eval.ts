@@ -1,10 +1,10 @@
 // Chord accuracy on the synthetic corpus (it knows the chord of every beat): old estimator versus the key-aware one.
 //   tsx scripts/eval/chord-eval.ts [--per 2] [--seconds 20] [--seed 0]
-import { estimateChords, estimateChordsInKey, type ChordSpan } from '../../src/analysis/chords';
-import { meanChroma } from '../../src/analysis/chroma';
+import { estimateChords, estimateChordsInKey, type ChordSpan } from '@emptytown/mcore/core';
+import { meanChroma } from '@emptytown/mcore/core';
 import type { ChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, estimateKey } from '../../src/analysis/key';
-import { NOTE_NAMES } from '../../src/analysis/theory';
+import { DEFAULT_KEY_OPTIONS, estimateKey } from '@emptytown/mcore/core';
+import { NOTE_NAMES } from '@emptytown/mcore/core';
 import { runPool } from './pool';
 import { corpus } from './synth';
 

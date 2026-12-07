@@ -9,7 +9,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (n: string, d: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const specs = corpus(Number(opt('--per', '4')), Number(opt('--seconds', '20')), Number(opt('--seed', '0')));
 import { runPool } from './pool';
-import type { AnalysisResult } from '../../src/analysis/types';
+import type { AnalysisResult } from '@emptytown/mcore/music';
 const rows: { fam: boolean; famConf: number; truth: string; guess: string; mirex: number; exact: boolean; conf: number; margin: number; verdict: string; top3: boolean; timbre: string; detune: number; kind: string }[] = [];
 const t0 = Date.now();
 const results = await runPool<AnalysisResult>('analyse', specs);

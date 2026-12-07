@@ -3,7 +3,7 @@
 // three timbres, random tempo and a global detune. It is much easier than real music, so absolute
 // accuracy here says nothing about real recordings; it exists to compare algorithm versions and to
 // check that confidence tracks correctness. Real accuracy needs `pnpm eval` on labelled files.
-import type { KeyId } from '../../src/analysis/theory';
+import type { KeyId } from '@emptytown/mcore/core';
 
 export const SR = 44100;
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];

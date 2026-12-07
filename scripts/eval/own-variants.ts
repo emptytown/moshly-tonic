@@ -3,11 +3,11 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { meanChroma } from '../../src/analysis/chroma';
-import { CONFORMAL_Q } from '../../src/mcore/core/conformal';
+import { meanChroma } from '@emptytown/mcore/core';
+import { CONFORMAL_Q } from '@emptytown/mcore/core';
 import type { ChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '../../src/analysis/key';
-import { extractChromaOwn, type OwnChromaOptions } from '../../src/mcore/core/chroma';
+import { DEFAULT_KEY_OPTIONS, rankKeys, type KeyOptions } from '@emptytown/mcore/core';
+import { extractChromaOwn, type OwnChromaOptions } from '@emptytown/mcore/core';
 import { runPool } from './pool';
 import { label, mirexScore, parseKey } from './score';
 import { corpus } from './synth';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { functionScore, stepsOf, type Step } from '../../src/analysis/function';
-import { DISAGREEMENT_CAP, estimateKey } from '../../src/analysis/key';
+import { functionScore, stepsOf, type Step } from '@emptytown/mcore/core';
+import { DISAGREEMENT_CAP, estimateKey } from '@emptytown/mcore/core';
 
 const st = (root: number, minor: boolean, seconds = 2): Step => ({ root, minor, seconds });
 const C = { tonic: 0, mode: 'major' as const }, G = { tonic: 7, mode: 'major' as const }, Am = { tonic: 9, mode: 'minor' as const };

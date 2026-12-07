@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { airAbsorption, criticalDistance, delayForDistance, eyring, roomModes, sabine, schroederFrequency, speedOfSound } from '../../src/mcore/core/room/physics';
-import { roomParameters, roomParametersByOctave } from '../../src/mcore/core/room/decay';
+import { airAbsorption, criticalDistance, delayForDistance, eyring, roomModes, sabine, schroederFrequency, speedOfSound } from '@emptytown/mcore/core';
+import { roomParameters, roomParametersByOctave } from '@emptytown/mcore/core';
 
 /** Exponentially decaying noise with reverberation time T, plus a noise floor `noiseDb` below the start. */
 function syntheticIr(T: number, sr: number, seconds: number, noiseDb: number, seed = 1) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer } from '../../src/mcore/core/measure/impulse';
-import { crossSpectra, h1, coherence } from '../../src/mcore/core/measure/spectra';
-import { FFT } from '../../src/mcore/core/fft';
+import { logSweep, deconvolve, convolve, harmonicLeadSeconds, irFromTransfer } from '@emptytown/mcore/core';
+import { crossSpectra, h1, coherence } from '@emptytown/mcore/core';
+import { FFT } from '@emptytown/mcore/core';
 import { fir, gaussian } from './measure-signals';
 
 const FS = 48000;

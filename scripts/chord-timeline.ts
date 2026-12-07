@@ -1,10 +1,10 @@
 // Best triads over time for one file, per window, with the runner-ups. Needs ffmpeg.
 //   pnpm tsx scripts/chord-timeline.ts <file> [--window 1.95] [--start 0] [--seconds 60]
 import { execFileSync } from 'node:child_process';
-import { meanChroma } from '../src/analysis/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
 import { extractChromaFeatures } from './oracle/features';
-import { extractChromaOwn } from '../src/mcore/core/chroma';
-import { NOTE_NAMES } from '../src/analysis/theory';
+import { extractChromaOwn } from '@emptytown/mcore/core';
+import { NOTE_NAMES } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../tests/helpers/essentia-node';
 
 const args = process.argv.slice(2);

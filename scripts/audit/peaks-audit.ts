@@ -1,7 +1,7 @@
-/** Audit of src/mcore/core/spectral.ts: frequency-estimation bias of three interpolators and bass resolution at N=8192, sr=44100. */
-import { FFT } from '../../src/mcore/core/fft';
-import { blackmanHarris62 } from '../../src/mcore/core/window';
-import { spectralPeaks } from '../../src/mcore/core/spectral';
+/** Audit of MCore core, spectral: frequency-estimation bias of three interpolators and bass resolution at N=8192, sr=44100. */
+import { FFT } from '@emptytown/mcore/core';
+import { blackmanHarris62 } from '@emptytown/mcore/core';
+import { spectralPeaks } from '@emptytown/mcore/core';
 const SR = 44100, N = 8192, bin = SR / N, win = blackmanHarris62(N), fft = new FFT(N), mag = new Float64Array(N / 2 + 1);
 const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
 let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);

@@ -1,14 +1,14 @@
 // A round of new synthetic music in the idioms the first corpus lacks: jazz (7th chords, ii-V-I, tritone substitution, blues with dominant
 // tonic, modal vamps) and classical (harmonic minor with leading tone, secondary dominants, circle of fifths). Key and chords are known by construction.
 //   tsx scripts/eval/synth-advanced.ts [--engine essentia|own] [--seconds 16] [--seed 1]
-import { meanChroma } from '../../src/analysis/chroma';
+import { meanChroma } from '@emptytown/mcore/core';
 import { extractChromaFeatures } from '../oracle/features';
-import { DEFAULT_KEY_OPTIONS, estimateKey, type KeyOptions } from '../../src/analysis/key';
-import { stepsOf } from '../../src/analysis/function';
-import { CONFORMAL_Q } from '../../src/mcore/core/conformal';
-import { estimateChordsInKey } from '../../src/analysis/chords';
-import { NOTE_NAMES, relativeOf, type KeyId } from '../../src/analysis/theory';
-import { extractChromaOwn } from '../../src/mcore/core/chroma';
+import { DEFAULT_KEY_OPTIONS, estimateKey, type KeyOptions } from '@emptytown/mcore/core';
+import { stepsOf } from '@emptytown/mcore/core';
+import { CONFORMAL_Q } from '@emptytown/mcore/core';
+import { estimateChordsInKey } from '@emptytown/mcore/core';
+import { NOTE_NAMES, relativeOf, type KeyId } from '@emptytown/mcore/core';
+import { extractChromaOwn } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { SR, rng } from './synth';
 import { PROGS, TRIAD, clip, type Prog } from './synth-jazz';

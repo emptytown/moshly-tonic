@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { estimateTempo } from '../../src/mcore/core/tempo';
+import { estimateTempo } from '@emptytown/mcore/core';
 import { nodeEssentia } from '../../tests/helpers/essentia-node';
 import { corpus, makeClip, SR } from './synth';
 

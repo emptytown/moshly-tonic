@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { estimateKey, rankKeys } from '../../src/analysis/key';
-import { estimateChords, estimateChordsInKey, progressionOf } from '../../src/analysis/chords';
-import { classifyMaterial, barFit } from '../../src/analysis/classify';
-import { NOTE_NAMES, SCALES, camelotCode, camelotCompatible, compatibleScales, outOfScaleNotes, suggestByGoal, transpositions, relativeOf, type KeyId } from '../../src/analysis/theory';
+import { estimateKey, rankKeys } from '@emptytown/mcore/core';
+import { estimateChords, estimateChordsInKey, progressionOf } from '@emptytown/mcore/core';
+import { classifyMaterial, barFit } from '@emptytown/mcore/core';
+import { NOTE_NAMES, SCALES, camelotCode, camelotCompatible, compatibleScales, outOfScaleNotes, suggestByGoal, transpositions, relativeOf, type KeyId } from '@emptytown/mcore/core';
 import { MOODS, explore, tempoToolbox, relatedKeys } from '../../src/music/explorer';
 
 /** Small seeded PRNG (mulberry32) so a failure reproduces. */
