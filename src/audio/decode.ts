@@ -1,5 +1,6 @@
 import { ACCEPTED_EXTENSIONS, ANALYSIS_SAMPLE_RATE, MAX_DECODE_SECONDS, MAX_FILE_BYTES } from '../analysis/constants';
 import { oggDuration, sniffHeader, type HeaderInfo } from './header';
+import { parseWav } from './wav';
 
 export interface Decoded {
   name: string;
@@ -60,6 +61,22 @@ export async function toAnalysisRate(audio: AudioBuffer): Promise<AudioBuffer> {
   return off.startRendering();
 }
 
+/** WAV is read by Tonic (wav.ts) so it never depends on the browser's decoder; everything else, and a WAV it cannot read, goes to decodeAudioData. */
+async function decodeWith(ctx: BaseAudioContext, buf: ArrayBuffer, header: HeaderInfo): Promise<AudioBuffer> {
+  if (header.format === 'wav') {
+    const w = parseWav(buf);
+    if (w && w.channels[0].length > 0) {
+      if (w.channels[0].length / w.sampleRate > MAX_DECODE_SECONDS) throw new Error(`This file is ${(w.channels[0].length / w.sampleRate / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+      try {
+        const b = ctx.createBuffer(w.channels.length, w.channels[0].length, w.sampleRate);
+        w.channels.forEach((c, i) => b.copyToChannel(c, i));
+        return b;
+      } catch { /* a sample rate this browser cannot hold in an AudioBuffer: let its decoder try */ }
+    }
+  }
+  return ctx.decodeAudioData(buf);
+}
+
 /** Decodes bytes that are already in memory (a dropped file, or a recording made in the app). */
 export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number): Promise<Decoded> {
   const header = sniffHeader(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4 * 1024 * 1024)).slice(), buf.byteLength);
@@ -74,7 +91,7 @@ export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number)
   }
   const ctx = makeContext();
   try {
-    const audio = await toAnalysisRate(await ctx.decodeAudioData(buf));
+    const audio = await toAnalysisRate(await decodeWith(ctx, buf, header));
     if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
     return { name, size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
   } catch (e) {

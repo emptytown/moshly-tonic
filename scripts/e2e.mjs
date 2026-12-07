@@ -331,6 +331,26 @@ for (const [look, query] of [['Simplified', ''], ['Complicated', '?plan=solo']])
   await ctx.close();
 }
 
+/* ---- Safari-like decoder that refuses the file: a WAV (here 24-bit, as sample packs ship) is still read by Tonic itself ---- */
+{
+  const ctx = await browser.newContext();
+  const sp = await ctx.newPage();
+  await sp.addInitScript(() => { BaseAudioContext.prototype.decodeAudioData = function () { return Promise.reject(new DOMException('Decoding failed', 'EncodingError')); }; });
+  const w24 = path.join(process.env.TMPDIR ?? '/tmp', `tonic-e2e-24bit-${process.pid}.wav`);
+  execSync(`ffmpeg -v error -y -i "${path.join(fixtures, 'c-major-chord.wav')}" -ac 2 -c:a pcm_s24le "${w24}"`);
+  await sp.goto(URL); await sp.waitForSelector('.drop');
+  await sp.setInputFiles('input[type=file]', w24);
+  await sp.waitForSelector('canvas.wave, .error', { timeout: 30000 });
+  if (await sp.locator('.error').count()) fail('24-bit WAV with the browser decoder refusing: ' + await sp.locator('.error').innerText());
+  else {
+    await sp.getByRole('button', { name: /^Analyse whole file/ }).click();
+    await sp.waitForSelector('.results, .error', { timeout: 60000 });
+    const k = await sp.locator('.keyhero .big').innerText().catch(() => '');
+    if (/C major/.test(k)) ok('24-bit WAV opens and analyses with the browser decoder refusing it (Safari case): ' + k); else fail('24-bit WAV, decoder refused: key ' + JSON.stringify(k));
+  }
+  await ctx.close();
+}
+
 /* ---- Inside Browshly (moshly.io frame): only moshly.io may frame it, it tells the bar its colours and takes the plan from the hub ---- */
 {
   const ctx = await browser.newContext({ viewport: { width: 420, height: 900 } });
