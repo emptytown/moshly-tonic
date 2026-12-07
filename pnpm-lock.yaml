@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@emptytown/mcore':
+        specifier: file:vendor/emptytown-mcore-1.5.0.tgz
+        version: file:vendor/emptytown-mcore-1.5.0.tgz
       preact:
         specifier: ^11.2.0
         version: 11.2.0
@@ -128,6 +131,10 @@ packages:
   '@babel/types@7.29.15':
     resolution: {integrity: sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==}
     engines: {node: '>=6.9.0'}
+
+  '@emptytown/mcore@file:vendor/emptytown-mcore-1.5.0.tgz':
+    resolution: {integrity: sha512-FdjiCffR6MvBVAlspdPF3WSSOVMZ+KvnTc/wwnVf+yP7B73UKvfqEwF0E/Q+uiIsJUHuQKEitnLat6oTRJyy2Q==, tarball: file:vendor/emptytown-mcore-1.5.0.tgz}
+    version: 1.5.0
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1143,6 +1150,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
+
+  '@emptytown/mcore@file:vendor/emptytown-mcore-1.5.0.tgz': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

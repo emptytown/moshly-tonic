@@ -72,11 +72,9 @@ essentia.js 0.1.3 (AGPL-3.0) is a **dev dependency** used as a black-box referen
 
 ## Build, test, run
 
-Node 22 and pnpm 10. MCore comes from GitHub Packages (`.npmrc`), so installing needs a GitHub token with `read:packages`
-in `NODE_AUTH_TOKEN`:
+Node 22 and pnpm 10. MCore is installed from the package file in `vendor/` (see "MCore version"), so no token is needed:
 
 ```bash
-export NODE_AUTH_TOKEN=<GitHub token with read:packages>
 pnpm install
 pnpm test          # 53 unit + integration tests (synthetic audio, no network)
 pnpm build         # type-check + production build into dist/, no warnings
@@ -168,8 +166,10 @@ Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants o
 
 ## MCore version
 
-`package.json` pins `@emptytown/mcore` to one version. To take a new MCore: read its `CHANGELOG.md`, raise the version here,
-`pnpm install`, `pnpm test`. The app imports MCore only through bridges (`@emptytown/mcore/music`, `/tuner`), checked by
+`package.json` pins `@emptytown/mcore` to one package file, `vendor/emptytown-mcore-<version>.tgz`, built from
+emptytown/moshly-modules (`modules/MCore`: `npm ci && npm test && npm run build && npm pack`). The file is committed so a build
+needs neither the private repository nor a registry token. To take a new MCore: read its `CHANGELOG.md`, pack that version,
+put the file in `vendor/` (remove the old one), point `package.json` at it, `pnpm install`, `pnpm test`. The app imports MCore only through bridges (`@emptytown/mcore/music`, `/tuner`), checked by
 `tests/unit/mcore-bridges.test.ts`; scripts and tests may use `@emptytown/mcore/core`.
 
 ## Deploy (Cloudflare Pages)
@@ -179,9 +179,10 @@ Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants o
 | Build command | `pnpm build` |
 | Build output directory | `dist` |
 | Node version | 22 |
-| Environment variables | `NODE_AUTH_TOKEN`: a GitHub token with `read:packages`, to install `@emptytown/mcore` at build time (it is not in the bundle) |
+| Environment variables | `NODE_VERSION` only (MCore comes from `vendor/`) |
+| Production branch | `general-tuning`, served at https://tonic.moshly.io |
 
-The Pages project `moshly-tonic` is connected to this repository: a push to `main` deploys to production, any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
+The Pages project `moshly-tonic` is connected to this repository: a push to `general-tuning` deploys to production (https://tonic.moshly.io), any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
 
 `public/_headers` is copied into `dist/` and applies the CSP and cache rules.
 

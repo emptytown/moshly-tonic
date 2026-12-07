@@ -14,7 +14,10 @@ describe('MCore in the app', () => {
     expect(bad).toEqual([]);
   });
   it('MCore is a pinned dependency', () => {
-    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-    expect(pkg.dependencies['@emptytown/mcore']).toMatch(/^\d+\.\d+\.\d+$/);
+    // one exact version: the package file in vendor/, which exists and is the only MCore there
+    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')), spec = pkg.dependencies['@emptytown/mcore'];
+    expect(spec).toMatch(/^file:vendor\/emptytown-mcore-\d+\.\d+\.\d+\.tgz$/);
+    expect(fs.existsSync(spec.slice(5))).toBe(true);
+    expect(fs.readdirSync('vendor').filter((f) => f.startsWith('emptytown-mcore-'))).toEqual([spec.slice(12)]);
   });
 });
