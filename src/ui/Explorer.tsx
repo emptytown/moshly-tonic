@@ -34,6 +34,13 @@ export function Explorer({ r }: { r: AnalysisResult }) {
     setPlaying(null); setHearing(id);
     playProgression([{ pcs }], bpm, () => {}, () => setHearing((h) => (h === id ? null : h)), seconds);
   };
+  const [allAt, setAllAt] = useState(-1);
+  /** Every chord of the scale in turn, one per beat-pair (the same synth). */
+  const hearAll = () => {
+    if (hearing === 'all') { stopAudition(); return; }
+    setPlaying(null); setHearing('all'); setAllAt(0);
+    playProgression(ex.chords, bpm, setAllAt, () => { setHearing((h) => (h === 'all' ? null : h)); setAllAt(-1); }, 1.2);
+  };
   const play = (pi: number) => {
     if (playing?.prog === pi) { stopAudition(); return; }
     setHearing(null); setPlaying({ prog: pi, chord: 0 });
@@ -67,31 +74,42 @@ export function Explorer({ r }: { r: AnalysisResult }) {
 
       <div class="card inner scale-card">
         <h3>SCALE · {ex.scaleLabel.toUpperCase()}</h3>
-        <p class="muted">{ex.why}</p>
+        <p class="muted">{ex.why} Tap a note or a chord to hear it.</p>
 
-        <div class="sub-head"><span>Notes</span><span class="muted">tap to hear</span></div>
-        <div class="tiles">
-          {ex.notes.map((n) => (
-            <button key={n.pc} class={`tile-note ${n.role}${hearing === `n${n.pc}` ? ' now' : ''}`} onClick={() => hear(`n${n.pc}`, [n.pc], 1)}
-              title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'} aria-label={`Play ${n.name}, degree ${n.degree}`}>
-              <small>{n.degree}</small><b>{n.name}</b>
-            </button>
-          ))}
+        <div class="sub-head">
+          <span>Notes</span>
+          <span class="legend"><span><i class="sw tonic" />home</span><span><i class="sw colour" />colour</span><span><i class="sw stable" />chord tone</span></span>
         </div>
-        <p class="legend muted"><span><i class="sw tonic" />home</span><span><i class="sw colour" />colour note</span><span><i class="sw stable" />chord tone</span></p>
+        <div class="tiles" style={{ '--n': ex.notes.length + 1 }}>
+          {[...ex.notes, { ...ex.notes[0], degree: '8', octave: true }].map((n) => {
+            const id = `n${n.pc}${'octave' in n ? 'o' : ''}`;
+            return (
+              <button key={id} class={`tile-note ${n.role}${hearing === id ? ' now' : ''}`} onClick={() => hear(id, ['octave' in n ? n.pc + 12 : n.pc], 1)}
+                title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'} aria-label={`Play ${n.name}, degree ${n.degree}`}>
+                <small>{n.degree}</small><b>{n.name}</b>
+              </button>
+            );
+          })}
+        </div>
 
         {ex.chords.length > 0 && <>
-          <div class="sub-head"><span>Chords</span><span class="muted">tap to hear</span></div>
-          <div class="tiles">
-            {ex.chords.map((c) => (
-              <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={`Play ${c.name}, ${c.numeral}`}>
+          <div class="sub-head"><span>Chords</span></div>
+          <div class="tiles" style={{ '--n': ex.chords.length + 1 }}>
+            {ex.chords.map((c, ci) => (
+              <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` || (hearing === 'all' && allAt === ci) ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={`Play ${c.name}, ${c.numeral}`}>
                 <small>{c.numeral}</small><b>{c.name}</b>
               </button>
             ))}
+            <button class={`tile-chord all${hearing === 'all' ? ' now' : ''}`} onClick={hearAll} aria-label={hearing === 'all' ? 'Stop' : 'Play every chord of the scale'}>
+              <small>{hearing === 'all' ? 'stop' : 'all'}</small><b>{hearing === 'all' ? '■' : '▶'}</b>
+            </button>
           </div>
         </>}
 
-        {ex.alsoTry.length > 0 && <p class="also"><span class="muted">Also try</span>{ex.alsoTry.map((a) => <span key={a.label} class="chip">{a.label}</span>)}</p>}
+        {ex.alsoTry.length > 0 && <>
+          <div class="sub-head"><span>Also try</span></div>
+          <div class="also">{ex.alsoTry.map((a) => <span key={a.label} class="also-item">{a.label}</span>)}</div>
+        </>}
       </div>
 
       <GrooveCard r={r} />

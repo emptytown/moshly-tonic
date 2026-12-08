@@ -6,10 +6,10 @@ export function stopAudition() { stopCurrent?.(); stopCurrent = null; }
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-/** Voicing: the root in the octave from C3, every other tone above it in ascending order. */
+/** Voicing: the root in the octave from C3 (from C4 when given as 12 or more), every other tone above it in ascending order. */
 export function voice(pcs: number[]): number[] {
   const out: number[] = [];
-  let m = 48 + ((pcs[0] % 12) + 12) % 12;
+  let m = 48 + (pcs[0] >= 12 ? 12 : 0) + ((pcs[0] % 12) + 12) % 12; // a first value of 12 or more is the octave above
   out.push(m);
   for (const pc of pcs.slice(1)) { do m++; while (((m % 12) + 12) % 12 !== pc % 12); out.push(m); }
   return out;
