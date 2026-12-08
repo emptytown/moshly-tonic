@@ -239,6 +239,10 @@ if ((await page.locator('.slot.tile').count()) === 2) ok('selections persisted a
 await page.getByRole('button', { name: /Analyse all saved/ }).click();
 await page.waitForFunction(() => document.querySelectorAll('.res-tabs [role=tab]').length === 2, null, { timeout: 120000 });
 ok('Analyse all saved produced 2 result tabs');
+await page.getByRole('button', { name: /^Analyse what is outside the slots/ }).click();
+await page.waitForFunction(() => [...document.querySelectorAll('.res-tabs [role=tab]')].some((t) => t.textContent === 'Excluded'), null, { timeout: 120000 })
+  .then(async () => { const h = await page.locator('.res-head').innerText(); if (/Outside the slots, joined/.test(h)) ok('Excluded analyses what is outside the slots'); else fail('Excluded head: ' + h); }, () => fail('Excluded gave no result'));
+if (await page.locator('.sel-top .rbtn.rec-start').count() && await page.getByRole('button', { name: 'New file' }).count()) ok('file bar: round New File and Record'); else fail('file bar buttons missing');
 if (shots) await page.screenshot({ path: path.join(shots, 'loaded-3-slots.png'), fullPage: true });
 
 /* ---- 4. other fixtures ---- */

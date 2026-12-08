@@ -1,3 +1,4 @@
+import { Icons } from './RoundButton';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { canRecord, extensionOf, MAX_RECORD_SECONDS, micErrorMessage, startRecording, type LiveNote, type Recording } from '../audio/record';
 import { fmtTime } from '../state/slots';
@@ -11,6 +12,8 @@ interface Props {
   disabled?: boolean;
   /** Label of the idle button. */
   label?: string;
+  /** The round red Record button with its label under it (the file bar). */
+  round?: boolean;
   /** The big round record button of the home screen (v2) instead of a small one. */
   hero?: boolean;
   /** Tells the parent when a take starts and ends (the home screen hides its other content while recording). */
@@ -21,7 +24,7 @@ const BARS = 96;
 const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`; };
 
 /** Voice-memo style recorder: a red button, then a live scrolling level strip, a clock, and stop / cancel. Same in both looks. */
-export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Record', hero, onLive }: Props) {
+export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Record', hero, round, onLive }: Props) {
   const [state, setState] = useState<'idle' | 'asking' | 'recording' | 'saving'>('idle');
   const [seconds, setSeconds] = useState(0);
   const rec = useRef<Recording | null>(null);
@@ -108,6 +111,14 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
         <b>{state === 'asking' ? 'Waiting for the microphone…' : 'Tap to record'}</b>
         <span class="muted">Up to {MAX_RECORD_SECONDS / 60} min · the microphone stays on this device</span>
       </div>
+    );
+  }
+  if (round) {
+    return (
+      <button type="button" class="rbtn rec-start" data-tone="red" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'} aria-label={state === 'asking' ? 'Waiting for the microphone' : label}>
+        <span class="rb-disc" aria-hidden="true">{Icons.mic}</span>
+        <span class="rb-label" aria-hidden="true">{state === 'asking' ? 'Waiting…' : label}</span>
+      </button>
     );
   }
   return (

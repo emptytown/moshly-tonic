@@ -64,3 +64,23 @@ export const fmtTime = (t: number, decimals = 1) => {
   const m = Math.floor(r / 60);
   return `${m}:${(r - m * 60).toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`;
 };
+
+/**
+ * Everything outside the given regions (the saved slots), in time order: the gaps between them, before the first and
+ * after the last. Overlapping slots count once. Gaps shorter than `minGap` seconds are dropped (they would only add joins).
+ * The total is cut to `max` seconds (60, the per-analysis limit), from the start of the file.
+ */
+export function excludedRegions(regions: Region[], duration: number, max = MAX_ANALYSIS_SECONDS, minGap = 0.25): Region[] {
+  const sorted = regions.map((r) => ({ start: Math.max(0, Math.min(r.start, r.end)), end: Math.min(duration, Math.max(r.start, r.end)) })).sort((a, b) => a.start - b.start);
+  const out: Region[] = [];
+  let t = 0, total = 0;
+  const take = (start: number, end: number) => {
+    if (end - start < minGap || total >= max) return;
+    const e = Math.min(end, start + (max - total));
+    out.push({ start, end: e }); total += e - start;
+  };
+  for (const r of sorted) { if (r.start > t) take(t, r.start); t = Math.max(t, r.end); }
+  if (duration > t) take(t, duration);
+  return out;
+}
+export const totalSeconds = (rs: Region[]) => rs.reduce((s, r) => s + r.end - r.start, 0);

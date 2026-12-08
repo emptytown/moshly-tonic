@@ -61,7 +61,7 @@ export function Results({ label, r, simple = false, onLocked, tabs }: { label: s
       <div class="res-head">
         <div>
           <h2>{label}</h2>
-          <span class="muted">{fmtTime(r.region.start)} – {fmtTime(r.region.end)} · {r.region.seconds.toFixed(1)} s · Analysed in {(r.analysisMs / 1000).toFixed(1)} s, on this device</span>
+          <span class="muted">{label === 'Excluded' ? 'Outside the slots, joined' : `${fmtTime(r.region.start)} – ${fmtTime(r.region.end)}`} · {r.region.seconds.toFixed(1)} s · Analysed in {(r.analysisMs / 1000).toFixed(1)} s, on this device</span>
         </div>
         <button class="chip btn-chip" onClick={() => download(`${base}-${label.toLowerCase().replace(/\W+/g, '-')}.tonic.json`, r)} aria-label="Export JSON">Export</button>
       </div>

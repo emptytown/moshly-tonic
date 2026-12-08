@@ -110,3 +110,31 @@ export function extractRegion(audio: AudioBuffer, start: number, end: number) {
   const right = audio.numberOfChannels > 1 ? audio.getChannelData(1).slice(a, b) : left;
   return { left, right, sampleRate: sr };
 }
+
+/**
+ * Several parts of the file joined end to end (Excluded: everything outside the slots). Each join gets a 10 ms
+ * raised-cosine fade out and in, so the cut does not click; the gain is otherwise untouched.
+ */
+export function extractParts(audio: AudioBuffer, parts: { start: number; end: number }[], fadeSeconds = 0.01) {
+  const sr = audio.sampleRate, n = Math.round(fadeSeconds * sr);
+  const spans = parts.map((p) => [Math.max(0, Math.floor(p.start * sr)), Math.min(audio.length, Math.ceil(p.end * sr))] as const).filter(([a, b]) => b > a);
+  const len = spans.reduce((s, [a, b]) => s + b - a, 0);
+  const join = (ch: Float32Array) => {
+    const out = new Float32Array(len);
+    let o = 0;
+    spans.forEach(([a, b], i) => {
+      out.set(ch.subarray(a, b), o);
+      const m = Math.min(n, Math.floor((b - a) / 2));
+      for (let k = 0; k < m; k++) {
+        const g = 0.5 - 0.5 * Math.cos((Math.PI * k) / m);
+        if (i > 0) out[o + k] *= g; // fade in after a join
+        if (i < spans.length - 1) out[o + (b - a) - 1 - k] *= g; // fade out before a join
+      }
+      o += b - a;
+    });
+    return out;
+  };
+  const left = join(audio.getChannelData(0));
+  const right = audio.numberOfChannels > 1 ? join(audio.getChannelData(1)) : left;
+  return { left, right, sampleRate: sr };
+}
