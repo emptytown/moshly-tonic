@@ -3,13 +3,14 @@ import type { AnalysisResult } from '@emptytown/mcore/music';
 import { NOTE_NAMES, type KeyId, type Mode } from '@emptytown/mcore/music';
 import { MOODS, explore, relatedKeys, scaleSet, type MoodId } from '../music/explorer';
 import { playProgression, stopAudition } from './audition';
+import { GrooveCard } from './GrooveCard';
 
 export function parseKeyName(s: string): KeyId {
   const [note, mode] = s.split(' ');
   return { tonic: Math.max(0, NOTE_NAMES.indexOf(note as (typeof NOTE_NAMES)[number])), mode: (mode === 'minor' ? 'minor' : 'major') as Mode };
 }
 
-/** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), tempo ideas and related keys. */
+/** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), the groove and its delays, and related keys. */
 export function Explorer({ r }: { r: AnalysisResult }) {
   const keys = useMemo(() => r.key.set.keys.slice(0, 4).map((name) => ({ name, id: parseKeyName(name) })), [r]);
   const [keyIdx, setKeyIdx] = useState(0);
@@ -26,9 +27,23 @@ export function Explorer({ r }: { r: AnalysisResult }) {
   const rel = relatedKeys(key.id);
   const maxChroma = Math.max(...r.chroma, 1e-9);
   const role = Object.fromEntries(ex.notes.map((n) => [n.pc, n.role]));
+  /** One chord or note, tapped to hear it (the same synth as the progressions). */
+  const [hearing, setHearing] = useState<string | null>(null);
+  const hear = (id: string, pcs: number[], seconds: number) => {
+    if (hearing === id) { stopAudition(); return; }
+    setPlaying(null); setHearing(id);
+    playProgression([{ pcs }], bpm, () => {}, () => setHearing((h) => (h === id ? null : h)), seconds);
+  };
+  const [allAt, setAllAt] = useState(-1);
+  /** Every chord of the scale in turn, one per beat-pair (the same synth). */
+  const hearAll = () => {
+    if (hearing === 'all') { stopAudition(); return; }
+    setPlaying(null); setHearing('all'); setAllAt(0);
+    playProgression(ex.chords, bpm, setAllAt, () => { setHearing((h) => (h === 'all' ? null : h)); setAllAt(-1); }, 1.2);
+  };
   const play = (pi: number) => {
     if (playing?.prog === pi) { stopAudition(); return; }
-    setPlaying({ prog: pi, chord: 0 });
+    setHearing(null); setPlaying({ prog: pi, chord: 0 });
     playProgression(ex.progressions[pi].chords, bpm, (c) => setPlaying({ prog: pi, chord: c }), () => setPlaying(null));
   };
 
@@ -57,13 +72,47 @@ export function Explorer({ r }: { r: AnalysisResult }) {
       </div>
       <p class="muted">{ex.mood.blurb}</p>
 
-      <div class="card inner">
+      <div class="card inner scale-card">
         <h3>SCALE · {ex.scaleLabel.toUpperCase()}</h3>
-        <p class="muted">{ex.why}</p>
-        <div class="chips">{ex.notes.map((n) => <span key={n.pc} class={`chip note ${n.role}`} title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'}>{n.name}<small>{n.degree}</small></span>)}</div>
-        <p class="muted">Also try: {ex.alsoTry.map((a) => a.label).join(' · ')}</p>
-        {ex.chords.length > 0 && <div class="chips">{ex.chords.map((c) => <span key={c.numeral} class="chip"><b>{c.name}</b><small>{c.numeral}</small></span>)}</div>}
+        <p class="muted">{ex.why} Tap a note or a chord to hear it.</p>
+
+        <div class="sub-head">
+          <span>Notes</span>
+          <span class="legend"><span><i class="sw tonic" />home</span><span><i class="sw colour" />colour</span><span><i class="sw stable" />chord tone</span></span>
+        </div>
+        <div class="tiles" style={{ '--n': ex.notes.length + 1 }}>
+          {[...ex.notes, { ...ex.notes[0], degree: '8', octave: true }].map((n) => {
+            const id = `n${n.pc}${'octave' in n ? 'o' : ''}`;
+            return (
+              <button key={id} class={`tile-note ${n.role}${hearing === id ? ' now' : ''}`} onClick={() => hear(id, ['octave' in n ? n.pc + 12 : n.pc], 1)}
+                title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'} aria-label={`Play ${n.name}, degree ${n.degree}`}>
+                <small>{n.degree}</small><b>{n.name}</b>
+              </button>
+            );
+          })}
+        </div>
+
+        {ex.chords.length > 0 && <>
+          <div class="sub-head"><span>Chords</span></div>
+          <div class="tiles" style={{ '--n': ex.chords.length + 1 }}>
+            {ex.chords.map((c, ci) => (
+              <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` || (hearing === 'all' && allAt === ci) ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={`Play ${c.name}, ${c.numeral}`}>
+                <small>{c.numeral}</small><b>{c.name}</b>
+              </button>
+            ))}
+            <button class={`tile-chord all${hearing === 'all' ? ' now' : ''}`} onClick={hearAll} aria-label={hearing === 'all' ? 'Stop' : 'Play every chord of the scale'}>
+              <small>{hearing === 'all' ? 'stop' : 'all'}</small><b>{hearing === 'all' ? '■' : '▶'}</b>
+            </button>
+          </div>
+        </>}
+
+        {ex.alsoTry.length > 0 && <>
+          <div class="sub-head"><span>Also try</span></div>
+          <div class="also">{ex.alsoTry.map((a) => <span key={a.label} class="also-item">{a.label}</span>)}</div>
+        </>}
       </div>
+
+      <GrooveCard r={r} />
 
       <details class="collapse" open>
       <summary><h3>PROGRESSIONS TO TRY</h3><span class="muted">tap to hear</span></summary>
