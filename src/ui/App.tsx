@@ -393,9 +393,6 @@ export function App() {
               </div>
 
               <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s{draftViability !== null && <> · <b class="ink viab" title="Chance that the key of this selection comes out right, from its sound and its length">viability {Math.round(draftViability * 100)}%</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div>{!editingId && <button class="btn sm clear-sel" onClick={() => setDraft(null)}>Clear selection</button>}</> : 'No selection yet.'}</div>
-              {draft && !editingId && <div class="actions">
-                <button class="btn primary block xl" disabled={!!busy} onClick={() => void analyse(draft, 'Selection')}>Analyse selection · {regionSeconds(draft).toFixed(0)} s</button>
-              </div>}
               <section class="card whole" aria-labelledby="whole-title">
                 <h3 id="whole-title">Whole file analysis</h3>
                 <p class="muted">Full file: the recording{dec.duration > MAX_ANALYSIS_SECONDS ? ` (first ${MAX_ANALYSIS_SECONDS} s)` : ''}. All selections: each saved slot. Excluded: everything outside the slots, joined.</p>

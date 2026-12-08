@@ -61,8 +61,12 @@ async function analyseSelection() {
   const before = requests.length, r0 = rss();
   let peak = r0; const timer = setInterval(() => { peak = Math.max(peak, rss()); }, 100);
   const t0 = Date.now();
-  await page.getByRole('button', { name: 'Analyse selection' }).click();
+  // A selection is analysed from its slot (there is no separate Analyse selection button): save it, analyse, then free the slot.
+  await page.getByRole('button', { name: /^Save to slot/ }).first().click();
+  const tile = page.locator('.slot.tile').last();
+  await tile.getByRole('button', { name: /^Analyse / }).click();
   await page.waitForSelector('.results, .error', { timeout: 120000 });
+  await tile.getByRole('button', { name: /^Delete / }).click();
   clearInterval(timer);
   if (await page.locator('.error').count()) { fail('the app showed an error: ' + (await page.locator('.error').first().innerText())); await browser.close(); server.kill(); process.exit(1); }
   const ms = Date.now() - t0;
@@ -79,6 +83,7 @@ console.log('first analysis requests:', run.newRequests.join(', '));
 const topKey = await page.locator('.results .big').first().innerText();
 if (/^A (major|minor)/.test(topKey) && /Ambiguous/.test(t)) ok(`440 Hz sine -> tonic A, flagged ambiguous (${topKey.split('\n')[0]})`); else fail('sine key: ' + topKey + ' | ' + t.slice(0, 200));
 { // viability of the selection (whole-file features computed once, answered on the page)
+  await selectRegion(0.1, 0.9); // the analysed selection went through a slot, so select again
   const st = await page.locator('.status').innerText().catch(() => '');
   await page.waitForFunction(() => /viability \d+%/.test(document.querySelector('.status')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
   const v = (await page.locator('.status').innerText()).match(/viability (\d+)%/);
