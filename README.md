@@ -20,7 +20,7 @@ See `docs/hub-integration.md` for how Tonic plugs into the Moshly hub (Browshly 
 
 Same interface, two amounts of information. The look is a toggle on the waveform card.
 
-| | **Simplified** (free) | **Complicated** (Solo plan and above) |
+| | **Simplified** (free plan) | **Complicated** (bonus on every paid plan, same free slot) |
 |---|---|---|
 | Saved selections per file | 2 | 4 |
 | Waveform | luminous envelope, one colour | + colour that follows the brightness of the sound, spectrogram behind it, time grid, frequency scale (100 Hz, 1 kHz, 10 kHz), duration on every selection |

@@ -21,8 +21,8 @@ export function PaidPopup({ feature, plansUrl, linkTarget, signInUrl, onClose }:
     <div class="paid-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="paid-popup" role="alertdialog" aria-modal="true" aria-labelledby="paid-title" aria-describedby="paid-text">
         <small>{w.name.toUpperCase()}</small>
-        <h3 id="paid-title">This is a paid feature</h3>
-        <p id="paid-text">{w.does} It is part of the paid Moshly plans.</p>
+        <h3 id="paid-title">A bonus for Moshly members</h3>
+        <p id="paid-text">{w.does} Tonic is free; on any paid Moshly plan it comes with this too, in the same free slot.</p>
         <div class="paid-actions">
           <a class="btn primary" href={plansUrl} target={linkTarget} rel="noopener">See plans</a>
           <button class="btn" ref={ok} onClick={onClose}>OK</button>
