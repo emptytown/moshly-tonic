@@ -166,7 +166,7 @@ if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullP
 { // solo plan (Complicated): no blur, Explorer with collapsible sections, Input, Recover with and without the audio
   await solo.evaluate(() => window.scrollTo(0, 0));
   const blur = await solo.locator('.locked-card').count(), collapsible = await solo.locator('section.explorer details.collapse').count();
-  if (blur === 0 && collapsible === 3) ok('Complicated results: nothing blurred; Progressions, Tempo and Related keys collapsible'); else fail('complicated results: ' + JSON.stringify({ blur, collapsible }));
+  if (blur === 0 && collapsible === 2) ok('Complicated results: nothing blurred; Progressions and Related keys collapsible'); else fail('complicated results: ' + JSON.stringify({ blur, collapsible }));
   // Input, with the browser's fake microphone (a periodic beep)
   await solo.getByRole('button', { name: 'Input · live' }).click();
   const inp = solo.getByRole('dialog', { name: 'Input' });
