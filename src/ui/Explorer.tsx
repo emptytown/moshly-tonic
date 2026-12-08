@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AnalysisResult } from '@emptytown/mcore/music';
 import { NOTE_NAMES, type KeyId, type Mode } from '@emptytown/mcore/music';
-import { MOODS, explore, relatedKeys, scaleSet, tempoToolbox, type MoodId } from '../music/explorer';
+import { MOODS, explore, relatedKeys, scaleSet, type MoodId } from '../music/explorer';
 import { playProgression, stopAudition } from './audition';
 
 export function parseKeyName(s: string): KeyId {
   const [note, mode] = s.split(' ');
   return { tonic: Math.max(0, NOTE_NAMES.indexOf(note as (typeof NOTE_NAMES)[number])), mode: (mode === 'minor' ? 'minor' : 'major') as Mode };
 }
-const fmtSec = (s: number) => (s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)}:${(s % 60).toFixed(0).padStart(2, '0')}`);
 
 /** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), tempo ideas and related keys. */
 export function Explorer({ r }: { r: AnalysisResult }) {
@@ -24,7 +23,7 @@ export function Explorer({ r }: { r: AnalysisResult }) {
 
   const ex = useMemo(() => explore(key.id, moodId, detected), [key, moodId, detected]);
   const inScale = scaleSet(key.id.tonic, ex.scaleId);
-  const toolbox = tempoToolbox(bpm), rel = relatedKeys(key.id);
+  const rel = relatedKeys(key.id);
   const maxChroma = Math.max(...r.chroma, 1e-9);
   const role = Object.fromEntries(ex.notes.map((n) => [n.pc, n.role]));
   const play = (pi: number) => {
@@ -58,23 +57,12 @@ export function Explorer({ r }: { r: AnalysisResult }) {
       </div>
       <p class="muted">{ex.mood.blurb}</p>
 
-      <div class="cols">
-        <div class="card inner">
-          <h3>SCALE · {ex.scaleLabel.toUpperCase()}</h3>
-          <p class="muted">{ex.why}</p>
-          <div class="chips">{ex.notes.map((n) => <span key={n.pc} class={`chip note ${n.role}`} title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'}>{n.name}<small>{n.degree}</small></span>)}</div>
-          <p class="muted">Also try: {ex.alsoTry.map((a) => a.label).join(' · ')}</p>
-          {ex.chords.length > 0 && <div class="chips">{ex.chords.map((c) => <span key={c.numeral} class="chip"><b>{c.name}</b><small>{c.numeral}</small></span>)}</div>}
-        </div>
-
-        <details class="card inner collapse" open>
-          <summary><h3>TEMPO · {bpm} BPM</h3></summary>
-          <p class="muted">{ex.mood.label} usually sits at {ex.bpm.min}-{ex.bpm.max} BPM. {ex.bpm.note}</p>
-          {ex.bpm.verdict && <p class="family">{ex.bpm.verdict}</p>}
-          <div class="chips">{toolbox.loops.map((l) => <span key={l.bars} class="chip">{l.bars} bar{l.bars > 1 ? 's' : ''} <b>{fmtSec(l.seconds)}</b></span>)}</div>
-          <div class="chips">{toolbox.delays.map((d) => <span key={d.label} class="chip">delay {d.label} <b>{d.ms} ms</b></span>)}</div>
-          <p class="muted">Half time {toolbox.half.toFixed(0)} · double time {toolbox.double.toFixed(0)} BPM</p>
-        </details>
+      <div class="card inner">
+        <h3>SCALE · {ex.scaleLabel.toUpperCase()}</h3>
+        <p class="muted">{ex.why}</p>
+        <div class="chips">{ex.notes.map((n) => <span key={n.pc} class={`chip note ${n.role}`} title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'}>{n.name}<small>{n.degree}</small></span>)}</div>
+        <p class="muted">Also try: {ex.alsoTry.map((a) => a.label).join(' · ')}</p>
+        {ex.chords.length > 0 && <div class="chips">{ex.chords.map((c) => <span key={c.numeral} class="chip"><b>{c.name}</b><small>{c.numeral}</small></span>)}</div>}
       </div>
 
       <details class="collapse" open>
