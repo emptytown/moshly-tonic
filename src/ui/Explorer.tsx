@@ -3,13 +3,14 @@ import type { AnalysisResult } from '@emptytown/mcore/music';
 import { NOTE_NAMES, type KeyId, type Mode } from '@emptytown/mcore/music';
 import { MOODS, explore, relatedKeys, scaleSet, type MoodId } from '../music/explorer';
 import { playProgression, stopAudition } from './audition';
+import { GrooveCard } from './GrooveCard';
 
 export function parseKeyName(s: string): KeyId {
   const [note, mode] = s.split(' ');
   return { tonic: Math.max(0, NOTE_NAMES.indexOf(note as (typeof NOTE_NAMES)[number])), mode: (mode === 'minor' ? 'minor' : 'major') as Mode };
 }
 
-/** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), tempo ideas and related keys. */
+/** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), the groove and its delays, and related keys. */
 export function Explorer({ r }: { r: AnalysisResult }) {
   const keys = useMemo(() => r.key.set.keys.slice(0, 4).map((name) => ({ name, id: parseKeyName(name) })), [r]);
   const [keyIdx, setKeyIdx] = useState(0);
@@ -64,6 +65,8 @@ export function Explorer({ r }: { r: AnalysisResult }) {
         <p class="muted">Also try: {ex.alsoTry.map((a) => a.label).join(' · ')}</p>
         {ex.chords.length > 0 && <div class="chips">{ex.chords.map((c) => <span key={c.numeral} class="chip"><b>{c.name}</b><small>{c.numeral}</small></span>)}</div>}
       </div>
+
+      <GrooveCard r={r} />
 
       <details class="collapse" open>
       <summary><h3>PROGRESSIONS TO TRY</h3><span class="muted">tap to hear</span></summary>

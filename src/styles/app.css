@@ -299,3 +299,10 @@ html.wave-dragging, html.wave-dragging * { -webkit-user-select: none !important;
 .whole-row .btn { min-height: 46px; padding: 8px 4px; font-size: 13.5px; white-space: nowrap; }
 .slots + .status, .status + .card.whole, .actions + .card.whole { margin-top: 4px; }
 .tile-actions.round { margin-top: auto; }
+
+/* Groove card (Explorer): one suggestion per row, name, value, why */
+.groove-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.groove-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 8px 12px; border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-bg-secondary); }
+.groove-list li b { font-size: 14px; } .groove-list li .mono { font-size: 14px; color: var(--color-text-primary); text-align: right; }
+.groove-list li small { grid-column: 1 / -1; font-size: 12px; }
+.explorer > .groove { margin-top: 16px; }
