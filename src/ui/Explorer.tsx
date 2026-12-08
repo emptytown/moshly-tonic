@@ -70,7 +70,7 @@ export function Explorer({ r }: { r: AnalysisResult }) {
         <p class="muted">{ex.why}</p>
 
         <div class="sub-head"><span>Notes</span><span class="muted">tap to hear</span></div>
-        <div class="tiles" style={{ gridTemplateColumns: `repeat(${ex.notes.length}, minmax(0, 1fr))` }}>
+        <div class="tiles">
           {ex.notes.map((n) => (
             <button key={n.pc} class={`tile-note ${n.role}${hearing === `n${n.pc}` ? ' now' : ''}`} onClick={() => hear(`n${n.pc}`, [n.pc], 1)}
               title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'} aria-label={`Play ${n.name}, degree ${n.degree}`}>
@@ -82,10 +82,10 @@ export function Explorer({ r }: { r: AnalysisResult }) {
 
         {ex.chords.length > 0 && <>
           <div class="sub-head"><span>Chords</span><span class="muted">tap to hear</span></div>
-          <div class="tiles" style={{ gridTemplateColumns: `repeat(${ex.chords.length}, minmax(0, 1fr))` }}>
+          <div class="tiles">
             {ex.chords.map((c) => (
               <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={`Play ${c.name}, ${c.numeral}`}>
-                <small>{c.numeral}</small><b>{c.name.replace(/dim$/, '°')}</b>
+                <small>{c.numeral}</small><b>{c.name}</b>
               </button>
             ))}
           </div>

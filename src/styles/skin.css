@@ -161,3 +161,5 @@
   background: var(--nb-red, #FF5A5A); color: var(--nb-on, #111); border: 2px solid var(--nb-on, #111); box-shadow: 3px 3px 0 0 var(--nb-on, #111); }
 .sheet-close:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--nb-on, #111); }
 .report-body { padding-bottom: calc(var(--fab-bottom, 96px) + 80px + env(safe-area-inset-bottom, 0px)); } /* the last card scrolls clear of the button */
+.skin-brutal .tile-note.tonic { color: var(--nb-on); } .skin-brutal .tile-note.colour b { color: var(--color-cyan); }
+.skin-brutal .tile-note.stable, .skin-brutal .tile-note.colour { border-width: 2px; } .skin-brutal .scale-card .legend .sw.stable, .skin-brutal .scale-card .legend .sw.colour { border-width: 2px; }
