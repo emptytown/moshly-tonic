@@ -93,7 +93,7 @@ export const MOODS: Mood[] = [
 
 export interface Exploration {
   mood: Mood; scaleId: string; scaleLabel: string; why: string; alsoTry: { id: string; label: string }[];
-  notes: ScaleNote[]; chords: { name: string; numeral: string }[];
+  notes: ScaleNote[]; chords: { name: string; numeral: string; pcs: number[] }[];
   progressions: { name: string; why: string; numerals: string; chords: { name: string; pcs: number[] }[] }[];
   bpm: { min: number; max: number; note: string; detected: number | null; verdict: string | null };
 }
@@ -115,7 +115,7 @@ export function explore(key: KeyId, moodId: MoodId, detectedBpm: number | null =
     mood, scaleId: advice.scaleId, scaleLabel: scaleLabel(key.tonic, advice.scaleId), why: advice.why,
     alsoTry: advice.alsoTry.map((id) => ({ id, label: scaleLabel(key.tonic, id) })),
     notes: scaleNotes(key.tonic, advice.scaleId),
-    chords: diatonicChords(key.tonic, advice.scaleId).map(({ name, numeral }) => ({ name, numeral })),
+    chords: diatonicChords(key.tonic, advice.scaleId).map(({ name, numeral, chord }) => ({ name, numeral, pcs: chordPitchClasses(key.tonic, chord) })),
     progressions: advice.progressions.map((p) => ({ name: p.name, why: p.why, numerals: p.chords.map(romanNumeral).join(' - '), chords: p.chords.map((x) => ({ name: chordName(key.tonic, x), pcs: chordPitchClasses(key.tonic, x) })) })),
     bpm: { ...mood.bpm, detected: detectedBpm, verdict },
   };

@@ -306,3 +306,23 @@ html.wave-dragging, html.wave-dragging * { -webkit-user-select: none !important;
 .groove-list li b { font-size: 14px; } .groove-list li .mono { font-size: 14px; color: var(--color-text-primary); text-align: right; }
 .groove-list li small { grid-column: 1 / -1; font-size: 12px; }
 .explorer > .groove { margin-top: 16px; }
+
+/* Scale card: notes and chords as equal tiles, tap to hear */
+.scale-card .sub-head { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-secondary); }
+.scale-card .sub-head .muted { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+.scale-card .tiles { display: grid; gap: 6px; }
+.tile-note, .tile-chord { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 6px 2px; border-radius: 12px;
+  border: 1px solid var(--color-border-subtle); background: var(--color-bg-secondary); color: var(--color-text-primary); cursor: pointer; transition: transform 0.08s, background 0.15s; }
+.tile-note small, .tile-chord small { font-size: 11px; color: var(--color-text-tertiary); line-height: 1; }
+.tile-note b, .tile-chord b { font-size: 16px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tile-chord b { font-size: 15px; }
+.tile-note:active, .tile-chord:active { transform: scale(0.96); }
+.tile-note.tonic { background: var(--color-accent-primary); border-color: transparent; } .tile-note.tonic small { color: var(--color-text-primary); opacity: 0.8; }
+.tile-note.colour { border-color: var(--color-cyan); } .tile-note.colour b { color: var(--color-cyan); }
+.tile-note.stable { border-color: var(--color-border-accent); }
+.tile-note.neutral b { color: var(--color-text-secondary); }
+.tile-note.now, .tile-chord.now { background: var(--color-accent-subtle); border-color: var(--color-accent-primary); }
+.scale-card .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; }
+.scale-card .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--color-border-subtle); }
+.scale-card .legend .sw.tonic { background: var(--color-accent-primary); border-color: transparent; } .scale-card .legend .sw.colour { border-color: var(--color-cyan); } .scale-card .legend .sw.stable { border-color: var(--color-border-accent); }
+.scale-card .also { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 0; } .scale-card .also .muted { font-size: 12px; margin-right: 2px; }
