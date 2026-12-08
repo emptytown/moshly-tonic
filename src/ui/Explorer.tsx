@@ -78,7 +78,7 @@ export function Explorer({ r }: { r: AnalysisResult }) {
             </button>
           ))}
         </div>
-        <p class="legend muted"><i class="sw tonic" />home <i class="sw colour" />colour note <i class="sw stable" />chord tone</p>
+        <p class="legend muted"><span><i class="sw tonic" />home</span><span><i class="sw colour" />colour note</span><span><i class="sw stable" />chord tone</span></p>
 
         {ex.chords.length > 0 && <>
           <div class="sub-head"><span>Chords</span><span class="muted">tap to hear</span></div>
