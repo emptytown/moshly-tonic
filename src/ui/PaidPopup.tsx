@@ -7,7 +7,7 @@ const WHAT: Record<PaidFeature, { name: string; does: string }> = {
 };
 
 /** A paid feature tapped on a plan that does not have it: what it is, and where to get it. */
-export function PaidPopup({ feature, plansUrl, linkTarget, onClose }: { feature: PaidFeature; plansUrl: string; linkTarget: string; onClose(): void }) {
+export function PaidPopup({ feature, plansUrl, linkTarget, signInUrl, onClose }: { feature: PaidFeature; plansUrl: string; linkTarget: string; /** Outside Moshly: where a paid user opens Tonic signed in. */ signInUrl?: string; onClose(): void }) {
   const ok = useRef<HTMLButtonElement>(null);
   // layout effect: Escape works from the first frame the sheet is on screen
   useLayoutEffect(() => {
@@ -27,6 +27,7 @@ export function PaidPopup({ feature, plansUrl, linkTarget, onClose }: { feature:
           <a class="btn primary" href={plansUrl} target={linkTarget} rel="noopener">See plans</a>
           <button class="btn" ref={ok} onClick={onClose}>OK</button>
         </div>
+        {signInUrl && <p class="paid-signin">Already on a paid plan? <a href={signInUrl}>Open Tonic in Moshly</a></p>}
       </div>
     </div>
   );

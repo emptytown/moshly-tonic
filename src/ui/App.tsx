@@ -9,7 +9,7 @@ import {
   addSlot, clampRegion, excludedRegions, fingerprint, totalSeconds, fmtTime, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
 import { computeSpectrogram, type Spectrogram } from '@emptytown/mcore/music';
-import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, planFromMessage, rememberPlan, saveLook, type Look, type Plan } from '../state/plan';
+import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look, type Plan } from '../state/plan';
 import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
@@ -43,15 +43,8 @@ export function App() {
   const [busy, setBusy] = useState<{ label: string; stage: Stage; fraction: number } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tab, setTab] = useState(0);
-  const [plan, setPlan] = useState<Plan>(() => getPlan());
-  useEffect(() => {
-    if (!shell.inShell) return;
-    const on = (e: MessageEvent) => { const p = planFromMessage(e, window.parent); if (p) { rememberPlan(p); setPlan(p); } };
-    window.addEventListener('message', on);
-    return () => window.removeEventListener('message', on);
-  }, []);
+  const [plan] = useState<Plan>(() => getPlan());
   const [look, setLook] = useState<Look>(() => loadLook(plan));
-  // The plan can arrive after the first paint (Browshly sends it once the frame loads): bring back a saved Complicated choice then.
   useEffect(() => { if (canUseComplicated(plan)) setLook(loadLook(plan)); }, [plan]);
   // Browshly paints its bar in the app's colours.
   useEffect(() => { // the Browshly bar takes the app's colours; send them again when the skin's mode changes (light / dark)
@@ -422,7 +415,7 @@ export function App() {
       <footer>Tonic · MCore, on your device · A Moshly app</footer>
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
       {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={(x) => void recover(x)} onClose={() => setHistoryOpen(false)} />}
-      {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} onClose={() => setPaid(null)} />}
+      {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} signInUrl={shell.inShell ? undefined : 'https://moshly.io/app?app=tonic'} onClose={() => setPaid(null)} />}
       {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
     </div>
   );
