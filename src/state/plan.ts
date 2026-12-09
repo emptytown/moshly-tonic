@@ -27,12 +27,12 @@ export function loadLook(plan: Plan): Look {
 }
 export function saveLook(look: Look): void { try { localStorage.setItem(LOOK_KEY, look); } catch { /* private mode */ } }
 
-const isDevHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h.endsWith('.pages.dev');
+export const isDevHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h.endsWith('.pages.dev');
 
 /**
  * Sign-in, the same way as the other Moshly apps (see Days): Browshly opens https://tonic.moshly.io/auth/callback?token=<one-time>,
  * the browser trades the token at the hub for the user (`/api/auth/sso/verify`, which returns `user.plan`) and keeps it here.
- * Tonic needs only the plan: nobody has to sign in to use it, and without a user it runs as free.
+ * A Moshly login is needed to use Tonic, like every Moshly app (see `signInNeeded`); the plan decides the look.
  */
 export const HUB_URL = 'https://moshly.io';
 export const USER_KEY = 'tonic.user';
@@ -55,7 +55,7 @@ export async function signInWithToken(token: string | null, fetchFn: typeof fetc
     const data = await res.json().catch(() => null) as { success?: boolean; app?: unknown; user?: { id?: unknown; plan?: unknown } } | null;
     if (!res.ok || !data?.success || data.user?.id == null) return null;
     // The hub says which app the token was issued for; refuse one meant for another app.
-    if (data.app != null && data.app !== 'tonic') return null;
+    if (data.app !== 'tonic') return null;
     const user: MoshlyUser = { id: String(data.user.id), plan: typeof data.user.plan === 'string' ? data.user.plan : undefined };
     try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* private mode: this visit only */ }
     return user;
@@ -74,4 +74,12 @@ export function getPlan(): Plan {
     }
   } catch { /* no location */ }
   return normalisePlan(storedUser()?.plan?.toLowerCase());
+}
+
+/** True when nobody is signed in on this device. Localhost and Pages previews run without an account. */
+export function signInNeeded(): boolean {
+  try {
+    if (typeof location !== 'undefined' && isDevHost(location.hostname)) return false;
+  } catch { /* no location */ }
+  return storedUser() === null;
 }
