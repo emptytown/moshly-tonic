@@ -45,3 +45,25 @@ describe('looks by plan', () => {
     expect(normalisePlan('platinum')).toBe('free');
   });
 });
+
+describe('sign-in is required', () => {
+  it('refuses a token the hub issued for no app or another app', async () => {
+    const reply = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
+    expect(await signInWithToken('t', reply({ success: true, user: { id: 1 } }))).toBeNull();
+    expect(await signInWithToken('t', reply({ success: true, app: null, user: { id: 1 } }))).toBeNull();
+    expect(await signInWithToken('t', reply({ success: true, app: 'fifthsense', user: { id: 1 } }))).toBeNull();
+  });
+
+  it('needs a signed-in user except on localhost and previews', async () => {
+    const { signInNeeded } = await import('../../src/state/plan');
+    localStorage.removeItem(USER_KEY);
+    vi.stubGlobal('location', new URL('https://tonic.moshly.io/'));
+    expect(signInNeeded()).toBe(true);
+    localStorage.setItem(USER_KEY, JSON.stringify({ id: '1', plan: 'free' }));
+    expect(signInNeeded()).toBe(false);
+    localStorage.removeItem(USER_KEY);
+    vi.stubGlobal('location', new URL('https://abc.moshly-tonic.pages.dev/'));
+    expect(signInNeeded()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});
