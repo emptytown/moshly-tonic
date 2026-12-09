@@ -52,8 +52,10 @@ export async function signInWithToken(token: string | null, fetchFn: typeof fetc
     const res = await fetchFn(`${HUB_URL}/api/auth/sso/verify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
     });
-    const data = await res.json().catch(() => null) as { success?: boolean; user?: { id?: unknown; plan?: unknown } } | null;
+    const data = await res.json().catch(() => null) as { success?: boolean; app?: unknown; user?: { id?: unknown; plan?: unknown } } | null;
     if (!res.ok || !data?.success || data.user?.id == null) return null;
+    // The hub says which app the token was issued for; refuse one meant for another app.
+    if (data.app != null && data.app !== 'tonic') return null;
     const user: MoshlyUser = { id: String(data.user.id), plan: typeof data.user.plan === 'string' ? data.user.plan : undefined };
     try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* private mode: this visit only */ }
     return user;

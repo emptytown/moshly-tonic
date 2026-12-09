@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('sign-in from Browshly (SSO verify, like Days)', () => {
   it('trades the token at moshly.io and keeps the plan', async () => {
-    const f = reply(200, { success: true, user: { id: 42, email: 'x@y', plan: 'solo' } });
+    const f = reply(200, { success: true, app: 'tonic', user: { id: 42, email: 'x@y', plan: 'solo' } });
     expect(getPlan()).toBe('free');
     expect(await signInWithToken('t-1', f)).toEqual({ id: '42', plan: 'solo' });
     expect(f).toHaveBeenCalledWith('https://moshly.io/api/auth/sso/verify', expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 't-1' }) }));
@@ -23,6 +23,7 @@ describe('sign-in from Browshly (SSO verify, like Days)', () => {
     expect(await signInWithToken(null, reply(200, {}))).toBeNull();
     expect(await signInWithToken('t', reply(401, { error: 'invalid_token' }))).toBeNull();
     expect(await signInWithToken('t', reply(200, { success: false }))).toBeNull();
+    expect(await signInWithToken('t', reply(200, { success: true, app: 'days', user: { id: 1, plan: 'major' } }))).toBeNull();
     expect(await signInWithToken('t', vi.fn(async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toBeNull();
     expect(getPlan()).toBe('free');
   });
