@@ -16,7 +16,7 @@ export function normalisePlan(x: unknown): Plan {
 
 export const planAtLeast = (plan: Plan, min: Plan) => PLAN_ORDER.indexOf(plan) >= PLAN_ORDER.indexOf(min);
 
-/** The Complicated waveform look needs this plan or higher. */
+/** The Complicated look is on every paid plan: Solo is the cheapest, so Solo and above. */
 export const COMPLICATED_MIN_PLAN: Plan = 'solo';
 export const canUseComplicated = (plan: Plan) => planAtLeast(plan, COMPLICATED_MIN_PLAN);
 
@@ -30,35 +30,48 @@ export function saveLook(look: Look): void { try { localStorage.setItem(LOOK_KEY
 const isDevHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h.endsWith('.pages.dev');
 
 /**
- * The current plan. Until the Moshly shell or SSO hands the app a verified plan (the hub's SSO verify returns user.plan),
- * the app runs as "free". On localhost and on Pages previews only, ?plan=solo lets us test the paid look.
+ * Sign-in, the same way as the other Moshly apps (see Days): Browshly opens https://tonic.moshly.io/auth/callback?token=<one-time>,
+ * the browser trades the token at the hub for the user (`/api/auth/sso/verify`, which returns `user.plan`) and keeps it here.
+ * Tonic needs only the plan: nobody has to sign in to use it, and without a user it runs as free.
+ */
+export const HUB_URL = 'https://moshly.io';
+export const USER_KEY = 'tonic.user';
+export type MoshlyUser = { id: string; plan?: string };
+
+export function storedUser(): MoshlyUser | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(USER_KEY) ?? 'null');
+    return u && typeof u.id === 'string' && u.id ? u : null;
+  } catch { return null; }
+}
+
+/** Trade a one-time SSO token for the user and keep it. Returns the user, or null if the token is missing, used or expired. */
+export async function signInWithToken(token: string | null, fetchFn: typeof fetch = fetch): Promise<MoshlyUser | null> {
+  if (!token) return null;
+  try {
+    const res = await fetchFn(`${HUB_URL}/api/auth/sso/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+    });
+    const data = await res.json().catch(() => null) as { success?: boolean; app?: unknown; user?: { id?: unknown; plan?: unknown } } | null;
+    if (!res.ok || !data?.success || data.user?.id == null) return null;
+    // The hub says which app the token was issued for; refuse one meant for another app.
+    if (data.app != null && data.app !== 'tonic') return null;
+    const user: MoshlyUser = { id: String(data.user.id), plan: typeof data.user.plan === 'string' ? data.user.plan : undefined };
+    try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* private mode: this visit only */ }
+    return user;
+  } catch { return null; }
+}
+
+/**
+ * The current plan: the signed-in user's (see above), else "free". On localhost and on Pages previews only, ?plan=<name> wins,
+ * to test the looks.
  */
 export function getPlan(): Plan {
   try {
     if (typeof location !== 'undefined' && isDevHost(location.hostname)) {
       const q = new URLSearchParams(location.search).get('plan');
-      if (q) return normalisePlan(q);
+      if (q) return normalisePlan(q.toLowerCase());
     }
-    const v = sessionStorage.getItem('moshly.plan');
-    if (v) return normalisePlan(v);
-  } catch { /* storage unavailable */ }
-  return 'free';
+  } catch { /* no location */ }
+  return normalisePlan(storedUser()?.plan?.toLowerCase());
 }
-
-/** The only page allowed to tell us the plan: Browshly, the Moshly frame, on moshly.io. */
-export const HUB_ORIGIN = 'https://moshly.io';
-
-/**
- * Browshly knows who is signed in, so it can hand the plan to the app it frames:
- * `window.postMessage({ type: 'moshly:plan', plan: 'solo' }, '<app origin>')`. We accept it only from the hub's origin and from the
- * parent window itself, and read it as a plan name (anything unknown is "free"). Returns null for any other message.
- * Still a product nudge, not security (see the note at the top of this file).
- */
-export function planFromMessage(e: { origin: string; source: unknown; data: unknown }, parent: unknown): Plan | null {
-  if (e.origin !== HUB_ORIGIN || e.source !== parent || parent == null) return null;
-  const d = e.data as { type?: unknown; plan?: unknown } | null;
-  if (!d || typeof d !== 'object' || d.type !== 'moshly:plan') return null;
-  return normalisePlan(typeof d.plan === 'string' ? d.plan.toLowerCase() : d.plan);
-}
-
-export function rememberPlan(plan: Plan): void { try { sessionStorage.setItem('moshly.plan', plan); } catch { /* storage unavailable */ } }

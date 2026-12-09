@@ -7,24 +7,15 @@ Tonic is a **free, static, no-sign-in app**, like Fifth Sense and Time: it has n
 - `src/lib/moshlyShell.ts` is the vendored copy of `modules/MoshlyShell` (`emptytown/moshly-modules`; do not edit it, copy it again). The app creates `createMoshlyShell({ app: 'tonic' })`.
 - `public/_headers` sends `Content-Security-Policy: frame-ancestors 'self' https://moshly.io`, so only moshly.io can frame the app (the e2e checks that moshly.io can and another site cannot).
 - Inside the frame: the app asks the Browshly bar to take its colours (`moshly:theme`, read from the page background), hides its own logo (the bar shows the icon and name) and keeps the "nothing is uploaded" pill. Links to moshly.io use `shell.hubLinkTarget` so they leave the frame.
-- **Plan**: Tonic does not sign anyone in, so it cannot read `user.plan` from SSO verify. Instead it accepts `{ type: 'moshly:plan', plan: '<plan>' }` posted by the parent window, only from `https://moshly.io` and only from `window.parent` (`planFromMessage`, unit-tested). Without it the app runs as `free` and the Complicated look stays locked. This is a product nudge, not security: Complicated is a visual option, nothing that costs money.
+- **Sign-in and plan**: like Days. Browshly opens `/auth/callback?token=<one-time>`; `src/main.tsx` trades it at `https://moshly.io/api/auth/sso/verify` (`signInWithToken` in `src/state/plan.ts`, unit-tested), keeps `{ id, plan }` in localStorage (`tonic.user`) and starts the app at `/`. `_headers` allows `connect-src https://moshly.io` for that call. Free = Simplified; every paid plan = Complicated. Without a sign-in (opened on its own) the app runs as free, and the paid popup offers "Open Tonic in Moshly" (`moshly.io/app?app=tonic`). A product nudge, not security: Complicated is a visual option, nothing that costs money.
 - The Record button needs the microphone: `Permissions-Policy: microphone=(self)` here, and `allow="microphone"` on the frame (below).
 
-## To do in Moshly-Site
+## Done in Moshly-Site (emptytown/moshly-site, branch `claude/project-thread-7tgs9y`)
 
-1. `moshly-apps.js` catalog entry (and the same card in `dashboard-logic.js` / `launcher.html`, see `docs/APP_CONNECTION.md`):
-   ```js
-   {
-     slug: 'tonic', name: 'Tonic', description: 'Key, scale, BPM and loudness, in your browser',
-     status: 'live', iconAsset: '/assets/moshly-tonic-logo-svg.svg', iconBrutal: '/assets/neo-brut-icons/tonic.png', url: 'https://tonic.moshly.io',
-     shell: true, origin: 'https://tonic.moshly.io', entry: '/',   // no sign-in: entry '/' as Fifth Sense
-     type: 'Free', categories: ['Music', 'Learning']
-   }
-   ```
-2. `app.html`, where the iframe is created: `iframe.allow = 'clipboard-read; clipboard-write; fullscreen; microphone'` (only needed for Tonic's Record button; granting it to every app is wider than necessary, so add it per app, e.g. from a `permissions` field of the catalog entry).
-3. Hand the plan over: after the frame loads, post the signed-in user's plan to it: `iframe.contentWindow.postMessage({ type: 'moshly:plan', plan }, app.origin)`. Also re-send it when the frame sends `moshly:ready` if you add one. Without this step everyone sees Tonic as free.
-4. `apps/tonic.html` presentation page (copy `apps/fifthsense.html`), icon SVG and neo-brut PNG (`assets/moshly-tonic-logo-svg.svg`, `assets/neo-brut-icons/tonic.png`; the app uses a violet "T" mark), `sitemap.xml`, `sw.js` if it lists apps, and a "Homepage News" entry in both `index.html` and `news.html` (see `docs/STANDARDS.md`).
-5. `_headers` already allows `frame-src https://*.moshly.io`.
+- `moshly-apps.js`: `tonic` entry (`Free`, `https://tonic.moshly.io`, `shell: true`, `entry: '/auth/callback'` as Days, `permissions: ['microphone']`).
+- `functions/api/_cors.js`: `https://tonic.moshly.io` may call `/api/auth/sso/verify` from the browser (as Days).
+- `app.html`: the frame's `allow` adds the entry's `permissions` (allowlist: microphone) for the Record button.
+- Icons (`assets/neo-brut-icons/tonic.png`, `assets/moshly-tonic-logo-svg.svg`), `/apps` entry, homepage app strip, launcher colour, news card.
 
 ## To do outside the code
 

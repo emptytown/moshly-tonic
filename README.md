@@ -20,7 +20,7 @@ See `docs/hub-integration.md` for how Tonic plugs into the Moshly hub (Browshly 
 
 Same interface, two amounts of information. The look is a toggle on the waveform card.
 
-| | **Simplified** (free) | **Complicated** (Solo plan and above) |
+| | **Simplified** (free plan) | **Complicated** (bonus on every paid plan, same free slot) |
 |---|---|---|
 | Saved selections per file | 2 | 4 |
 | Waveform | luminous envelope, one colour | + colour that follows the brightness of the sound, spectrogram behind it, time grid, frequency scale (100 Hz, 1 kHz, 10 kHz), duration on every selection |
@@ -29,8 +29,8 @@ Same interface, two amounts of information. The look is a toggle on the waveform
 **Recording** works the same in both looks: a "Record" button (microphone, voice-memo style: red dot, clock, live level strip, Stop / Cancel, up to 5 min) turns what you play into a file the app opens in the waveform like a dropped one. The take is kept in memory only; nothing is uploaded or saved. Echo cancelling, noise suppression and auto gain are switched off, since they would change the music being measured. The browser asks for the microphone once; `Permissions-Policy` allows `microphone=(self)` only. When the app runs inside the Browshly frame on moshly.io, the frame needs `allow="microphone"`.
 
 Results of the analysis are the same in both looks. Plans use the Moshly names (free, solo, collective, business, major; god and semi_god count as major).
-**The gate is client-side**: the app is static, so anyone who edits the page can switch the look on. It is a product nudge, not security. Until the Moshly shell or SSO hands the app a verified plan
-(the hub's SSO verify returns `user.plan`), the app runs as free; on localhost and Pages previews `?plan=solo` unlocks Complicated for testing.
+**Where the plan comes from:** Tonic signs in the way the other Moshly apps do (Days): Browshly opens `tonic.moshly.io/auth/callback?token=<one-time>`, the browser trades it at `moshly.io/api/auth/sso/verify` and keeps the user (`tonic.user` in localStorage). Free = Simplified; every paid plan (solo, collective, business, major) = Complicated. Opened on its own with no sign-in, it runs as free and the paid popup offers "Open Tonic in Moshly". On localhost and `*.pages.dev` previews `?plan=<name>` sets the plan for testing.
+**The gate is client-side**: the app is static, so anyone who edits the page can switch the look on. It is a product nudge, not security.
 
 The Explorer's moods are **stylistic conventions from common practice** (which scale, which chords, which tempo range people usually associate with a mood), written by hand in
 `src/music/explorer.ts`. They are not learned from data and not validated against listeners. Chord names and Roman numerals are computed from semitone offsets, never typed, and are unit-tested.
