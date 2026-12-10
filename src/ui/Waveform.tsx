@@ -150,17 +150,25 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     // Envelope, one column per 2 px: smooth min/max shape coloured by brightness (zero-crossing rate: bassy = violet, bright = cyan).
     const data = latest.current.audio.getChannelData(0), sr = latest.current.audio.sampleRate;
     const STEP = 2, n = Math.ceil(w / STEP) + 1;
-    const hiA = new Float32Array(n), loA = new Float32Array(n), brA = new Float32Array(n);
+    const hiA = new Float32Array(n), loA = new Float32Array(n), brA = new Float32Array(n), rmsA = new Float32Array(n);
+    // RMS over at least 10 ms around each column (so zoomed in it still means "energy", not the sample), at most 256 reads.
+    const rmsHalf = Math.max(STEP / pxs / 2, 0.005) * sr;
     for (let i = 0; i < n; i++) {
       const t0 = view.start + (i * STEP) / pxs, t1 = t0 + STEP / pxs;
       const [l, hh] = minMax(data, t0 * sr, t1 * sr, 96);
       hiA[i] = hh; loA[i] = l;
+      if (complex) {
+        const c0 = ((t0 + t1) / 2) * sr, a = Math.max(0, Math.floor(c0 - rmsHalf)), b = Math.min(data.length, Math.ceil(c0 + rmsHalf));
+        const stride = Math.max(1, Math.floor((b - a) / 256)); let ss = 0, cnt = 0;
+        for (let k = a; k < b; k += stride) { ss += data[k] * data[k]; cnt++; }
+        rmsA[i] = cnt ? Math.sqrt(ss / cnt) : 0;
+      }
       const s0 = Math.max(0, Math.min(data.length - 193, Math.floor(t0 * sr)));
       let zc = 0; for (let k = 1; k < 192; k++) if ((data[s0 + k] >= 0) !== (data[s0 + k - 1] >= 0)) zc++;
       brA[i] = zc / 192;
     }
     const smooth = (a: Float32Array, r: number) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) { let sum = 0, c = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j >= 0 && j < a.length) { sum += a[j]; c++; } } o[i] = sum / c; } return o; };
-    const hiS = smooth(hiA, 1), loS = smooth(loA, 1), brS = smooth(brA, 6);
+    const hiS = smooth(hiA, 1), loS = smooth(loA, 1), brS = smooth(brA, 6), rmsS = smooth(rmsA, 1);
     const shape = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72, amp = bodyH * 0.47;
     const outline = new Path2D(), core = new Path2D();
     for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp; i ? outline.lineTo(xx, yy) : outline.moveTo(xx, yy); }
@@ -169,16 +177,34 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp * 0.42; i ? core.lineTo(xx, yy) : core.moveTo(xx, yy); }
     for (let i = n - 1; i >= 0; i--) core.lineTo(i * STEP, mid - shape(loS[i]) * amp * 0.42);
     core.closePath();
+    // Complicated: the inner band is the true RMS (mean energy), symmetric about the centre line.
+    const rmsBand = new Path2D();
+    if (complex) {
+      for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(rmsS[i]) * amp; i ? rmsBand.lineTo(xx, yy) : rmsBand.moveTo(xx, yy); }
+      for (let i = n - 1; i >= 0; i--) rmsBand.lineTo(i * STEP, mid + shape(rmsS[i]) * amp);
+      rmsBand.closePath();
+    }
     const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const P = pal(), A = t < 0.5 ? P.low : P.mid, B = t < 0.5 ? P.mid : P.high; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
     // Colour that follows the brightness of the sound is information, so it belongs to the Complicated look; Simplified keeps one hue.
     const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(complex ? brS[i] : 0.03, a)); return gr; };
     const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: slotColor(i) }));
-    if (showWave && showSpec) {
-      // Both: the spectrum stays the picture and the waveform is only a thin neutral line over it (as RX and Sonic Visualiser
-      // do), with a dark halo so it reads on bright partials. No fill, no colour, no glow: two filled readings fight each other.
+    // Complicated: peak = thin high-contrast outline, RMS = the filled band inside it.
+    const peakLine = (halo: number) => {
       g.lineJoin = 'round';
-      g.lineWidth = 3; g.strokeStyle = rgba(rgbOf(pal().bg), 0.55); g.stroke(outline);
-      g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.75); g.stroke(outline);
+      if (halo) { g.lineWidth = 3; g.strokeStyle = rgba(rgbOf(pal().bg), halo); g.stroke(outline); }
+      g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.92); g.stroke(outline);
+    };
+    if (showWave && showSpec) {
+      // Both: the spectrum stays the picture (as RX and Sonic Visualiser do): RMS as a faint neutral wash, the peak as a thin
+      // line with a dark halo so it reads on bright partials. No colour or glow on the waveform: two coloured readings fight.
+      g.fillStyle = rgba(pal().inkRgb, 0.16); g.fill(rmsBand);
+      peakLine(0.55);
+    } else if (showWave && complex) {
+      g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
+      g.fillStyle = hGrad(0.7); g.fill(rmsBand);
+      g.shadowBlur = 0;
+      g.fillStyle = hGrad(0.08); g.fill(outline);
+      peakLine(0);
     } else if (showWave) {
       g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
       g.fillStyle = hGrad(showSpec ? 0.34 : 0.5); g.fill(outline);
@@ -191,7 +217,9 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (const r of lit) {
       const x0 = x(r.start), x1 = x(r.end); if (x1 < 0 || x0 > w) continue;
       g.save(); g.beginPath(); g.rect(x0, bodyY, x1 - x0, bodyH); g.clip(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = rgba(pal().inkRgb, 0.08); g.fill(core); g.restore();
+      if (complex) { g.fillStyle = hGrad(0.3); g.fill(rmsBand); g.fillStyle = rgba(pal().inkRgb, 0.05); g.fill(outline); }
+      else { g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = rgba(pal().inkRgb, 0.08); g.fill(core); }
+      g.restore();
     }
     g.restore();
     g.font = '600 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
