@@ -330,3 +330,8 @@ html.wave-dragging, html.wave-dragging * { -webkit-user-select: none !important;
 .scale-card .legend .sw.tonic { background: var(--color-accent-primary); border-color: transparent; } .scale-card .legend .sw.colour { border-color: var(--color-cyan); } .scale-card .legend .sw.stable { border-color: var(--color-border-accent); }
 .scale-card .also { display: grid; gap: 8px; align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .scale-card .also-item { box-sizing: border-box; height: 100%; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--color-border-subtle); background: var(--color-bg-secondary); font-size: 14px; font-weight: 600; text-align: center; }
+
+/* Complicated: switch between the spectrogram, the waveform, or both. It sits in the chart's label lane (30 px), so nothing moves. */
+.wave-wrap { position: relative; min-width: 0; }
+.seg.wave-layers { position: absolute; top: 3px; left: 0; z-index: 1; padding: 2px; gap: 1px; height: 22px; box-sizing: border-box; border-radius: 6px; }
+.seg.wave-layers button { padding: 0 8px; border-radius: 4px; font-size: 11px; line-height: 16px; min-height: 0; }

@@ -27,6 +27,16 @@ export function loadLook(plan: Plan): Look {
 }
 export function saveLook(look: Look): void { try { localStorage.setItem(LOOK_KEY, look); } catch { /* private mode */ } }
 
+/** What the Complicated chart shows: the spectrogram, the waveform envelope, or both laid over each other. */
+export type Layers = 'spectrum' | 'wave' | 'both';
+export const LAYERS: readonly Layers[] = ['spectrum', 'wave', 'both'];
+const LAYERS_KEY = 'tonic.layers.v1';
+/** Spectrum alone by default: the two readings laid over each other look like a glitch until you ask for them. */
+export function loadLayers(): Layers {
+  try { const v = localStorage.getItem(LAYERS_KEY); return (LAYERS as readonly string[]).includes(v as string) ? (v as Layers) : 'spectrum'; } catch { return 'spectrum'; }
+}
+export function saveLayers(l: Layers): void { try { localStorage.setItem(LAYERS_KEY, l); } catch { /* private mode */ } }
+
 const isDevHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h.endsWith('.pages.dev');
 
 /**
