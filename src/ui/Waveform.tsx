@@ -195,9 +195,8 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.92); g.stroke(outline);
     };
     if (showWave && showSpec) {
-      // Both: the spectrum stays the picture (as RX and Sonic Visualiser do): RMS as a faint neutral wash, the peak as a thin
-      // line with a dark halo so it reads on bright partials. No colour or glow on the waveform: two coloured readings fight.
-      g.fillStyle = rgba(pal().inkRgb, 0.16); g.fill(rmsBand);
+      // Both: the spectrum keeps all the colour (as in RX and Sonic Visualiser); the waveform is only its peak outline, a thin
+      // white line with a dark halo so it reads on bright partials. No fill, RMS or colour here: those live in the Wave view.
       peakLine(0.55);
     } else if (showWave && complex) {
       g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
