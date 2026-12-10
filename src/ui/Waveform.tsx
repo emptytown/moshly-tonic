@@ -131,7 +131,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     const mid = bodyY + bodyH / 2;
     if (showSpec && spectroCanvas) {
       const dur = latest.current.audio.duration, sx = (view.start / dur) * spectroCanvas.width, sw = Math.max(1, ((view.end - view.start) / dur) * spectroCanvas.width);
-      g.imageSmoothingEnabled = true; g.globalAlpha = layers === 'spectrum' ? 1 : 0.85; g.drawImage(spectroCanvas, sx, 0, sw, spectroCanvas.height, 0, bodyY, w, bodyH); g.globalAlpha = 1;
+      g.imageSmoothingEnabled = true; g.globalAlpha = 1; g.drawImage(spectroCanvas, sx, 0, sw, spectroCanvas.height, 0, bodyY, w, bodyH); g.globalAlpha = 1;
     }
     if (showSpec) {
       g.font = '500 10px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
@@ -173,7 +173,13 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     // Colour that follows the brightness of the sound is information, so it belongs to the Complicated look; Simplified keeps one hue.
     const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(complex ? brS[i] : 0.03, a)); return gr; };
     const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: slotColor(i) }));
-    if (showWave) {
+    if (showWave && showSpec) {
+      // Both: the spectrum stays the picture and the waveform is only a thin neutral line over it (as RX and Sonic Visualiser
+      // do), with a dark halo so it reads on bright partials. No fill, no colour, no glow: two filled readings fight each other.
+      g.lineJoin = 'round';
+      g.lineWidth = 3; g.strokeStyle = rgba(rgbOf(pal().bg), 0.55); g.stroke(outline);
+      g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.75); g.stroke(outline);
+    } else if (showWave) {
       g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
       g.fillStyle = hGrad(showSpec ? 0.34 : 0.5); g.fill(outline);
       g.shadowBlur = 0;
@@ -181,7 +187,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
     }
     // Inside a selection the same shape glows brighter, so the chosen region reads as "lit".
-    const lit = showWave ? [...regions.map((q) => q.r), ...(draft ? [draft] : [])] : [];
+    const lit = showWave && !showSpec ? [...regions.map((q) => q.r), ...(draft ? [draft] : [])] : [];
     for (const r of lit) {
       const x0 = x(r.start), x1 = x(r.end); if (x1 < 0 || x0 > w) continue;
       g.save(); g.beginPath(); g.rect(x0, bodyY, x1 - x0, bodyH); g.clip(); g.globalCompositeOperation = 'lighter';
