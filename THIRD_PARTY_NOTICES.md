@@ -15,7 +15,6 @@ No fonts, analytics or CDN libraries are loaded at runtime. The interface asks f
 
 | Component | Version | Licence |
 |---|---|---|
-| essentia.js (reference oracle in tests and eval scripts only; never in the build) | 0.1.3 | AGPL-3.0 |
 | Vite | 8.4.0 | MIT |
 | @preact/preset-vite | 2.10.6 | MIT |
 | TypeScript | 7.0.2 | Apache-2.0 |

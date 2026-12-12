@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 
-/** Files that may still mention Essentia. Remove entries as the engine becomes ours; never add one without a reason in docs/provenance.md. */
+/** Files that may still mention Essentia. Remove entries as the engine becomes ours; never add one (provenance: MCore docs/research/provenance.md). */
 const ALLOWED = new Set<string>([]); // nothing under src/ may reference the reference extractor any more
 
 describe('provenance: what ships is our own code', () => {

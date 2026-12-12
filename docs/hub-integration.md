@@ -21,4 +21,4 @@ Tonic is a **free, static, no-sign-in app**, like Fifth Sense and Time: it has n
 
 - Cloudflare Pages custom domain `tonic.moshly.io` for the Pages project (DNS in the moshly.io zone).
 - Trademark/name check for "Tonic" before the public launch (still open).
-- Merge `general-tuning` to `main` through a pull request; production deploys from `main`.
+- Cloudflare Pages: production branch `main`.
