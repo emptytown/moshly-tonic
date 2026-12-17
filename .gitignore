@@ -3,10 +3,7 @@ dist
 *.log
 .DS_Store
 .wrangler
-scripts/eval/data
-scripts/eval/*.local.csv
 
-scripts/eval/.cache
 
 # Temporary worktrees of background agents
 .claude/worktrees/

@@ -1,8 +1,8 @@
 import { hex6, rgbOf, skinColor } from '../lib/skin';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { minMax } from '../audio/decode';
 import { spectrogramPixels, type Spectrogram } from '@emptytown/mcore/music';
-import type { Look } from '../state/plan';
+import { LAYERS, loadLayers, saveLayers, type Layers, type Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
 import { clampRegion, fmtTime, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
 
@@ -23,6 +23,7 @@ const rgba = (rgb: [number, number, number], a: number) => `rgba(${rgb[0]},${rgb
 /** Slot colours (hex) in slot order. */
 export const slotColor = (i: number) => pal().slots[i % 4];
 const TOP = 30; // lane for region labels
+const LAYER_LABEL: Record<Layers, string> = { spectrum: 'Spectrum', wave: 'Wave', both: 'Both' };
 
 export interface View { start: number; end: number }
 interface Props {
@@ -95,15 +96,24 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     c.getContext('2d')!.putImageData(new ImageData(spectrogramPixels(spectro), spectro.cols, spectro.bands), 0, 0);
     return c;
   }, [spectro]);
-  const latest = useRef({ audio, slots, draft, editingId, playhead, view, look, spectroCanvas });
-  latest.current = { audio, slots, draft, editingId, playhead, view, look, spectroCanvas };
+  // Complicated: which reading the chart shows. The switch sits in the label lane, so nothing around the chart moves.
+  const [layers, setLayersState] = useState<Layers>(loadLayers);
+  const setLayers = (l: Layers) => { setLayersState(l); saveLayers(l); };
+  const layerBar = useRef<HTMLDivElement>(null);
+  const showLayers = look === 'complex' && !!spectroCanvas;
+  const latest = useRef({ audio, slots, draft, editingId, playhead, view, look, spectroCanvas, layers, showLayers });
+  latest.current = { audio, slots, draft, editingId, playhead, view, look, spectroCanvas, layers, showLayers };
   const duration = audio.duration;
 
   const draw = () => {
     const c = canvas.current;
     if (!c) return;
-    const { slots, draft, editingId, playhead, view, look, spectroCanvas } = latest.current;
+    const { slots, draft, editingId, playhead, view, look, spectroCanvas, layers, showLayers } = latest.current;
     const complex = look === 'complex';
+    const showSpec = complex && !!spectroCanvas && layers !== 'wave';
+    const showWave = !complex || !spectroCanvas || layers !== 'spectrum';
+    // Labels start right of the layer switch, so it never covers them.
+    const inset = showLayers && layerBar.current ? layerBar.current.offsetWidth + 8 : 0;
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth, h = c.clientHeight;
     if (!(w > 0 && h > 0)) return; // hidden or collapsed: nothing to draw (and NaN gradient stops would throw)
@@ -119,11 +129,11 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     g.fillStyle = bg; g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.fill();
     g.save(); g.beginPath(); g.roundRect(0, bodyY, w, bodyH, 12); g.clip();
     const mid = bodyY + bodyH / 2;
-    if (complex && spectroCanvas) {
+    if (showSpec && spectroCanvas) {
       const dur = latest.current.audio.duration, sx = (view.start / dur) * spectroCanvas.width, sw = Math.max(1, ((view.end - view.start) / dur) * spectroCanvas.width);
-      g.imageSmoothingEnabled = true; g.globalAlpha = 0.85; g.drawImage(spectroCanvas, sx, 0, sw, spectroCanvas.height, 0, bodyY, w, bodyH); g.globalAlpha = 1;
+      g.imageSmoothingEnabled = true; g.globalAlpha = 1; g.drawImage(spectroCanvas, sx, 0, sw, spectroCanvas.height, 0, bodyY, w, bodyH); g.globalAlpha = 1;
     }
-    if (complex && spectroCanvas) {
+    if (showSpec) {
       g.font = '500 10px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
       for (const hz of [100, 1000, 10000]) {
         const yy = bodyY + bodyH * (1 - Math.log(hz / 40) / Math.log(16000 / 40));
@@ -140,17 +150,25 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     // Envelope, one column per 2 px: smooth min/max shape coloured by brightness (zero-crossing rate: bassy = violet, bright = cyan).
     const data = latest.current.audio.getChannelData(0), sr = latest.current.audio.sampleRate;
     const STEP = 2, n = Math.ceil(w / STEP) + 1;
-    const hiA = new Float32Array(n), loA = new Float32Array(n), brA = new Float32Array(n);
+    const hiA = new Float32Array(n), loA = new Float32Array(n), brA = new Float32Array(n), rmsA = new Float32Array(n);
+    // RMS over at least 10 ms around each column (so zoomed in it still means "energy", not the sample), at most 256 reads.
+    const rmsHalf = Math.max(STEP / pxs / 2, 0.005) * sr;
     for (let i = 0; i < n; i++) {
       const t0 = view.start + (i * STEP) / pxs, t1 = t0 + STEP / pxs;
       const [l, hh] = minMax(data, t0 * sr, t1 * sr, 96);
       hiA[i] = hh; loA[i] = l;
+      if (complex) {
+        const c0 = ((t0 + t1) / 2) * sr, a = Math.max(0, Math.floor(c0 - rmsHalf)), b = Math.min(data.length, Math.ceil(c0 + rmsHalf));
+        const stride = Math.max(1, Math.floor((b - a) / 256)); let ss = 0, cnt = 0;
+        for (let k = a; k < b; k += stride) { ss += data[k] * data[k]; cnt++; }
+        rmsA[i] = cnt ? Math.sqrt(ss / cnt) : 0;
+      }
       const s0 = Math.max(0, Math.min(data.length - 193, Math.floor(t0 * sr)));
       let zc = 0; for (let k = 1; k < 192; k++) if ((data[s0 + k] >= 0) !== (data[s0 + k - 1] >= 0)) zc++;
       brA[i] = zc / 192;
     }
     const smooth = (a: Float32Array, r: number) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) { let sum = 0, c = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j >= 0 && j < a.length) { sum += a[j]; c++; } } o[i] = sum / c; } return o; };
-    const hiS = smooth(hiA, 1), loS = smooth(loA, 1), brS = smooth(brA, 6);
+    const hiS = smooth(hiA, 1), loS = smooth(loA, 1), brS = smooth(brA, 6), rmsS = smooth(rmsA, 1);
     const shape = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72, amp = bodyH * 0.47;
     const outline = new Path2D(), core = new Path2D();
     for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp; i ? outline.lineTo(xx, yy) : outline.moveTo(xx, yy); }
@@ -159,26 +177,53 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(hiS[i]) * amp * 0.42; i ? core.lineTo(xx, yy) : core.moveTo(xx, yy); }
     for (let i = n - 1; i >= 0; i--) core.lineTo(i * STEP, mid - shape(loS[i]) * amp * 0.42);
     core.closePath();
+    // Complicated: the inner band is the true RMS (mean energy), symmetric about the centre line.
+    const rmsBand = new Path2D();
+    if (complex) {
+      for (let i = 0; i < n; i++) { const xx = i * STEP, yy = mid - shape(rmsS[i]) * amp; i ? rmsBand.lineTo(xx, yy) : rmsBand.moveTo(xx, yy); }
+      for (let i = n - 1; i >= 0; i--) rmsBand.lineTo(i * STEP, mid + shape(rmsS[i]) * amp);
+      rmsBand.closePath();
+    }
     const tint = (br: number, a: number) => { const t = Math.max(0, Math.min(1, (br - 0.02) / 0.16)); const u = t < 0.5 ? t * 2 : (t - 0.5) * 2; const P = pal(), A = t < 0.5 ? P.low : P.mid, B = t < 0.5 ? P.mid : P.high; return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${a})`; };
     // Colour that follows the brightness of the sound is information, so it belongs to the Complicated look; Simplified keeps one hue.
     const hGrad = (a: number) => { const gr = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i < n; i += 8) gr.addColorStop(Math.min(1, (i * STEP) / w), tint(complex ? brS[i] : 0.03, a)); return gr; };
     const regions: { r: Region; color: string }[] = slots.map((sl, i) => ({ r: sl, color: slotColor(i) }));
-    g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
-    g.fillStyle = hGrad(complex && spectroCanvas ? 0.34 : 0.5); g.fill(outline);
-    g.shadowBlur = 0;
-    g.fillStyle = rgba(pal().inkRgb, 0.10); g.fill(core);
-    g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
+    // Complicated: peak = thin high-contrast outline, RMS = the filled band inside it.
+    const peakLine = (halo: number) => {
+      g.lineJoin = 'round';
+      if (halo) { g.lineWidth = 3; g.strokeStyle = rgba(rgbOf(pal().bg), halo); g.stroke(outline); }
+      g.lineWidth = 1; g.strokeStyle = rgba(pal().inkRgb, 0.92); g.stroke(outline);
+    };
+    if (showWave && showSpec) {
+      // Both: the spectrum keeps all the colour (as in RX and Sonic Visualiser); the waveform is only its peak outline, a thin
+      // white line with a dark halo so it reads on bright partials. No fill, RMS or colour here: those live in the Wave view.
+      peakLine(0.55);
+    } else if (showWave && complex) {
+      g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
+      g.fillStyle = hGrad(0.7); g.fill(rmsBand);
+      g.shadowBlur = 0;
+      g.fillStyle = hGrad(0.08); g.fill(outline);
+      peakLine(0);
+    } else if (showWave) {
+      g.shadowColor = rgba(pal().low, 0.55); g.shadowBlur = 14;
+      g.fillStyle = hGrad(showSpec ? 0.34 : 0.5); g.fill(outline);
+      g.shadowBlur = 0;
+      g.fillStyle = rgba(pal().inkRgb, 0.10); g.fill(core);
+      g.lineWidth = 1.2; g.strokeStyle = hGrad(0.95); g.stroke(outline);
+    }
     // Inside a selection the same shape glows brighter, so the chosen region reads as "lit".
-    const lit = [...regions.map((q) => q.r), ...(draft ? [draft] : [])];
+    const lit = showWave && !showSpec ? [...regions.map((q) => q.r), ...(draft ? [draft] : [])] : [];
     for (const r of lit) {
       const x0 = x(r.start), x1 = x(r.end); if (x1 < 0 || x0 > w) continue;
       g.save(); g.beginPath(); g.rect(x0, bodyY, x1 - x0, bodyH); g.clip(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = rgba(pal().inkRgb, 0.08); g.fill(core); g.restore();
+      if (complex) { g.fillStyle = hGrad(0.3); g.fill(rmsBand); g.fillStyle = rgba(pal().inkRgb, 0.05); g.fill(outline); }
+      else { g.fillStyle = hGrad(0.3); g.fill(outline); g.fillStyle = rgba(pal().inkRgb, 0.08); g.fill(core); }
+      g.restore();
     }
     g.restore();
     g.font = '600 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
     const label = (r: Region, color: string, text: string, fg: string) => {
-      const tw = g.measureText(text).width + 20, lx = Math.max(0, Math.min(w - tw, x(r.start)));
+      const tw = g.measureText(text).width + 20, lx = Math.max(inset, Math.min(w - tw, x(r.start)));
       if (r === draft) draftLabel.current = { x0: lx, x1: lx + tw };
       g.fillStyle = color; g.beginPath(); g.roundRect(lx, 3, tw, 22, 6); g.fill();
       // dark text on light label colours, white on dark ones (the draft is ink-coloured: black in the light mode)
@@ -216,6 +261,7 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
     if (playhead >= view.start && playhead <= view.end) { g.save(); g.shadowColor = rgba(pal().inkRgb, 0.9); g.shadowBlur = 8; g.fillStyle = pal().ink; g.fillRect(x(playhead) - 0.75, bodyY, 1.5, bodyH); g.restore(); }
   };
   useEffect(draw);
+  useEffect(() => { if (typeof document !== 'undefined') void document.fonts?.ready.then(draw); }, [showLayers]); // the switch's width moves the labels
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(canvas.current!); return () => ro.disconnect(); }, []);
 
   /* ---- gestures: drag to select, drag handles, wheel / pinch to zoom, shift-wheel / two fingers to pan ---- */
@@ -337,12 +383,19 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   };
 
   return (
+    <div class="wave-wrap">
+    {showLayers && (
+      <div class="seg wave-layers" role="group" aria-label="Chart shows" ref={layerBar}>
+        {LAYERS.map((l) => <button key={l} type="button" aria-pressed={layers === l} onClick={() => setLayers(l)}>{LAYER_LABEL[l]}</button>)}
+      </div>
+    )}
     <canvas
       ref={canvas} class="wave" tabIndex={0} role="application"
       aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it. Escape clears.`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={key}
     />
+    </div>
   );
 }
 

@@ -63,12 +63,14 @@ When the key is ambiguous (A minor / C major), the Explorer lets you choose the 
 ## Stack
 
 - **Vite 8 + TypeScript 7 + Preact 11.** Vanilla-sized UI, no router, no state library.
-- **MCore** (`@emptytown/mcore`; Tonic uses its `music` and `tuner` bridges, see MCore's README in moshly-modules): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`docs/provenance.md`).
+- **MCore** (`@emptytown/mcore`; Tonic uses its `music` and `tuner` bridges, see MCore's README in moshly-modules): FFT, windows, spectral peaks, chroma by harmonic explanation, tuning, key with harmonic function and conformal sets, chords, tempo, BS.1770 loudness. Plain TypeScript, no dependencies, built from published papers and standards (`modules/MCore/docs/research/provenance.md` in moshly-modules).
 - **Vitest 5** for tests. **Playwright + Chromium** for `scripts/e2e.mjs` (not a runtime dependency).
 
-### The reference oracle (development only, never shipped)
+### Dependencies: MCore only
 
-essentia.js 0.1.3 (AGPL-3.0) is a **dev dependency** used as a black-box reference to measure our engine against (`scripts/oracle/`, `tests/integration/engine-oracle.test.ts`, the eval scripts). It is not in the build: `scripts/size.mjs` fails if any WASM appears, the e2e asserts that no WASM is fetched and that the worker runs without `eval`. Plan: move the oracle tooling to a separate private repository.
+Tonic's only analysis dependency is MCore. Everything about the engine lives in MCore (emptytown/moshly-modules, `modules/MCore`):
+its tests, the research and calibration harness (`research/`), the synthetic corpora, the reference oracle and the research notes (`docs/research/`).
+Tonic keeps only app code and app tests. `scripts/size.mjs` fails if any WASM appears, and the e2e asserts that no WASM is fetched and that the worker runs without `eval`.
 
 ## Build, test, run
 
@@ -76,7 +78,7 @@ Node 22 and pnpm 10. MCore is installed from the package file in `vendor/` (see 
 
 ```bash
 pnpm install
-pnpm test          # 53 unit + integration tests (synthetic audio, no network)
+pnpm test          # app unit + integration tests (synthetic audio, no network)
 pnpm build         # type-check + production build into dist/, no warnings
 pnpm size          # bundle budget report
 pnpm preview       # serve dist/ locally on :4173
@@ -92,18 +94,16 @@ node scripts/e2e.mjs path/to/fixtures path/to/screenshots
 
 ### Accuracy evaluation
 
-`scripts/eval/` scores key detection against **your own labelled files** (CSV `file,key`, no audio in this repo). See `scripts/eval/README.md`.
+Accuracy is measured in MCore, not here: `modules/MCore/research/` (key, chords, tempo, calibration on your own labelled files and on
+synthetic corpora) and `modules/MCore/eval/` (the eval loop the apps feed). From `modules/MCore`:
 
 ```bash
-pnpm eval -- labels.csv --root /path/to/audio
+npm run research:eval -- labels.csv --root /path/to/audio
+npm run research:synth           # synthetic corpus, with a calibration table; --seed N for a corpus the model never saw
+npm run research:calibrate       # refit the confidence model and rewrite core/calibration.ts, then release MCore
 ```
 
-**There is no accuracy figure for real music yet.** The tests and `pnpm eval:synth` only prove the plumbing and compare algorithm versions on synthetic audio. Run the evaluation on a labelled set before quoting a number.
-
-```bash
-pnpm eval:synth                 # synthetic corpus, with a calibration table; --seed N for a corpus the model never saw
-pnpm eval:calibrate             # refit the confidence model (cross-validated) and rewrite core/calibration.ts in MCore's source (MCORE_SRC, default ../moshly-modules/modules/MCore), then release MCore
-```
+**There is no accuracy figure for real music yet.** Synthetic results only prove the plumbing and compare algorithm versions.
 
 ## Measured numbers
 
@@ -140,11 +140,11 @@ The app reports two separate, calibrated numbers, because they answer different 
 | **Same notes** (key or its relative) | "C major / A minor, 96 % sure" | For writing or sampling, the note set is usually what matters, and it is much more certain. |
 
 Confidence is the estimated probability of being right, from a logistic model on three observable features: the **margin** to the runner-up, the **strength** of the match and the **agreement** between ~5 s windows
-(MCore `core/calibration.ts`, fitted by `pnpm eval:calibrate`). It is forced to be monotonic (more margin, strength or agreement never lowers it), anchored at "no information", and **capped by the margin**
+(MCore `core/calibration.ts`, fitted by `npm run research:calibrate` in MCore). It is forced to be monotonic (more margin, strength or agreement never lowers it), anchored at "no information", and **capped by the margin**
 (a near tie is at most about 50 %, even if every window agrees: a constant tone agrees with itself everywhere).
 "Ambiguous" means the estimated chance of the exact key is under 60 %.
 
-Measured on the **synthetic corpus** (`pnpm eval:synth`: 24 keys, chord progressions with bass, melody, drums, three timbres, random tempo and detune; 96 clips of 20 s), old algorithm versus new:
+Measured on the **synthetic corpus** (MCore `npm run research:synth`: 24 keys, chord progressions with bass, melody, drums, three timbres, random tempo and detune; 96 clips of 20 s), old algorithm versus new:
 
 | | Before (Temperley only, no tuning, no bass, margin-based confidence) | After | After, **held-out corpus** (new seeds, nothing refitted) |
 |---|---|---|---|
@@ -159,10 +159,10 @@ Before, the confidence did not mean anything (the most "confident" bucket was wr
 Cross-validated Brier score of the exact-key model: 0.150 against 0.171 for always predicting the base rate.
 
 **Read this before quoting numbers.** The corpus is synthetic and much easier than real recordings, and the confidence model was fitted on it. On real music expect lower accuracy and less reliable absolute confidence; the
-ordering (higher = more likely right) should hold. The honest next step is to run `pnpm eval` on your own labelled files and recalibrate. Cases that remain hard by nature: modal or relative-key-identical progressions, modulations, atonal or
+ordering (higher = more likely right) should hold. The honest next step is to run MCore's `npm run research:eval` on your own labelled files and recalibrate. Cases that remain hard by nature: modal or relative-key-identical progressions, modulations, atonal or
 percussive material, and sections shorter than a few seconds.
 
-Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants on cached features in seconds; each choice above was picked there, not guessed).
+Experiments are in MCore `research/eval/lab.ts` (compares chroma and profile variants on cached features in seconds; each choice above was picked there, not guessed).
 
 ## MCore version
 
@@ -170,7 +170,7 @@ Experiments are in `scripts/eval/lab.ts` (compares chroma and profile variants o
 emptytown/moshly-modules (`modules/MCore`: `npm ci && npm test && npm run build && npm pack`). The file is committed so a build
 needs neither the private repository nor a registry token. To take a new MCore: read its `CHANGELOG.md`, pack that version,
 put the file in `vendor/` (remove the old one), point `package.json` at it, `pnpm install`, `pnpm test`. The app imports MCore only through bridges (`@emptytown/mcore/music`, `/tuner`), checked by
-`tests/unit/mcore-bridges.test.ts`; scripts and tests may use `@emptytown/mcore/core`.
+`tests/unit/mcore-bridges.test.ts`. Engine tests and research live in MCore.
 
 ## Deploy (Cloudflare Pages)
 
@@ -180,9 +180,9 @@ put the file in `vendor/` (remove the old one), point `package.json` at it, `pnp
 | Build output directory | `dist` |
 | Node version | 22 |
 | Environment variables | `NODE_VERSION` only (MCore comes from `vendor/`) |
-| Production branch | `general-tuning`, served at https://tonic.moshly.io |
+| Production branch | `main`, served at https://tonic.moshly.io |
 
-The Pages project `moshly-tonic` is connected to this repository: a push to `general-tuning` deploys to production (https://tonic.moshly.io), any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
+The Pages project `moshly-tonic` is connected to this repository: a push to `main` deploys to production (https://tonic.moshly.io), any other branch gets a preview URL. Cloudflare runs the build itself, so nothing is uploaded from a laptop. (`wrangler pages deploy` also works, but do not let `wrangler` auto-configure the project: it rewrites it to a Worker, and Tonic must stay static.)
 
 `public/_headers` is copied into `dist/` and applies the CSP and cache rules.
 
