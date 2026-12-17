@@ -1,6 +1,6 @@
 # Tonic in the Moshly hub
 
-Tonic is a **free, static, no-sign-in app**, like Fifth Sense and Time: it has no backend and no account. This page lists what is done in this repo and what the hub (`Moshly-Site`) still needs.
+Tonic is a **free, static app**, like Fifth Sense and Time: it has no backend. A Moshly login is needed to use it, like every Moshly app: without a signed-in user (`tonic.user`) the page goes to `https://moshly.io/app?app=tonic` (inside Browshly the frame signs in again). Localhost and `*.pages.dev` previews run without an account. This page lists what is done in this repo and what the hub (`Moshly-Site`) still needs.
 
 ## Done in Tonic
 
