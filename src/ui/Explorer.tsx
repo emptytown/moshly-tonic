@@ -11,8 +11,8 @@ export function parseKeyName(s: string): KeyId {
 }
 
 /** The Complicated look's composition tool: choose a mood, get notes, chords, progressions (with audition), the groove and its delays, and related keys. */
-export function Explorer({ r }: { r: AnalysisResult }) {
-  const keys = useMemo(() => r.key.set.keys.slice(0, 4).map((name) => ({ name, id: parseKeyName(name) })), [r]);
+export function Explorer({ r, picked }: { r: AnalysisResult; /** The key the user switched to in the key card: it comes first. */ picked?: string | null }) {
+  const keys = useMemo(() => (picked ? [picked, ...r.key.set.keys.filter((k) => k !== picked)] : r.key.set.keys).slice(0, 4).map((name) => ({ name, id: parseKeyName(name) })), [r, picked]);
   const [keyIdx, setKeyIdx] = useState(0);
   const key = keys[Math.min(keyIdx, keys.length - 1)];
   const [moodId, setMoodId] = useState<MoodId>(key.id.mode === 'minor' ? 'melancholic' : 'uplifting');
@@ -20,6 +20,7 @@ export function Explorer({ r }: { r: AnalysisResult }) {
   const [bpm, setBpm] = useState<number>(detected ?? 100);
   const [playing, setPlaying] = useState<{ prog: number; chord: number } | null>(null);
   useEffect(() => { setKeyIdx(0); setBpm(detected ?? 100); stopAudition(); setPlaying(null); }, [r]);
+  useEffect(() => { setKeyIdx(0); stopAudition(); setPlaying(null); }, [picked]);
   useEffect(() => () => stopAudition(), []);
 
   const ex = useMemo(() => explore(key.id, moodId, detected), [key, moodId, detected]);

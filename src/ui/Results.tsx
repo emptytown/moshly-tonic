@@ -1,5 +1,7 @@
 import type { AnalysisResult } from '@emptytown/mcore/music';
-import { NOTE_NAMES, SCALES, scaleById, scalePitchClasses } from '@emptytown/mcore/music';
+import { NOTE_NAMES, SCALES, camelotCode, scaleById, scalePitchClasses } from '@emptytown/mcore/music';
+import { useEffect, useState } from 'preact/hooks';
+import { parseKeyName } from './Explorer';
 import { parseChord } from '@emptytown/mcore/music';
 import { fmtTime } from '../state/slots';
 
@@ -45,12 +47,31 @@ function Locked({ simple, onLocked, title, children }: { simple: boolean; onLock
   );
 }
 
-export function Results({ label, r, simple = false, onLocked, tabs }: { label: string; r: AnalysisResult; simple?: boolean; onLocked?: () => void; tabs?: preact.ComponentChildren }) {
-  const top = r.key.candidates[0];
+/** The key the report shows: the one the user picked among the suggestions, else the detected one. */
+export function shownKey(r: AnalysisResult, picked?: string | null) {
+  const detected = r.key.candidates[0];
+  if (!picked || picked === detected.key) return { ...detected, picked: false };
+  const c = r.key.candidates.find((x) => x.key === picked);
+  return { ...(c ?? { key: picked, ...parseKeyName(picked) }), picked: true };
+}
+
+export function Results({ label, r, simple = false, onLocked, tabs, picked, onPick }: {
+  label: string; r: AnalysisResult; simple?: boolean; onLocked?: () => void; tabs?: preact.ComponentChildren;
+  /** The key the user switched to (one of the suggestions), or null for the detected key. */
+  picked?: string | null;
+  /** Switch the key, after the user confirms; null goes back to the detected key. Without it the suggestions are not buttons. */
+  onPick?: (key: string | null) => void;
+}) {
+  const detected = r.key.candidates[0];
+  const top = shownKey(r, picked);
   const ambiguous = r.key.verdict === 'ambiguous';
   const base = r.file.name.replace(/\.[^.]+$/, '');
-  const others = r.key.set.keys.filter((k) => k !== top.key).slice(0, 3);
-  const scale = r.scales.compatible[0];
+  /** Suggestion waiting for the user's confirmation. */
+  const [asking, setAsking] = useState<string | null>(null);
+  useEffect(() => setAsking(null), [r, picked]);
+  const others = (top.picked ? [detected.key, ...r.key.set.keys] : r.key.set.keys).filter((k, i, a) => k !== top.key && a.indexOf(k) === i).slice(0, 3);
+  const relation = (k: string) => k === detected.key && top.picked ? ' · detected' : r.key.candidates.find((c) => c.key === k)?.relationToTop === 'relative' ? ' · relative' : '';
+  const scale = top.picked ? undefined : r.scales.compatible[0];
   const scaleDef = scale ? SCALES.find((s) => s.id === scale.id)! : scaleById(top.mode === 'major' ? 'major' : 'natural-minor');
   const inScale = new Set(scalePitchClasses(top.tonic, scaleDef));
   const maxC = Math.max(...r.chroma, 1e-9);
@@ -72,10 +93,21 @@ export function Results({ label, r, simple = false, onLocked, tabs }: { label: s
       <div class="keyhero">
         <small>KEY</small>
         <div class="big">{top.key}</div>
-        <span class={`sure ${ambiguous ? 'amb' : 'clear'}`} title="Estimated chance that this key is exactly right, calibrated on test audio."><i />{ambiguous ? 'Ambiguous' : 'Clear'} · {pct(r.key.confidence)} sure</span>
-        {others.length > 0 && <div class="also"><span class="muted">Could also be</span>{others.map((k) => <span class="chip" key={k}>{k}{r.key.candidates.find((c) => c.key === k)?.relationToTop === 'relative' ? ' · relative' : ''}</span>)}</div>}
-        {r.key.function && <p class="muted">The chords point to {top.key}; the notes alone would say {r.key.function.notesPrefer}.</p>}
-        <span class="muted">{scale ? scale.name : `${NOTE_NAMES[top.tonic]} ${scaleDef.name}`} · Camelot {r.paths.camelot}</span>
+        {top.picked
+          ? <span class="sure picked" title="You switched the key. Tonic detected another one."><i />Your pick · detected {detected.key}, {pct(r.key.confidence)} sure</span>
+          : <span class={`sure ${ambiguous ? 'amb' : 'clear'}`} title="Estimated chance that this key is exactly right, calibrated on test audio."><i />{ambiguous ? 'Ambiguous' : 'Clear'} · {pct(r.key.confidence)} sure</span>}
+        {others.length > 0 && <div class="also"><span class="muted">{top.picked ? 'Other options' : 'Could also be'}</span>{others.map((k) => onPick
+          ? <button type="button" class={`chip btn-chip key-alt${asking === k ? ' on' : ''}`} key={k} aria-pressed={asking === k} aria-label={`Switch the key to ${k}`} onClick={() => setAsking(asking === k ? null : k)}>{k}{relation(k)}</button>
+          : <span class="chip" key={k}>{k}{relation(k)}</span>)}</div>}
+        {asking && onPick && <div class="key-confirm" role="alertdialog" aria-label={`Switch the key to ${asking}?`}>
+          <p>Switch the key to <b>{asking}</b>? The notes, chords and Explorer will follow it. {asking === detected.key ? 'This is the key Tonic detected.' : `Tonic still detected ${detected.key}; you can switch back any time.`}</p>
+          <div class="row gap">
+            <button type="button" class="btn primary sm" onClick={() => { onPick(asking === detected.key ? null : asking); setAsking(null); }}>Switch to {asking}</button>
+            <button type="button" class="btn sm" onClick={() => setAsking(null)}>Cancel</button>
+          </div>
+        </div>}
+        {r.key.function && !top.picked && <p class="muted">The chords point to {top.key}; the notes alone would say {r.key.function.notesPrefer}.</p>}
+        <span class="muted">{scale ? scale.name : `${NOTE_NAMES[top.tonic]} ${scaleDef.name}`} · Camelot {top.picked ? camelotCode(top) : r.paths.camelot}</span>
       </div>
 
       <div class="tiles">
