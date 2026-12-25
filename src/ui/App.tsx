@@ -42,6 +42,9 @@ export function App() {
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState<{ label: string; stage: Stage; fraction: number } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  /** Keys the user switched to, per result (a new analysis starts from the detected key). */
+  const [keyPicks, setKeyPicks] = useState(() => new Map<AnalysisResult, string>());
+  const pickKey = (r: AnalysisResult, k: string | null) => setKeyPicks((m) => { const n = new Map(m); if (k) n.set(r, k); else n.delete(r); return n; });
   const [tab, setTab] = useState(0);
   const [plan] = useState<Plan>(() => getPlan());
   const [look, setLook] = useState<Look>(() => loadLook(plan));
@@ -405,8 +408,9 @@ export function App() {
           <>
             {reportNotice && <p class="notice" role="status">{reportNotice}</p>}
             <Results label={entries[tab].label} r={entries[tab].result} simple={look !== 'complex'} onLocked={() => chooseLook('complex')}
+              picked={keyPicks.get(entries[tab].result)} onPick={(k) => pickKey(entries[tab].result, k)}
               tabs={entries.length > 1 ? <div class="res-tabs" role="tablist" aria-label="Results">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}</div> : null} />
-            {look === 'complex' && <Explorer r={entries[tab].result} />}
+            {look === 'complex' && <Explorer r={entries[tab].result} picked={keyPicks.get(entries[tab].result)} />}
             <button class={`btn primary more-look${look !== 'complex' && !canUseComplicated(plan) ? ' locked' : ''}`} aria-disabled={look !== 'complex' && !canUseComplicated(plan) || undefined}
               onClick={() => chooseLook(look === 'complex' ? 'simple' : 'complex')}>{look === 'complex' ? '▸ More Simplified' : '▸ More Complication'}</button>
           </>
