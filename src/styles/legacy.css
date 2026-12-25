@@ -11,7 +11,7 @@
   --nb-font-weight-label: 600; --nb-font-weight-display: 700; --nb-font-weight-strong: 600;
 }
 /* the purple look draws soft, not hard-edged: no ink outlines or offset shadows on the floating controls */
-:root:not(.skin-brutal) :is(.sheet-close, .carry-ghost, .report-chip.on, .history-row small.kept, .radialDialItem, .radialDialFab) { border-color: transparent; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+:root:not(.skin-brutal) :is(.sheet-close, .carry-ghost, .history-row small.kept, .radialDialItem, .radialDialFab) { border-color: transparent; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
 :root:not(.skin-brutal) .sheet-close { color: #fff; }
 :root:not(.skin-brutal) .carry-ghost { background: #6B5CFF; color: #fff; }
 :root:not(.skin-brutal) .slot.drop, :root:not(.skin-brutal) .tile-btn.save.drop { outline-color: #7C6DFF; }
