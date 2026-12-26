@@ -50,7 +50,10 @@ export async function listScans(db: HistoryDb): Promise<Scan[]> {
 
 /** Saves (or updates) a scan; the audio blob is stored once, when given. Then keeps only KEEP_SCANS scans and KEEP_AUDIO audios. */
 export async function saveScan(db: HistoryDb, scan: Scan, audio?: Blob | null): Promise<void> {
-  if (audio) { await db.audio.put(scan.id, audio); scan = { ...scan, audioType: audio.type }; }
+  if (audio) {
+    try { await db.audio.put(scan.id, audio); scan = { ...scan, audioType: audio.type }; }
+    catch { /* no room for the audio (storage quota): the results are still worth keeping */ }
+  }
   await db.scans.put(scan.id, scan);
   await pruneScans(db);
 }

@@ -16,6 +16,14 @@ describe('scan history on the device', () => {
     expect(older!.scan.fileName).toBe(all[KEEP_AUDIO].fileName);
     expect(await loadScan(db, 's0')).toBeNull();
   });
+  it('keeps the results when the audio does not fit', async () => {
+    const db = memoryDb();
+    db.audio.put = async () => { throw new DOMException('full', 'QuotaExceededError'); };
+    await saveScan(db, scan(1), new Blob(['x'], { type: 'audio/mpeg' }));
+    const r = await loadScan(db, 's1');
+    expect(r!.scan.fileName).toBe('f1.wav');
+    expect(r!.audio).toBeNull();
+  });
   it('updates a scan in place and keeps its audio when saved again without it', async () => {
     const db = memoryDb();
     await saveScan(db, scan(1), new Blob(['x'], { type: 'audio/mpeg' }));
