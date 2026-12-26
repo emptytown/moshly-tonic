@@ -147,6 +147,7 @@ export function App() {
     try {
       const d = await decode();
       if (mine !== ingestId.current) return; // a newer file was chosen while this one decoded
+      stop(); // Play may have been pressed on the old file while this one decoded
       epoch.current++; cancelAnalysis(); setBusy(null);
       setDec(d); setSpectro(null); setSlots(from ? from.slots : loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
       setEntries(from ? from.entries : []); setTab(from ? Math.max(0, from.entries.length - 1) : 0); setPlayhead(0); setView({ start: 0, end: d.duration });

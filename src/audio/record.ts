@@ -69,6 +69,8 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
     rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined);
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     limit = setTimeout(onLimit, MAX_RECORD_SECONDS * 1000);
+    // Unplugged, or the permission taken back: what was played so far is the take (our own stop() does not fire this).
+    stream.getTracks().forEach((t) => { t.onended = onLimit; });
     rec.start(1000);
   } catch (e) { release(); throw e; } // never leave the microphone open when setup fails half way
   const recorder = rec;
