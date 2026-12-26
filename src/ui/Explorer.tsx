@@ -18,6 +18,10 @@ export function Explorer({ r }: { r: AnalysisResult }) {
   const [moodId, setMoodId] = useState<MoodId>(key.id.mode === 'minor' ? 'melancholic' : 'uplifting');
   const detected = r.tempo.bpm ? Math.round(r.tempo.bpm) : null;
   const [bpm, setBpm] = useState<number>(detected ?? 100);
+  /** The BPM field while it is being typed in: "1" on the way to "120" must not be clamped to 30. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const typeBpm = (v: string) => { setTyped(v); const n = Number(v); if (n >= 30 && n <= 240) setBpm(n); };
+  const endTyping = () => { if (typed !== null) { setBpm(Math.max(30, Math.min(240, Number(typed) || 100))); setTyped(null); } };
   const [playing, setPlaying] = useState<{ prog: number; chord: number } | null>(null);
   useEffect(() => { setKeyIdx(0); setBpm(detected ?? 100); stopAudition(); setPlaying(null); }, [r]);
   useEffect(() => () => stopAudition(), []);
@@ -53,8 +57,8 @@ export function Explorer({ r }: { r: AnalysisResult }) {
         <div><h3>EXPLORER</h3><p class="muted">Pick a mood and get notes, chords, progressions and tempo ideas for your key. Conventions, not rules.</p></div>
         <div class="row gap center wrap">
           {keys.length > 1 && <div class="seg" role="group" aria-label="Home key">{keys.map((k, i) => <button key={k.name} aria-pressed={i === keyIdx} onClick={() => { stopAudition(); setKeyIdx(i); }}>{k.name}</button>)}</div>}
-          <label class="bpm">BPM <input type="number" min={30} max={240} value={bpm} onInput={(e) => setBpm(Math.max(30, Math.min(240, Number(e.currentTarget.value) || 100)))} /></label>
-          {detected && <><button class="chip btn-chip" onClick={() => setBpm(Math.max(30, Math.round(bpm / 2)))}>½×</button><button class="chip btn-chip" onClick={() => setBpm(Math.min(240, bpm * 2))}>2×</button></>}
+          <label class="bpm">BPM <input type="number" min={30} max={240} value={typed ?? bpm} onInput={(e) => typeBpm(e.currentTarget.value)} onBlur={endTyping} /></label>
+          {detected && <><button class="chip btn-chip" onClick={() => { setTyped(null); setBpm(Math.max(30, Math.round(bpm / 2))); }}>½×</button><button class="chip btn-chip" onClick={() => { setTyped(null); setBpm(Math.min(240, bpm * 2)); }}>2×</button></>}
         </div>
       </div>
 

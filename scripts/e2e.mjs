@@ -159,6 +159,11 @@ await solo.waitForSelector('section.explorer', { timeout: 120000 }).then(() => o
 if ((await solo.locator('.piano .pc').count()) === 12) ok('Explorer shows the 12 notes'); else fail('piano malformed');
 await solo.getByRole('button', { name: 'Dark', exact: true }).click();
 if (/phrygian|natural minor|harmonic/i.test(await solo.locator('section.explorer').innerText())) ok('Explorer proposes a scale for the Dark mood'); else fail('no scale text');
+{ // the BPM field takes a typed number (it used to clamp on every key: 120 became 240)
+  await solo.waitForFunction(() => document.querySelectorAll('.res-tabs button').length === 4 && !document.querySelector('.progress'), null, { timeout: 60000 }); // each new result resets the field
+  const f = solo.locator('.bpm input'); await f.fill(''); await f.pressSequentially('95'); await f.press('Tab');
+  if (await f.inputValue() === '95') ok('Explorer BPM can be typed'); else fail('typed BPM 95 became ' + await f.inputValue());
+}
 await solo.getByRole('button', { name: /^Play / }).first().click();
 await solo.getByRole('button', { name: /^Stop / }).first().waitFor({ timeout: 12000 }).then(() => ok('Explorer audition starts'), () => fail('audition did not start'));
 await solo.getByRole('button', { name: /^Stop / }).first().click({ timeout: 3000 }).catch(() => {}); // the audition may already have ended by itself
