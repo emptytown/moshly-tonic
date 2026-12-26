@@ -39,6 +39,15 @@ describe('startRecording', () => {
     expect(stopped).toEqual(expect.arrayContaining(['track', 'ctx']));
   });
 
+  it('ends the take when the microphone is unplugged', async () => {
+    const { startRecording } = await import('../../src/audio/record');
+    const onLimit = vi.fn();
+    const r = await startRecording(onLimit);
+    const [track] = (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks();
+    track.onended?.(new Event('ended')); expect(onLimit).toHaveBeenCalledTimes(1);
+    r.cancel();
+  });
+
   it('cancel releases the microphone and the limit timer', async () => {
     const { startRecording } = await import('../../src/audio/record');
     const onLimit = vi.fn();
