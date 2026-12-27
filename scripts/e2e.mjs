@@ -190,7 +190,7 @@ if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullP
   await solo.setInputFiles('input[type=file]', path.join(fixtures, 'sine-440.wav')); await solo.waitForFunction(() => /sine-440/.test(document.querySelector('.fname')?.textContent ?? ''));
   await solo.getByRole('button', { name: 'Recover a scan' }).click();
   const hist = solo.getByRole('dialog', { name: 'Earlier scans' });
-  await hist.getByRole('button', { name: /c-major-chord/ }).click();
+  await hist.getByRole('button', { name: /^c-major-chord/ }).click();
   const back = await solo.waitForFunction(() => /c-major-chord/.test(document.querySelector('.fname')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
   const keyBack = await solo.locator('.results .keyhero .big').innerText({ timeout: 5000 }).catch(() => '');
   if (back && keyBack) ok(`Recover a scan brings back the file, its slots and results (${keyBack})`); else fail('recover with audio: ' + JSON.stringify({ back, keyBack }));
@@ -199,7 +199,7 @@ if (shots) await solo.screenshot({ path: path.join(shots, 'explorer.png'), fullP
   await solo.setInputFiles('input[type=file]', path.join(fixtures, 'sine-440.wav')); await solo.waitForFunction(() => /sine-440/.test(document.querySelector('.fname')?.textContent ?? ''));
   await sleep(500);
   await solo.getByRole('button', { name: 'Recover a scan' }).click();
-  await solo.getByRole('dialog', { name: 'Earlier scans' }).getByRole('button', { name: /c-major-chord/ }).first().click();
+  await solo.getByRole('dialog', { name: 'Earlier scans' }).getByRole('button', { name: /^c-major-chord/ }).first().click();
   const note = await solo.locator('.notice').innerText({ timeout: 5000 }).catch(() => '');
   const k2 = await solo.locator('.results .keyhero .big').innerText({ timeout: 3000 }).catch(() => '');
   if (/browser removed the audio/.test(note) && k2) ok(`Recover without the audio: results (${k2}) and the browser note`); else fail('recover without audio: ' + JSON.stringify({ note, k2 }));

@@ -13,6 +13,7 @@ import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, t
 import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
+import { shareAudio } from '../audio/share';
 import { HistorySheet } from './HistorySheet';
 import { InputScreen } from './InputScreen';
 import { PaidPopup, type PaidFeature } from './PaidPopup';
@@ -62,7 +63,7 @@ export function App() {
   /** Scan history on this device (IndexedDB), and what is in it. */
   const [db, setDb] = useState<HistoryDb | null>(null);
   const [scans, setScans] = useState<Scan[]>([]);
-  const [audioKept, setAudioKept] = useState<Set<string>>(new Set());
+  const [audioKept, setAudioKept] = useState<Map<string, Blob>>(new Map());
   /** The loaded audio as it came (file or recording), the scan it belongs to, and whether that audio is already stored. */
   const srcBlob = useRef<Blob | null>(null);
   const scanId = useRef<string | null>(null);
@@ -86,7 +87,8 @@ export function App() {
     if (!d) return;
     try {
       const all = await listScans(d); setScans(all);
-      const kept = new Set<string>(); for (const x of all) if ((await loadScan(d, x.id))?.audio) kept.add(x.id);
+      const kept = new Map<string, Blob>(); // the audio itself, so Share can answer the tap at once
+      for (const x of all) { const a = (await loadScan(d, x.id))?.audio; if (a) kept.set(x.id, a); }
       setAudioKept(kept);
     } catch { /* storage unavailable: RECOVER stays hidden */ }
   };
@@ -266,6 +268,7 @@ export function App() {
     setSlots(got.scan.slots); setEntries(got.scan.entries); setTab(Math.max(0, got.scan.entries.length - 1));
     setReportNotice('Your browser removed the audio of this scan to free space. The results are here; load the file again to listen and select.');
   };
+  const share = (audio: Blob, name: string) => void shareAudio(audio, name).catch(() => { setHistoryOpen(false); setError('The recording could not be shared.'); });
   const others = scans.filter((x) => x.id !== scanId.current);
 
 
@@ -317,6 +320,7 @@ export function App() {
               <button class="btn block" onClick={() => input.current?.click()} disabled={decoding}>{decoding ? 'Decoding…' : 'Choose an audio file'}</button>
               <p class="muted formats">WAV · MP3 · FLAC · OGG · up to 25 MB · {MAX_ANALYSIS_SECONDS} s per analysis · or drop a file anywhere</p>
               {look === 'complex' && others.length > 0 && <button class="btn block" onClick={() => setHistoryOpen(true)}>Recover a scan</button>}
+              {look !== 'complex' && others.some((x) => audioKept.has(x.id)) && <button class="btn block" onClick={() => setHistoryOpen(true)}>Share a recording</button>}
             </>}
           </section>
         )}
@@ -329,6 +333,7 @@ export function App() {
                 <div class="file"><b class="fname" title={dec.name}>{dec.name}</b><span class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'}</span></div>
                 <div class="row gap center">
                   <RoundButton icon={Icons.newFile} label="New File" ariaLabel="New file" onClick={() => input.current?.click()} />
+                  <RoundButton icon={Icons.share} label="Share" ariaLabel="Share this recording" onClick={() => { if (srcBlob.current) share(srcBlob.current, dec.name); }} />
                   <Recorder round onRecorded={loadRecording} onError={setError} onStart={() => { stop(); setError(null); }} disabled={decoding} />
                 </div>
               </div>
@@ -415,7 +420,7 @@ export function App() {
       </main>
       <footer>Tonic · MCore, on your device · A Moshly app</footer>
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
-      {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={(x) => void recover(x)} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={look === 'complex' ? (x) => void recover(x) : undefined} onShare={share} onClose={() => setHistoryOpen(false)} />}
       {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} signInUrl={shell.inShell ? undefined : 'https://moshly.io/app?app=tonic'} onClose={() => setPaid(null)} />}
       {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
     </div>

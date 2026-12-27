@@ -20,6 +20,7 @@ export const Icons = {
   newFile: I(<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M12 12v6M9 15h6" /></>),
   update: I(<><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></>),
   trash: I(<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></>),
+  share: I(<><path d="M12 15V3M8 7l4-4 4 4" /><path d="M6 11H5v10h14V11h-1" /></>),
   minus: I(<path d="M5 12h14" />),
   plus: I(<path d="M12 5v14M5 12h14" />),
   fit: I(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />),
