@@ -1,4 +1,4 @@
-/** The way back out of a full-screen sheet: where the radial dial's button sits (bottom right), an × on the palette's red. */
+/** The way back out of a full-screen sheet: bottom right, by the thumb, an × on the palette's red. */
 export function SheetClose({ onClose, label }: { onClose(): void; label: string }) {
   return (
     <button class="sheet-close" onClick={onClose} aria-label={label}>
