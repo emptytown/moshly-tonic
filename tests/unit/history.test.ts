@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEEP_AUDIO, KEEP_SCANS, listScans, loadScan, memoryDb, saveScan, type Scan } from '../../src/state/history';
+import { audioStore, KEEP_AUDIO, KEEP_SCANS, listScans, loadScan, memoryDb, saveScan, type Scan } from '../../src/state/history';
 
 const scan = (i: number): Scan => ({ id: `s${i}`, at: 1000 + i, fileName: `f${i}.wav`, duration: 60, fingerprint: `fp${i}`, slots: [], entries: [] });
 
@@ -19,7 +19,7 @@ describe('scan history on the device', () => {
   it('keeps the results when the audio does not fit', async () => {
     const db = memoryDb();
     db.audio.put = async () => { throw new DOMException('full', 'QuotaExceededError'); };
-    await saveScan(db, scan(1), new Blob(['x'], { type: 'audio/mpeg' }));
+    expect(await saveScan(db, scan(1), new Blob(['x'], { type: 'audio/mpeg' }))).toBe(false); // the app then says so
     const r = await loadScan(db, 's1');
     expect(r!.scan.fileName).toBe('f1.wav');
     expect(r!.audio).toBeNull();
@@ -31,5 +31,17 @@ describe('scan history on the device', () => {
     const r = await loadScan(db, 's1');
     expect(r!.scan.slots).toHaveLength(1);
     expect(r!.audio).not.toBeNull();
+  });
+  it('stores bytes where the browser refuses a Blob, and gives a Blob back', async () => {
+    const raw = new Map<string, unknown>();
+    const store = audioStore({
+      get: async (k) => raw.get(k) as Blob | undefined, delete: async (k) => void raw.delete(k), all: async () => [...raw.values()] as Blob[],
+      put: async (k, v) => { if (v instanceof Blob) throw new DOMException('no blobs', 'UnknownError'); raw.set(k, v); },
+    });
+    await store.put('a', new Blob(['sound'], { type: 'audio/mp4' }));
+    const back = await store.get('a');
+    expect(back!.type).toBe('audio/mp4');
+    expect(await back!.text()).toBe('sound');
+    expect(await store.get('b')).toBeUndefined();
   });
 });

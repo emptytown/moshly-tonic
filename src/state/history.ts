@@ -22,6 +22,24 @@ export function memoryDb(): HistoryDb {
   return { scans: mk<Scan>(), audio: mk<Blob>() };
 }
 
+/** Audio as bytes: what is stored when a browser refuses to put a Blob in IndexedDB (Safari does in some contexts). */
+interface AudioBytes { type: string; bytes: ArrayBuffer }
+export function audioStore(raw: Store<Blob | AudioBytes>): Store<Blob> {
+  const blob = (v: Blob | AudioBytes) => (v instanceof Blob ? v : new Blob([v.bytes], { type: v.type }));
+  return {
+    get: async (id) => { const v = await raw.get(id); return v && blob(v); },
+    put: async (id, v) => {
+      try { await raw.put(id, v); }
+      catch { await raw.put(id, { type: v.type, bytes: await v.arrayBuffer() }); }
+    },
+    delete: (id) => raw.delete(id),
+    all: async () => (await raw.all()).map(blob),
+  };
+}
+
+/** Safari can leave an open request unanswered: give up after this long instead of waiting forever. */
+const OPEN_WAIT_MS = 5000;
+
 /** The browser's IndexedDB as a HistoryDb, or null where storage is blocked (private mode, disabled site data). */
 export async function openIndexedDb(name = 'tonic'): Promise<HistoryDb | null> {
   try {
@@ -29,6 +47,7 @@ export async function openIndexedDb(name = 'tonic'): Promise<HistoryDb | null> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(name, 1);
       req.onupgradeneeded = () => { const d = req.result; if (!d.objectStoreNames.contains('scans')) d.createObjectStore('scans'); if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio'); };
+      setTimeout(() => reject(new Error('IndexedDB did not answer')), OPEN_WAIT_MS);
       req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
     });
     const p = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
@@ -39,7 +58,7 @@ export async function openIndexedDb(name = 'tonic'): Promise<HistoryDb | null> {
       all: () => p(db.transaction(s).objectStore(s).getAll()) as Promise<T[]>,
     });
     void navigator.storage?.persist?.().catch(() => false);
-    return { scans: store<Scan>('scans'), audio: store<Blob>('audio') };
+    return { scans: store<Scan>('scans'), audio: audioStore(store<Blob | AudioBytes>('audio')) };
   } catch { return null; }
 }
 
@@ -48,14 +67,16 @@ export async function listScans(db: HistoryDb): Promise<Scan[]> {
   return (await db.scans.all()).sort((a, b) => b.at - a.at);
 }
 
-/** Saves (or updates) a scan; the audio blob is stored once, when given. Then keeps only KEEP_SCANS scans and KEEP_AUDIO audios. */
-export async function saveScan(db: HistoryDb, scan: Scan, audio?: Blob | null): Promise<void> {
+/** Saves (or updates) a scan; the audio blob is stored once, when given. Then keeps only KEEP_SCANS scans and KEEP_AUDIO audios. False when the audio given could not be stored. */
+export async function saveScan(db: HistoryDb, scan: Scan, audio?: Blob | null): Promise<boolean> {
+  let stored = true;
   if (audio) {
     try { await db.audio.put(scan.id, audio); scan = { ...scan, audioType: audio.type }; }
-    catch { /* no room for the audio (storage quota): the results are still worth keeping */ }
+    catch { stored = false; /* no room for the audio (storage quota): the results are still worth keeping */ }
   }
   await db.scans.put(scan.id, scan);
   await pruneScans(db);
+  return stored;
 }
 
 export async function pruneScans(db: HistoryDb): Promise<void> {

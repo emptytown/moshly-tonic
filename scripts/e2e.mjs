@@ -43,6 +43,13 @@ if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is
   await p2.close();
   if (/skin-brutal/.test(neo.cls) && neo.bg === 'rgb(24, 24, 24)' && neoLight === 'rgb(255, 243, 221)') ok('Neo Brut still available with ?skin=neo (dark and light)'); else fail('neo skin: ' + JSON.stringify({ neo, neoLight }));
 }
+{ // Recover is offered on the opening screen even with nothing stored, and says why the list is empty
+  await page.getByRole('button', { name: 'Recover a scan' }).click();
+  const empty = page.getByRole('dialog', { name: 'Earlier scans' });
+  const said = await empty.getByText('No scans are stored here yet').waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press('Escape');
+  if (said) ok('opening screen: Recover a scan is always there and explains an empty list'); else fail('no explanation for an empty scan list');
+}
 const initial = requests.map((r) => r.url);
 console.log('initial load requests:', initial.join(', '));
 if (initial.some((u) => /wasm|worker/.test(u))) fail('the engine was loaded before a file was dropped'); else ok('the engine worker is lazy (not requested on first load)');
