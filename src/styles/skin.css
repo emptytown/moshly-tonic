@@ -124,6 +124,7 @@
 /* ── History rows ── */
 .history-item { display: grid; gap: 8px; }
 .history-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.history-empty { display: grid; gap: 8px; line-height: 1.45; }
 button.history-row { cursor: pointer; }
 .history-row { display: grid; gap: 3px; text-align: left; padding: 14px 16px; font: inherit; color: var(--nb-ink, inherit);
   background: var(--nb-card, var(--color-bg-surface)); border: var(--nb-border-width, 1px) solid var(--nb-line, var(--color-border-subtle)); border-radius: var(--nb-radius-control, 12px); }

@@ -14,7 +14,7 @@ import { createMoshlyShell } from '../lib/moshlyShell';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
 import { shareAudio } from '../audio/share';
-import { HistorySheet } from './HistorySheet';
+import { HistorySheet, type HistoryStore } from './HistorySheet';
 import { InputScreen } from './InputScreen';
 import { PaidPopup, type PaidFeature } from './PaidPopup';
 import { listScans, loadScan, openIndexedDb, saveScan, type HistoryDb, type Scan } from '../state/history';
@@ -62,12 +62,16 @@ export function App() {
   const [reportNotice, setReportNotice] = useState<string | null>(null);
   /** Scan history on this device (IndexedDB), and what is in it. */
   const [db, setDb] = useState<HistoryDb | null>(null);
+  const [store, setStore] = useState<HistoryStore>('loading');
   const [scans, setScans] = useState<Scan[]>([]);
   const [audioKept, setAudioKept] = useState<Map<string, Blob>>(new Map());
   /** The loaded audio as it came (file or recording), the scan it belongs to, and whether that audio is already stored. */
   const srcBlob = useRef<Blob | null>(null);
   const scanId = useRef<string | null>(null);
   const audioStored = useRef(false);
+  /** The open file was recorded here: there is no other copy, so it is kept before it is analysed. */
+  const isTake = useRef(false);
+  const [notKept, setNotKept] = useState(false);
   /** Chroma of the whole file, computed once after loading: every selection's viability is read from it. */
   const [feats, setFeats] = useState<ChromaFeatures | null>(null);
   const [draftViability, setDraftViability] = useState<number | null>(null);
@@ -89,20 +93,24 @@ export function App() {
       const all = await listScans(d); setScans(all);
       const kept = new Map<string, Blob>(); // the audio itself, so Share can answer the tap at once
       for (const x of all) { const a = (await loadScan(d, x.id))?.audio; if (a) kept.set(x.id, a); }
-      setAudioKept(kept);
-    } catch { /* storage unavailable: RECOVER stays hidden */ }
+      setAudioKept(kept); setStore('ready');
+    } catch { setStore('blocked'); }
   };
-  useEffect(() => { void openIndexedDb().then((d) => { setDb(d); void refreshScans(d); }); }, []);
-  // Every result and slot change of the open file is saved to its scan (the audio once), a moment after it settles.
+  useEffect(() => { void openIndexedDb().then((d) => { setDb(d); if (d) void refreshScans(d); else setStore('blocked'); }); }, []);
+  // Every result and slot change of the open file is saved to its scan (the audio once), a moment after it settles. A recording is
+  // saved at once; a file you chose, when it has a result.
   useEffect(() => {
-    if (!db || !dec || !scanId.current || !entries.length) return;
+    if (!dec || !scanId.current || !(entries.length || isTake.current)) return;
+    if (!db) { if (store === 'blocked') setNotKept(true); return; }
     const t = setTimeout(() => {
       const scan: Scan = { id: scanId.current!, at: Date.now(), fileName: dec.name, duration: dec.duration, fingerprint: storeKey, slots, entries };
       const audio = audioStored.current ? null : srcBlob.current;
-      void saveScan(db, scan, audio).then(() => { audioStored.current = true; return refreshScans(); }).catch(() => {});
+      const still = () => scanId.current === scan.id; // another file may have been opened while this one was being written
+      void saveScan(db, scan, audio).then((stored) => { if (still()) { audioStored.current = true; if (!stored) setNotKept(true); } return refreshScans(); })
+        .catch(() => { if (still()) setNotKept(true); });
     }, 400);
     return () => clearTimeout(t);
-  }, [db, dec, entries, slots]);
+  }, [db, store, dec, entries, slots]);
   useEffect(() => {
     setFeats(null);
     if (!dec) return;
@@ -140,10 +148,10 @@ export function App() {
   /** A take recorded in the app goes the same way as a dropped file. */
   async function loadRecording(blob: Blob, name: string) {
     setError(null);
-    await ingest(async () => decodeBuffer(await blob.arrayBuffer(), name, blob.size), blob);
+    await ingest(async () => decodeBuffer(await blob.arrayBuffer(), name, blob.size), blob, undefined, true);
   }
   /** Decode, then show. `from` restores a recovered scan (its id, slots and results) instead of starting a new one. */
-  async function ingest(decode: () => Promise<Decoded>, blob: Blob, from?: Scan) {
+  async function ingest(decode: () => Promise<Decoded>, blob: Blob, from?: Scan, take = false) {
     stop(); setDecoding(true);
     const mine = ++ingestId.current;
     try {
@@ -154,7 +162,7 @@ export function App() {
       setDec(d); setSpectro(null); setSlots(from ? from.slots : loadSlots(fingerprint(d.name, d.size, d.duration))); setDraft(null); setEditingId(null);
       setEntries(from ? from.entries : []); setTab(from ? Math.max(0, from.entries.length - 1) : 0); setPlayhead(0); setView({ start: 0, end: d.duration });
       srcBlob.current = blob; scanId.current = from ? from.id : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; audioStored.current = !!from;
-      setReportNotice(null);
+      isTake.current = take; setNotKept(false); setReportNotice(null);
     } catch (e) { if (mine === ingestId.current) setError(e instanceof Error ? e.message : String(e)); }
     finally { if (mine === ingestId.current) setDecoding(false); }
   }
@@ -255,21 +263,21 @@ export function App() {
   /** Back to the start screen; the scan stays in the history (RECOVER brings it back). */
   const resetAll = () => {
     stop(); epoch.current++; cancelAnalysis(); setBusy(null);
-    setDec(null); setSpectro(null); setSlots([]); setDraft(null); setEditingId(null); setEntries([]); setTab(0); setReportNotice(null); scanId.current = null; srcBlob.current = null; setError(null);
+    setDec(null); setSpectro(null); setSlots([]); setDraft(null); setEditingId(null); setEntries([]); setTab(0); setReportNotice(null); scanId.current = null; srcBlob.current = null; isTake.current = false; setNotKept(false); setError(null);
   };
   /** A saved scan back on screen: with its audio when the browser kept it, else its results with a note. */
   const recover = async (s: Scan) => {
     setHistoryOpen(false);
-    if (!db) return;
+    if (!db || (dec && s.id === scanId.current)) return; // already open
     const got = await loadScan(db, s.id).catch(() => null);
     if (!got) { setError('That scan is no longer on this device.'); void refreshScans(); return; }
     if (got.audio) { const blob = got.audio; await ingest(async () => decodeBuffer(await blob.arrayBuffer(), got.scan.fileName, blob.size), blob, got.scan); return; }
+    if (!got.scan.entries.length) { setError('Your browser removed the audio of this recording, and it had not been analysed.'); return; }
     resetAll(); scanId.current = null;
     setSlots(got.scan.slots); setEntries(got.scan.entries); setTab(Math.max(0, got.scan.entries.length - 1));
     setReportNotice('Your browser removed the audio of this scan to free space. The results are here; load the file again to listen and select.');
   };
   const share = (audio: Blob, name: string) => void shareAudio(audio, name).catch(() => { setHistoryOpen(false); setError('The recording could not be shared.'); });
-  const others = scans.filter((x) => x.id !== scanId.current);
 
 
   /** Carrying the selection to a slot: the tile under the finger (data-slot-index), and the drop. */
@@ -319,8 +327,7 @@ export function App() {
               <div class="or" aria-hidden="true"><span>or</span></div>
               <button class="btn block" onClick={() => input.current?.click()} disabled={decoding}>{decoding ? 'Decoding…' : 'Choose an audio file'}</button>
               <p class="muted formats">WAV · MP3 · FLAC · OGG · up to 25 MB · {MAX_ANALYSIS_SECONDS} s per analysis · or drop a file anywhere</p>
-              {look === 'complex' && others.length > 0 && <button class="btn block" onClick={() => setHistoryOpen(true)}>Recover a scan</button>}
-              {look !== 'complex' && others.some((x) => audioKept.has(x.id)) && <button class="btn block" onClick={() => setHistoryOpen(true)}>Share a recording</button>}
+              <button class="btn block" onClick={() => setHistoryOpen(true)}>Recover a scan</button>
             </>}
           </section>
         )}
@@ -337,16 +344,15 @@ export function App() {
                   <Recorder round onRecorded={loadRecording} onError={setError} onStart={() => { stop(); setError(null); }} disabled={decoding} />
                 </div>
               </div>
+              {notKept && <p class="notice" role="status">This browser could not keep the audio, so it will be gone when you close Tonic. Tap Share to save it.</p>}
               <div class="seg look" role="group" aria-label="Waveform look">
             <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
             <button aria-pressed={look === 'complex'} class={canUseComplicated(plan) ? '' : 'locked'} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `A paid feature (${COMPLICATED_MIN_PLAN} plan and above)`}>Complicated</button>
           </div>
-              {look === 'complex' && (
-                <div class="complex-tools">
-                  <button class="btn big-btn" onClick={() => setInputOpen(true)}>Input · live</button>
-                  <button class="btn big-btn" disabled={others.length === 0} onClick={() => setHistoryOpen(true)}>Recover a scan</button>
-                </div>
-              )}
+              <div class="complex-tools">
+                {look === 'complex' && <button class="btn big-btn" onClick={() => setInputOpen(true)}>Input · live</button>}
+                <button class="btn big-btn" onClick={() => setHistoryOpen(true)}>Recover a scan</button>
+              </div>
               {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
               <div class="wavecard">
                 <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} viability={{ draft: draftViability, slots: slotViability }} look={look} spectro={spectro} />
@@ -420,7 +426,7 @@ export function App() {
       </main>
       <footer>Tonic · MCore, on your device · A Moshly app</footer>
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
-      {historyOpen && <HistorySheet scans={others} audioKept={audioKept} onPick={look === 'complex' ? (x) => void recover(x) : undefined} onShare={share} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && <HistorySheet scans={scans} audioKept={audioKept} openId={dec ? scanId.current : null} store={store} onPick={(x) => void recover(x)} onShare={share} onClose={() => setHistoryOpen(false)} />}
       {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} signInUrl={shell.inShell ? undefined : 'https://moshly.io/app?app=tonic'} onClose={() => setPaid(null)} />}
       {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
     </div>
