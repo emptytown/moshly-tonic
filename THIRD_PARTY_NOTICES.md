@@ -7,9 +7,10 @@ Tonic is proprietary (see `LICENSE`). Its analysis is MCore, our own code. It bu
 | Component | Version | Licence | Notes |
 |---|---|---|---|
 | [Preact](https://preactjs.com) | 11.2.0 | MIT | UI rendering. |
-| Moshly design tokens (`src/styles/tokens.css`) | copy | same organisation | Colour tokens copied from `emptytown/moshly-design-tokens`. Do not edit by hand. |
+| Moshly design tokens (`src/styles/tokens.css`, `moshly.css`, `moshly-kit.css`) | copy | same organisation | Colour tokens copied from `emptytown/moshly-design-tokens`. Do not edit by hand. |
+| [Inter](https://github.com/rsms/inter) and [Inter Tight](https://github.com/rsms/inter-tight) (Fontsource) | see `package.json` | SIL OFL 1.1 | The latin subset, one variable file each. |
 
-No fonts, analytics or CDN libraries are loaded at runtime. The interface asks for `Inter` and falls back to the system font stack.
+No analytics or CDN libraries are loaded at runtime. The fonts are served from Tonic's own address.
 
 ## Build and test tooling (not shipped)
 

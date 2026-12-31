@@ -33,15 +33,18 @@ await page.goto(URL);
 await page.waitForSelector('.drop');
 const csp = (await page.request.get(URL)).headers()['content-security-policy'] ?? '';
 if (/unsafe-eval/.test(csp) || !/script-src 'self'/.test(csp)) fail('page CSP is not strict: ' + csp); else ok('page CSP is strict (no eval)');
-{ // skins: Legacy Purple (the v2.5 look) by default, Neo Brut with ?skin=neo (dark, or light with ?theme=light)
+{ // skins: Neo Brut night by default whatever the system says; day and Legacy from the launch URL
   const skin = await page.evaluate(() => ({ cls: document.documentElement.className, app: document.documentElement.dataset.app, bg: getComputedStyle(document.body).backgroundColor }));
-  if (!/skin-brutal/.test(skin.cls) && skin.app === 'tonic' && skin.bg === 'rgb(14, 15, 20)') ok('Legacy Purple (v2.5) look by default'); else fail('default skin: ' + JSON.stringify(skin));
+  if (/skin-brutal/.test(skin.cls) && skin.app === 'tonic' && skin.bg === 'rgb(24, 24, 24)') ok('Neo Brut night by default'); else fail('default skin: ' + JSON.stringify(skin));
   const p2 = await browser.newPage({ colorScheme: 'dark' }); await p2.goto(URL + '?skin=neo'); await p2.waitForSelector('.drop');
   const neo = await p2.evaluate(() => ({ cls: document.documentElement.className, bg: getComputedStyle(document.body).backgroundColor }));
   await p2.goto(URL + '?skin=neo&theme=light'); await p2.waitForSelector('.drop');
   const neoLight = await p2.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await p2.goto(URL + '?skin=legacy&theme=light'); await p2.waitForSelector('.drop');
+  const legacyLight = await p2.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  if (legacyLight === 'rgb(245, 246, 250)') ok('Legacy day'); else fail('legacy day: ' + legacyLight);
   await p2.close();
-  if (/skin-brutal/.test(neo.cls) && neo.bg === 'rgb(24, 24, 24)' && neoLight === 'rgb(255, 243, 221)') ok('Neo Brut still available with ?skin=neo (dark and light)'); else fail('neo skin: ' + JSON.stringify({ neo, neoLight }));
+  if (/skin-brutal/.test(neo.cls) && neo.bg === 'rgb(24, 24, 24)' && neoLight === 'rgb(255, 243, 221)') ok('Neo Brut with ?skin=neo (night and day)'); else fail('neo skin: ' + JSON.stringify({ neo, neoLight }));
 }
 { // Recover is offered on the opening screen even with nothing stored, and says why the list is empty
   await page.getByRole('button', { name: 'Recover a scan' }).click();

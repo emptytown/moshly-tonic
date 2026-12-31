@@ -1,0 +1,267 @@
+/* Vendored from emptytown/moshly-design-tokens@5ecc041 — kit/moshly-kit.css. Do not edit here: change it in that repo and copy it over. */
+/* ============================================================
+   MOSHLY KIT — the shared components of every Moshly app and the Shell.
+   Plain CSS on the Moshly tokens (dist/moshly.css): write a screen once and it follows
+   the skin the Shell chose — Neo Brut or Legacy Purple, dark or light.
+
+   Load after the tokens:
+     <link rel="stylesheet" href="dist/moshly.css">
+     <link rel="stylesheet" href="kit/moshly-kit.css">
+
+   Skin on <html> (or any wrapper): class="skin-brutal|skin-legacy [theme-light]"
+   or data-skin="neo|legacy" data-mode="dark|light". In an app inside the Shell,
+   MoshlyShell.applyStyle() sets both.
+
+   Pieces (see kit/preview.html):
+     .m-paper        page background (Neo Brut: grid paper)
+     .m-statusbar    blurred band under the iPhone status bar
+     .m-title        page title on a tag   (+ .m-subtitle)
+     .m-label        section label (type, not a chip)
+     .m-card         raised surface        (.m-card--flat: no shadow)
+     .m-strip        date / group strip
+     .m-badge        status badge          (--ink --primary --ok --warn --danger --soft)
+     .m-btn          button                (--primary --danger --ghost)
+     .m-seg          segmented switch      (buttons with aria-pressed)
+     .m-input        text field
+     .m-stat         metric: quiet label, loud value
+     .m-fab          round action button, bottom right (where the Radial Dial sits)
+     .m-tabbar       bottom navigation     (.m-tab, aria-current="page")
+   ============================================================ */
+
+/* ── Kit variables that are not tokens ─────────────────────── */
+:is(.m-card, .m-input, .m-btn, .m-seg, .m-strip, .m-badge, .m-fab, .m-tabbar, .m-tab, .m-title) { box-sizing: border-box; }
+:where(.skin-brutal, html[data-skin="neo"], .skin-legacy, html[data-skin="legacy"]) {
+  --m-ok: #3DDC84;
+  --m-warn: #FFC53D;
+  --m-on-status: #111111;
+  --m-tilt: 0deg;
+  --m-blur-bg: color-mix(in srgb, var(--nb-paper) 80%, transparent);
+}
+:where(.skin-brutal, html[data-skin="neo"]) { --m-tilt: -1.5deg; }
+
+/* Selector shorthands used below (written out, CSS has no macros):
+   Neo Brut   = :is(.skin-brutal, html[data-skin="neo"])  (day and night share every shape; only colours differ)
+   Legacy     = :is(.skin-legacy, html[data-skin="legacy"]) */
+
+/* ── Page ──────────────────────────────────────────────────── */
+.m-paper {
+  background-color: var(--nb-paper);
+  color: var(--nb-ink);
+  font-family: var(--nb-font-family-base);
+  font-weight: var(--nb-font-weight-body);
+  background-image:
+    linear-gradient(var(--nb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--nb-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+:is(.skin-legacy, html[data-skin="legacy"]) .m-paper,
+.m-paper:is(.skin-legacy, html[data-skin="legacy"]) {
+  background-image: radial-gradient(ellipse 80% 50% at 15% 0%, color-mix(in srgb, var(--nb-lime) 14%, transparent), transparent 60%);
+  background-size: auto;
+  background-attachment: fixed;
+}
+
+/* Blurred band under the iPhone status bar: content scrolls under it, out of focus,
+   instead of mixing with the clock. Zero height where there is no status bar inset. */
+.m-statusbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--m-blur-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  pointer-events: none;
+}
+
+/* ── Type ──────────────────────────────────────────────────── */
+.m-title {
+  display: inline-block;
+  margin: 0;
+  padding: 0.12em 0.42em 0.08em;
+  font-family: var(--nb-font-family-display);
+  font-weight: var(--nb-font-weight-display);
+  font-size: clamp(26px, 7.4vw, 36px);
+  line-height: 1.05;
+  letter-spacing: calc(var(--nb-font-tracking-display) * 1em);
+  text-transform: uppercase;
+  color: var(--nb-on);
+  background: var(--nb-purple);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: var(--nb-radius-control);
+  box-shadow: var(--nb-shadow-md);
+  transform: rotate(var(--m-tilt));
+  transform-origin: left center;
+}
+:is(.skin-legacy, html[data-skin="legacy"]) .m-title {
+  background: linear-gradient(135deg, var(--nb-lime) 0%, var(--nb-purple) 100%);
+  border-color: transparent;
+  text-transform: none;
+}
+.m-subtitle { margin: 10px 0 0; color: var(--nb-muted); font-size: 15px; }
+
+.m-label {
+  font-size: var(--nb-font-size-label);
+  font-weight: var(--nb-font-weight-label);
+  letter-spacing: calc(var(--nb-font-tracking-label) * 1em);
+  text-transform: uppercase;
+  color: var(--nb-ink);
+}
+:is(.skin-legacy, html[data-skin="legacy"]) .m-label { color: var(--nb-muted); }
+
+/* ── Surfaces ──────────────────────────────────────────────── */
+.m-card {
+  background: var(--nb-card);
+  color: var(--nb-ink);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: var(--nb-radius-block);
+  box-shadow: var(--nb-shadow-md);
+  padding: var(--nb-space-md);
+}
+.m-card--flat { box-shadow: none; }
+
+.m-strip {
+  display: block;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: var(--nb-font-weight-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nb-on);
+  background: var(--nb-purple);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: var(--nb-radius-control);
+}
+:is(.skin-legacy, html[data-skin="legacy"]) .m-strip {
+  color: var(--nb-ink);
+  background: color-mix(in srgb, var(--nb-lime) 14%, var(--nb-card));
+  border-color: color-mix(in srgb, var(--nb-lime) 30%, var(--nb-line));
+}
+
+.m-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 3px 10px;
+  font-size: 12px; font-weight: var(--nb-font-weight-label);
+  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: var(--nb-ink);
+  background: var(--nb-paper-2);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: var(--nb-radius-control);
+}
+.m-badge--soft { background: var(--nb-paper-2); }
+.m-badge--ink { background: var(--nb-ink); color: var(--nb-paper); border-color: var(--nb-ink); }
+:is(.skin-brutal.theme-light, html[data-skin="neo"][data-mode="light"]) .m-badge--ink { color: var(--nb-lime); }
+.m-badge--primary { background: var(--nb-lime); color: var(--nb-on); }
+.m-badge--ok { background: var(--m-ok); color: var(--m-on-status); }
+.m-badge--warn { background: var(--m-warn); color: var(--m-on-status); }
+.m-badge--danger { background: var(--nb-red); color: var(--nb-on); }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-badge { border-radius: var(--nb-radius-pill); border-color: transparent; }
+
+.m-stat { display: grid; gap: 2px; }
+.m-stat > :first-child { font-size: var(--nb-font-size-label); font-weight: var(--nb-font-weight-label); letter-spacing: calc(var(--nb-font-tracking-label) * 1em); text-transform: uppercase; color: var(--nb-muted); }
+.m-stat > :last-child { font-family: var(--nb-font-family-display); font-size: var(--nb-font-size-value); font-weight: var(--nb-font-weight-display); font-variant-numeric: tabular-nums; color: var(--nb-ink); }
+
+/* ── Controls ──────────────────────────────────────────────── */
+.m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--nb-space-sm);
+  min-height: var(--nb-size-target-touch);
+  padding: 0 var(--nb-space-lg);
+  font: inherit; font-weight: var(--nb-font-weight-label); white-space: nowrap;
+  color: var(--nb-ink);
+  background: var(--nb-card);
+  border: var(--nb-border-width) solid var(--nb-line-strong);
+  border-radius: var(--nb-radius-control);
+  box-shadow: var(--nb-shadow-sm);
+  cursor: pointer;
+  transition: transform .08s, box-shadow .08s, background-color .12s;
+}
+.m-btn--primary { background: var(--nb-lime); color: var(--nb-on); }
+.m-btn--primary:hover { background: var(--nb-lime-hover); }
+.m-btn--danger { background: var(--nb-red); color: var(--nb-on); }
+.m-btn--ghost { background: transparent; box-shadow: none; }
+:is(.skin-brutal, html[data-skin="neo"]) .m-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+:is(.skin-legacy, html[data-skin="legacy"]) :is(.m-btn--primary, .m-btn--danger) { border-color: transparent; }
+.m-btn:active { transform: scale(.97); }
+.m-btn:disabled { background: transparent; color: var(--nb-muted); border-style: dashed; box-shadow: none; cursor: not-allowed; transform: none; }
+
+.m-seg {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--nb-card);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: calc(var(--nb-radius-control) + 4px);
+  box-shadow: var(--nb-shadow-md);
+}
+.m-seg > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 14px;
+  font: inherit; font-weight: var(--nb-font-weight-strong);
+  color: var(--nb-ink); background: transparent;
+  border: 0; border-radius: var(--nb-radius-control);
+  cursor: pointer;
+}
+.m-seg > button[aria-pressed="true"] { background: var(--nb-ink); color: var(--nb-lime); }
+:is(.skin-brutal, html[data-skin="neo"]):not(.theme-light, [data-mode="light"]) .m-seg > button[aria-pressed="true"] { background: var(--nb-lime); color: var(--nb-on); }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-seg { border-radius: var(--nb-radius-pill); }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-seg > button { border-radius: var(--nb-radius-pill); }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-seg > button[aria-pressed="true"] { background: var(--nb-lime); color: var(--nb-on); }
+
+.m-input {
+  width: 100%; min-height: var(--nb-size-target-touch);
+  padding: 0 14px;
+  font: inherit; font-size: 16px; /* 16px: no zoom on iOS */
+  color: var(--nb-ink);
+  background: var(--nb-card);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: var(--nb-radius-control);
+}
+.m-input::placeholder { color: var(--nb-muted); }
+
+/* ── Round action button (where the Radial Dial sits) ──────── */
+.m-fab {
+  position: fixed; z-index: 60;
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px) + var(--m-fab-lift, 0px));
+  width: 64px; height: 64px;
+  display: grid; place-items: center;
+  color: var(--nb-on);
+  background: var(--nb-lime);
+  border: var(--nb-border-width) solid var(--nb-line);
+  border-radius: 50%;
+  box-shadow: var(--nb-shadow-md);
+  cursor: pointer;
+  transition: transform .08s, box-shadow .08s;
+}
+.m-fab svg { width: 28px; height: 28px; }
+:is(.skin-brutal, html[data-skin="neo"]) .m-fab:active { transform: translate(3px, 3px); box-shadow: none; }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-fab { border-color: transparent; box-shadow: 0 10px 28px color-mix(in srgb, var(--nb-lime) 45%, transparent); }
+.m-fab:active { transform: scale(.96); }
+
+/* ── Bottom navigation ─────────────────────────────────────── */
+.m-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center;
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--m-blur-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  border-top: var(--nb-border-width) solid var(--nb-line);
+}
+.m-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 100%; max-width: 88px; min-height: 50px; margin: 0 auto;
+  font: inherit; font-size: 10px; font-weight: var(--nb-font-weight-label);
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--nb-muted); background: transparent;
+  border: var(--nb-border-width) solid transparent;
+  border-radius: var(--nb-radius-control);
+  text-decoration: none; cursor: pointer;
+}
+.m-tab svg { width: 20px; height: 20px; }
+.m-tab[aria-current="page"] { color: var(--nb-on); background: var(--nb-lime); }
+:is(.skin-brutal, html[data-skin="neo"]) .m-tab[aria-current="page"] { border-color: var(--nb-line); box-shadow: var(--nb-shadow-sm); }
+:is(.skin-legacy, html[data-skin="legacy"]) .m-tab[aria-current="page"] { color: var(--nb-lime); background: color-mix(in srgb, var(--nb-lime) 14%, transparent); }
+:is(.skin-legacy.theme-light, html[data-skin="legacy"][data-mode="light"]) .m-tab[aria-current="page"] { color: #4B3DEB; }
+
+:where(.skin-brutal, html[data-skin="neo"], .skin-legacy, html[data-skin="legacy"]) :is(.m-btn, .m-seg > button, .m-tab, .m-fab, .m-input):focus-visible {
+  outline: 3px solid var(--nb-focus); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) { .m-btn, .m-fab { transition: none; } }

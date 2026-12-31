@@ -40,6 +40,7 @@ function signIn() {
 
 /** Browshly signs the user in here (?token=, one use); then the app starts at / with the user's plan. */
 async function start() {
+  applySkin(); // first, so the sign-in page wears the skin too
   if (location.pathname.startsWith('/auth/callback')) {
     const user = await signInWithToken(new URLSearchParams(location.search).get('token'));
     if (user) location.replace('/');
@@ -47,7 +48,6 @@ async function start() {
     return;
   }
   if (signInNeeded()) { signIn(); return; }
-  applySkin();
   render(<App />, document.getElementById('root')!);
 }
 void start();
