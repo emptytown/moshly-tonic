@@ -6,11 +6,13 @@ import { cancelAnalysis, computeFeatures, isCancelled, runAnalysis } from '../au
 import type { ChromaFeatures } from '@emptytown/mcore/music';
 import { selectionViability } from '@emptytown/mcore/music';
 import {
-  addSlot, clampRegion, excludedRegions, fingerprint, totalSeconds, fmtTime, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
+  addSlot, clampRegion, excludedRegions, fingerprint, totalSeconds, fmtTime, labelText, loadSlots, regionSeconds, removeSlot, saveSlots, updateSlot, type Region, type Slot,
 } from '../state/slots';
 import { computeSpectrogram, type Spectrogram } from '@emptytown/mcore/music';
 import { canUseComplicated, COMPLICATED_MIN_PLAN, getPlan, loadLook, saveLook, type Look, type Plan } from '../state/plan';
 import { createMoshlyShell } from '../lib/moshlyShell';
+import { engineText } from '../lib/engineText';
+import { t } from '../lib/lang';
 import { Explorer } from './Explorer';
 import { Recorder } from './Recorder';
 import { shareAudio } from '../audio/share';
@@ -26,7 +28,7 @@ import { Overview, Waveform, clampView, type View } from './Waveform';
 const shell = createMoshlyShell({ app: 'tonic' });
 
 interface Entry { label: string; region: Region; result: AnalysisResult }
-const STAGES: Record<Stage, string> = { 'loading-engine': 'Loading the analysis engine', spectrum: 'Reading the spectrum', tempo: 'Finding the tempo', loudness: 'Measuring loudness', summary: 'Summarising' };
+const STAGES: Record<Stage, string> = { 'loading-engine': t('Loading the analysis engine'), spectrum: t('Reading the spectrum'), tempo: t('Finding the tempo'), loudness: t('Measuring loudness'), summary: t('Summarising') };
 
 export function App() {
   const [dec, setDec] = useState<Decoded | null>(null);
@@ -211,7 +213,7 @@ export function App() {
       if (mine !== epoch.current) return false;
       setEntries((prev) => { const i = prev.findIndex((e) => e.label === label); const e = { label, region: r, result }; const next = i >= 0 ? prev.map((x, j) => (j === i ? e : x)) : [...prev, e]; setTab(i >= 0 ? i : next.length - 1); return next; });
       return true;
-    } catch (e) { if (!isCancelled(e) && mine === epoch.current) setError(e instanceof Error ? e.message : String(e)); return false; }
+    } catch (e) { if (!isCancelled(e) && mine === epoch.current) setError(engineText(e instanceof Error ? e.message : String(e))); return false; }
     finally { if (mine === epoch.current) setBusy(null); }
   }
   const cancel = () => { epoch.current++; cancelAnalysis(); setBusy(null); };
@@ -270,14 +272,14 @@ export function App() {
     setHistoryOpen(false);
     if (!db || (dec && s.id === scanId.current)) return; // already open
     const got = await loadScan(db, s.id).catch(() => null);
-    if (!got) { setError('That scan is no longer on this device.'); void refreshScans(); return; }
+    if (!got) { setError(t('That scan is no longer on this device.')); void refreshScans(); return; }
     if (got.audio) { const blob = got.audio; await ingest(async () => decodeBuffer(await blob.arrayBuffer(), got.scan.fileName, blob.size), blob, got.scan); return; }
-    if (!got.scan.entries.length) { setError('Your browser removed the audio of this recording, and it had not been analysed.'); return; }
+    if (!got.scan.entries.length) { setError(t('Your browser removed the audio of this recording, and it had not been analysed.')); return; }
     resetAll(); scanId.current = null;
     setSlots(got.scan.slots); setEntries(got.scan.entries); setTab(Math.max(0, got.scan.entries.length - 1));
-    setReportNotice('Your browser removed the audio of this scan to free space. The results are here; load the file again to listen and select.');
+    setReportNotice(t('Your browser removed the audio of this scan to free space. The results are here; load the file again to listen and select.'));
   };
-  const share = (audio: Blob, name: string) => void shareAudio(audio, name).catch(() => { setHistoryOpen(false); setError('The recording could not be shared.'); });
+  const share = (audio: Blob, name: string) => void shareAudio(audio, name).catch(() => { setHistoryOpen(false); setError(t('The recording could not be shared.')); });
 
 
   /** Carrying the selection to a slot: the tile under the finger (data-slot-index), and the drop. */
@@ -313,7 +315,7 @@ export function App() {
     <div class={`app v2${shell.inShell ? ' framed' : ''}`} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <header class="top">
         <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
-        <div class="right"><span class="m-badge"><i /> Nothing is uploaded</span></div>
+        <div class="right"><span class="m-badge"><i /> {t('Nothing is uploaded')}</span></div>
       </header>
 
       <main>
@@ -321,13 +323,13 @@ export function App() {
 
         {!dec && (
           <section class={`home drop ${over ? 'over' : ''}`} aria-busy={decoding}>
-            {!recLive && <div class="hero"><h1 class="m-title">What key is this?</h1><p>Play it, sing it, or drop a song. Tonic hears the key, the notes and the tempo, right here on your device.</p></div>}
-            <Recorder hero onLive={setRecLive} onRecorded={loadRecording} onError={setError} onStart={() => setError(null)} disabled={decoding} label="Record with the microphone" />
+            {!recLive && <div class="hero"><h1 class="m-title">{t('What key is this?')}</h1><p>{t('Play it, sing it, or drop a song. Tonic hears the key, the notes and the tempo, right here on your device.')}</p></div>}
+            <Recorder hero onLive={setRecLive} onRecorded={loadRecording} onError={setError} onStart={() => setError(null)} disabled={decoding} label={t('Record with the microphone')} />
             {!recLive && <>
-              <div class="or" aria-hidden="true"><span>or</span></div>
-              <button class="btn block" onClick={() => input.current?.click()} disabled={decoding}>{decoding ? 'Decoding…' : 'Choose an audio file'}</button>
-              <p class="muted formats">WAV · MP3 · FLAC · OGG · up to 25 MB · {MAX_ANALYSIS_SECONDS} s per analysis · or drop a file anywhere</p>
-              <button class="btn block" onClick={() => setHistoryOpen(true)}>Recover a scan</button>
+              <div class="or" aria-hidden="true"><span>{t('or')}</span></div>
+              <button class="btn block" onClick={() => input.current?.click()} disabled={decoding}>{decoding ? t('Decoding…') : t('Choose an audio file')}</button>
+              <p class="muted formats">{t('WAV · MP3 · FLAC · OGG · up to 25 MB · {n} s per analysis · or drop a file anywhere', { n: MAX_ANALYSIS_SECONDS })}</p>
+              <button class="btn block" onClick={() => setHistoryOpen(true)}>{t('Recover a scan')}</button>
             </>}
           </section>
         )}
@@ -337,39 +339,39 @@ export function App() {
           <>
             <section class="audio select">
               <div class="sel-top">
-                <div class="file"><b class="fname" title={dec.name}>{dec.name}</b><span class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : 'sample rate n/a'} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'}</span></div>
+                <div class="file"><b class="fname" title={dec.name}>{dec.name}</b><span class="muted">{fmtTime(dec.duration, 0)} · {dec.header.sampleRate ? `${(dec.header.sampleRate / 1000).toFixed(1)} kHz` : t('sample rate n/a')} · {dec.audio.numberOfChannels === 1 ? 'mono' : 'stereo'}</span></div>
                 <div class="row gap center">
-                  <RoundButton icon={Icons.newFile} label="New File" ariaLabel="New file" onClick={() => input.current?.click()} />
-                  <RoundButton icon={Icons.share} label="Share" ariaLabel="Share this recording" onClick={() => { if (srcBlob.current) share(srcBlob.current, dec.name); }} />
+                  <RoundButton icon={Icons.newFile} label={t('New File')} ariaLabel={t('New file')} onClick={() => input.current?.click()} />
+                  <RoundButton icon={Icons.share} label={t('Share')} ariaLabel={t('Share this recording')} onClick={() => { if (srcBlob.current) share(srcBlob.current, dec.name); }} />
                   <Recorder round onRecorded={loadRecording} onError={setError} onStart={() => { stop(); setError(null); }} disabled={decoding} />
                 </div>
               </div>
-              {notKept && <p class="notice" role="status">This browser could not keep the audio, so it will be gone when you close Tonic. Tap Share to save it.</p>}
-              <div class="seg look" role="group" aria-label="Waveform look">
-            <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>Simplified</button>
-            <button aria-pressed={look === 'complex'} class={canUseComplicated(plan) ? '' : 'locked'} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? 'Spectrum behind the waveform' : `A paid feature (${COMPLICATED_MIN_PLAN} plan and above)`}>Complicated</button>
+              {notKept && <p class="notice" role="status">{t('This browser could not keep the audio, so it will be gone when you close Tonic. Tap Share to save it.')}</p>}
+              <div class="seg look" role="group" aria-label={t('Waveform look')}>
+            <button aria-pressed={look === 'simple'} onClick={() => chooseLook('simple')}>{t('Simplified')}</button>
+            <button aria-pressed={look === 'complex'} class={canUseComplicated(plan) ? '' : 'locked'} aria-disabled={!canUseComplicated(plan) || undefined} onClick={() => chooseLook('complex')} title={canUseComplicated(plan) ? t('Spectrum behind the waveform') : t('A paid feature ({plan} plan and above)', { plan: COMPLICATED_MIN_PLAN })}>{t('Complicated')}</button>
           </div>
               <div class="complex-tools">
-                {look === 'complex' && <button class="btn big-btn" onClick={() => setInputOpen(true)}>Input · live</button>}
-                <button class="btn big-btn" onClick={() => setHistoryOpen(true)}>Recover a scan</button>
+                {look === 'complex' && <button class="btn big-btn" onClick={() => setInputOpen(true)}>{t('Input · live')}</button>}
+                <button class="btn big-btn" onClick={() => setHistoryOpen(true)}>{t('Recover a scan')}</button>
               </div>
-              {spectroBusy && <p class="muted" role="status" aria-live="polite">Rendering the spectrum…</p>}
+              {spectroBusy && <p class="muted" role="status" aria-live="polite">{t('Rendering the spectrum…')}</p>}
               <div class="wavecard">
                 <Waveform audio={dec.audio} slots={shown} draft={draft} editingId={editingId} playhead={playhead} view={view} onView={setView} onDraft={(r) => { setDraft(r); if (!r) setEditingId(null); }} onSeek={(t) => { if (!playing) setPlayhead(t); }} onDoubleTap={doubleTap} onCarry={onCarry} viability={{ draft: draftViability, slots: slotViability }} look={look} spectro={spectro} />
                 <div class="ruler" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span key={i}>{fmtTime(view.start + ((view.end - view.start) * i) / 4, view.end - view.start < 20 ? 1 : 0)}</span>)}</div>
                 <Overview min={dec.overview.min} max={dec.overview.max} duration={dec.duration} slots={shown} draft={draft} view={view} onView={setView} />
                 <div class="wave-actions round">
-                  <RoundButton icon={Icons.minus} label="Zoom out" disabled={zoomLevel <= 1.05} onClick={() => zoomBy(0.5)} />
+                  <RoundButton icon={Icons.minus} label={t('Zoom out')} disabled={zoomLevel <= 1.05} onClick={() => zoomBy(0.5)} />
                   {zoomLevel > 1.05 || !draft
-                    ? <RoundButton icon={Icons.fit} label="Fit" ariaLabel="Fit whole file" disabled={zoomLevel <= 1.05} onClick={() => setView({ start: 0, end: dec.duration })} />
-                    : <RoundButton icon={Icons.fit} label="Fit" ariaLabel="Zoom to selection" onClick={zoomToDraft} />}
-                  <RoundButton icon={Icons.plus} label="Zoom in" disabled={dec.duration / zoomLevel <= 0.55} onClick={() => zoomBy(2)} />
+                    ? <RoundButton icon={Icons.fit} label={t('Fit')} ariaLabel={t('Fit whole file')} disabled={zoomLevel <= 1.05} onClick={() => setView({ start: 0, end: dec.duration })} />
+                    : <RoundButton icon={Icons.fit} label={t('Fit')} ariaLabel={t('Zoom to selection')} onClick={zoomToDraft} />}
+                  <RoundButton icon={Icons.plus} label={t('Zoom in')} disabled={dec.duration / zoomLevel <= 0.55} onClick={() => zoomBy(2)} />
                   <i class="rb-divider" aria-hidden="true" />
-                  <RoundButton icon={playing ? Icons.stopFill : Icons.playFill} label={playing ? 'Stop' : 'Play'} ariaLabel={playing ? 'Stop' : 'Play'} tone="amber" onClick={play} />
+                  <RoundButton icon={playing ? Icons.stopFill : Icons.playFill} label={playing ? t('Stop') : t('Play')} ariaLabel={playing ? t('Stop') : t('Play')} tone="amber" onClick={play} />
                 </div>
                 <div class="wave-read muted"><span class="mono">{fmtTime(playhead)} / {fmtTime(dec.duration)}</span>{zoomLevel > 1.05 && <span>Zoom {zoomLevel.toFixed(1)}×</span>}</div>
               </div>
-              <p class="muted hint">{draft ? 'Drag inside the selection to move it, or down onto a slot to save it · the round handles adjust its ends' : 'Drag across the waveform to select a part · pinch to zoom'}</p>
+              <p class="muted hint">{draft ? t('Drag inside the selection to move it, or down onto a slot to save it · the round handles adjust its ends') : t('Drag across the waveform to select a part · pinch to zoom')}</p>
 
               <div class="slots tiles-slots" style={{ '--n': cap }}>
                 {Array.from({ length: cap }, (_, i) => {
@@ -377,37 +379,37 @@ export function App() {
                   if (!s) {
                     const next = i === shown.length;
                     return next
-                      ? <button class={`slot tile-btn save${carry?.target === i ? ' drop' : ''}`} key={i} data-slot-index={i} disabled={!draft || !!editingId} onClick={saveDraft} aria-label={`Save to slot ${i + 1}`}><span class="plus" aria-hidden="true">+</span><b>{draft && !editingId ? 'Drag the selection here' : `Slot ${i + 1}`}</b><span class="sub">{draft && !editingId ? `${fmtTime(draft.start)} – ${fmtTime(draft.end)}` : 'Select on the wave first'}</span></button>
-                      : <div class="slot tile-btn empty" key={i} data-slot-index={i} aria-label={`Slot ${i + 1} is empty`}><b>Slot {i + 1}</b><span class="sub">empty</span></div>;
+                      ? <button class={`slot tile-btn save${carry?.target === i ? ' drop' : ''}`} key={i} data-slot-index={i} disabled={!draft || !!editingId} onClick={saveDraft} aria-label={t('Save to slot {n}', { n: i + 1 })}><span class="plus" aria-hidden="true">+</span><b>{draft && !editingId ? t('Drag the selection here') : t('Slot {n}', { n: i + 1 })}</b><span class="sub">{draft && !editingId ? `${fmtTime(draft.start)} – ${fmtTime(draft.end)}` : t('Select on the wave first')}</span></button>
+                      : <div class="slot tile-btn empty" key={i} data-slot-index={i} aria-label={t('Slot {n} is empty', { n: i + 1 })}><b>{t('Slot {n}', { n: i + 1 })}</b><span class="sub">{t('empty')}</span></div>;
                   }
                   const active = editingId === s.id;
                   return (
                     <div class={`slot tile ${active ? 'active' : ''}${carry?.target === i ? ' drop' : ''}`} key={s.id} data-slot-index={i} style={{ '--c': `var(--tonic-slot-${(i % 4) + 1})` }}>
-                      <button class="tile-main" onClick={() => (active ? undefined : editSlot(s))} aria-label={active ? `${s.name}, editing` : `Open ${s.name}`} aria-current={active || undefined}>
-                        <b><i class="dot" />{s.name}</b>
-                        <span class="sub">{active ? `editing · ${regionSeconds(draft ?? s).toFixed(0)} s` : `${fmtTime(s.start, 0)} – ${fmtTime(s.end, 0)} · ${regionSeconds(s).toFixed(0)} s`}</span>
+                      <button class="tile-main" onClick={() => (active ? undefined : editSlot(s))} aria-label={active ? t('{name}, editing', { name: labelText(s.name) }) : t('Open {name}', { name: labelText(s.name) })} aria-current={active || undefined}>
+                        <b><i class="dot" />{labelText(s.name)}</b>
+                        <span class="sub">{active ? t('editing · {n} s', { n: regionSeconds(draft ?? s).toFixed(0) }) : `${fmtTime(s.start, 0)} – ${fmtTime(s.end, 0)} · ${regionSeconds(s).toFixed(0)} s`}</span>
                       </button>
                       <div class="tile-actions round">
-                        <RoundButton icon={Icons.analyse} label="Analyse" ariaLabel={`Analyse ${s.name}`} tone="accent" disabled={!!busy} onClick={() => void analyse(active && draft ? draft : s, s.name)} />
-                        <RoundButton icon={Icons.update} label="Update" ariaLabel={`Update ${s.name} with the selection`} tone="magenta" disabled={!draft || (!active && !!editingId)} onClick={() => { if (active) saveDraft(); else if (draft) { setSlots((x) => updateSlot(x, s.id, draft)); setDraft(null); } }} />
-                        <RoundButton icon={Icons.trash} label="Delete" ariaLabel={`Delete ${s.name}`} tone="red" onClick={() => deleteSlot(s)} />
+                        <RoundButton icon={Icons.analyse} label={t('Analyse')} ariaLabel={t('Analyse {name}', { name: labelText(s.name) })} tone="accent" disabled={!!busy} onClick={() => void analyse(active && draft ? draft : s, s.name)} />
+                        <RoundButton icon={Icons.update} label={t('Update')} ariaLabel={t('Update {name} with the selection', { name: labelText(s.name) })} tone="magenta" disabled={!draft || (!active && !!editingId)} onClick={() => { if (active) saveDraft(); else if (draft) { setSlots((x) => updateSlot(x, s.id, draft)); setDraft(null); } }} />
+                        <RoundButton icon={Icons.trash} label={t('Delete')} ariaLabel={t('Delete {name}', { name: labelText(s.name) })} tone="red" onClick={() => deleteSlot(s)} />
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div class="muted status">{draft ? <><b class="ink">{editingId ? 'Editing' : 'Selection'}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {regionSeconds(draft).toFixed(1)} s of {MAX_ANALYSIS_SECONDS} s{draftViability !== null && <> · <b class="ink viab" title="Chance that the key of this selection comes out right, from its sound and its length">viability {Math.round(draftViability * 100)}%</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div>{!editingId && <button class="btn sm clear-sel" onClick={() => setDraft(null)}>Clear selection</button>}</> : 'No selection yet.'}</div>
+              <div class="muted status">{draft ? <><b class="ink">{editingId ? t('Editing') : t('Selection')}</b> {fmtTime(draft.start)} – {fmtTime(draft.end)} · {t('{n} s of {max} s', { n: regionSeconds(draft).toFixed(1), max: MAX_ANALYSIS_SECONDS })}{draftViability !== null && <> · <b class="ink viab" title={t('Chance that the key of this selection comes out right, from its sound and its length')}>{t('viability {n}%', { n: Math.round(draftViability * 100) })}</b></>}<div class="meter"><i style={{ width: `${(regionSeconds(draft) / MAX_ANALYSIS_SECONDS) * 100}%` }} /></div>{!editingId && <button class="btn sm clear-sel" onClick={() => setDraft(null)}>{t('Clear selection')}</button>}</> : t('No selection yet.')}</div>
               <section class="card whole" aria-labelledby="whole-title">
-                <h3 id="whole-title">Whole file analysis</h3>
-                <p class="muted">Full file: the recording{dec.duration > MAX_ANALYSIS_SECONDS ? ` (first ${MAX_ANALYSIS_SECONDS} s)` : ''}. All selections: each saved slot. Excluded: everything outside the slots, joined.</p>
+                <h3 id="whole-title">{t('Whole file analysis')}</h3>
+                <p class="muted">{dec.duration > MAX_ANALYSIS_SECONDS ? t('Full file: the recording (first {n} s).', { n: MAX_ANALYSIS_SECONDS }) : t('Full file: the recording.')} {t('All selections: each saved slot. Excluded: everything outside the slots, joined.')}</p>
                 <div class="whole-row">
-                  <button class="btn primary" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')} aria-label={`Analyse whole file${dec.duration > MAX_ANALYSIS_SECONDS ? ' (first 60 s)' : ''}`}>Full file</button>
-                  <button class="btn" disabled={shown.length === 0 || !!busy} onClick={() => void analyseAll()} aria-label={`Analyse all saved (${shown.length})`}>All selections</button>
-                  <button class="btn" disabled={shown.length === 0 || excludedSeconds < 1 || !!busy} onClick={() => void analyseExcluded()} aria-label={`Analyse what is outside the slots (${excludedSeconds.toFixed(0)} s)`}>Excluded</button>
+                  <button class="btn primary" disabled={!!busy} onClick={() => void analyse(wholeRegion, dec.duration > MAX_ANALYSIS_SECONDS ? 'Whole file (first 60 s)' : 'Whole file')} aria-label={dec.duration > MAX_ANALYSIS_SECONDS ? t('Analyse whole file (first 60 s)') : t('Analyse whole file')}>{t('Full file')}</button>
+                  <button class="btn" disabled={shown.length === 0 || !!busy} onClick={() => void analyseAll()} aria-label={t('Analyse all saved ({n})', { n: shown.length })}>{t('All selections')}</button>
+                  <button class="btn" disabled={shown.length === 0 || excludedSeconds < 1 || !!busy} onClick={() => void analyseExcluded()} aria-label={t('Analyse what is outside the slots ({n} s)', { n: excludedSeconds.toFixed(0) })}>{t('Excluded')}</button>
                 </div>
               </section>
-              {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{busy.label}: {STAGES[busy.stage]}…</span><button class="btn sm" onClick={cancel}>Cancel</button></div>}
+              {busy && <div class="progress" role="status" aria-live="polite"><i style={{ width: `${Math.round(((Object.keys(STAGES).indexOf(busy.stage) + busy.fraction) / 5) * 100)}%` }} /><span>{labelText(busy.label)}: {STAGES[busy.stage]}…</span><button class="btn sm" onClick={cancel}>{t('Cancel')}</button></div>}
             </section>
 
           </>
@@ -417,18 +419,18 @@ export function App() {
           <>
             {reportNotice && <p class="notice" role="status">{reportNotice}</p>}
             <Results label={entries[tab].label} r={entries[tab].result} simple={look !== 'complex'} onLocked={() => chooseLook('complex')}
-              tabs={entries.length > 1 ? <div class="res-tabs" role="tablist" aria-label="Results">{entries.map((e, i) => <button role="tab" aria-selected={i === tab} key={e.label} onClick={() => setTab(i)}>{e.label}</button>)}</div> : null} />
+              tabs={entries.length > 1 ? <div class="res-tabs" role="tablist" aria-label={t('Results')}>{entries.map((e, i) => <button role="tab" aria-selected={i === tab} key={e.label} onClick={() => setTab(i)}>{labelText(e.label)}</button>)}</div> : null} />
             {look === 'complex' && <Explorer r={entries[tab].result} />}
             <button class={`btn primary more-look${look !== 'complex' && !canUseComplicated(plan) ? ' locked' : ''}`} aria-disabled={look !== 'complex' && !canUseComplicated(plan) || undefined}
-              onClick={() => chooseLook(look === 'complex' ? 'simple' : 'complex')}>{look === 'complex' ? '▸ More Simplified' : '▸ More Complication'}</button>
+              onClick={() => chooseLook(look === 'complex' ? 'simple' : 'complex')}>{look === 'complex' ? t('▸ More Simplified') : t('▸ More Complication')}</button>
           </>
         )}
       </main>
-      <footer>Tonic · MCore, on your device · A Moshly app</footer>
+      <footer>{t('Tonic · MCore, on your device · A Moshly app')}</footer>
       {inputOpen && <InputScreen onClose={() => setInputOpen(false)} />}
       {historyOpen && <HistorySheet scans={scans} audioKept={audioKept} openId={dec ? scanId.current : null} store={store} onPick={(x) => void recover(x)} onShare={share} onClose={() => setHistoryOpen(false)} />}
       {paid && <PaidPopup feature={paid} plansUrl="https://moshly.io/pricing" linkTarget={shell.hubLinkTarget ?? "_blank"} signInUrl={shell.inShell ? undefined : 'https://moshly.io/app?app=tonic'} onClose={() => setPaid(null)} />}
-      {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? `replace ${shown[carry.target].name}` : `slot ${carry.target + 1}`}` : ''}</div>}
+      {carry && draft && <div class="carry-ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }} aria-hidden="true">{fmtTime(draft.start)} – {fmtTime(draft.end)}{carry.target !== null ? ` → ${carry.target < shown.length ? t('replace {name}', { name: labelText(shown[carry.target].name) }) : t('slot {n}', { n: carry.target + 1 })}` : ''}</div>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Icons } from './RoundButton';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { canRecord, extensionOf, MAX_RECORD_SECONDS, micErrorMessage, startRecording, type LiveNote, type Recording } from '../audio/record';
 import { fmtTime } from '../state/slots';
+import { t } from '../lib/lang';
 
 interface Props {
   /** Called with the finished take. */
@@ -24,7 +25,7 @@ const BARS = 96;
 const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`; };
 
 /** Voice-memo style recorder: a red button, then a live scrolling level strip, a clock, and stop / cancel. Same in both looks. */
-export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Record', hero, round, onLive }: Props) {
+export function Recorder({ onRecorded, onError, onStart, disabled, label = t('Record'), hero, round, onLive }: Props) {
   const [state, setState] = useState<'idle' | 'asking' | 'recording' | 'saving'>('idle');
   const [seconds, setSeconds] = useState(0);
   const rec = useRef<Recording | null>(null);
@@ -76,8 +77,8 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
   async function finish() {
     const r = rec.current; if (!r) return;
     rec.current = null; setState('saving');
-    try { const { blob, mime } = await r.stop(); onRecorded(blob, `Recording ${stamp()}.${extensionOf(mime)}`); }
-    catch (e) { onError(e instanceof Error ? e.message : 'The recording could not be saved.'); }
+    try { const { blob, mime } = await r.stop(); onRecorded(blob, `${t('Recording')} ${stamp()}.${extensionOf(mime)}`); }
+    catch (e) { onError(e instanceof Error ? e.message : t('The recording could not be saved.')); }
     setState('idle');
   }
   function cancel() { rec.current?.cancel(); rec.current = null; setState('idle'); }
@@ -86,20 +87,20 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
   if (state === 'recording' || state === 'saving') {
     const needle = note ? Math.max(-50, Math.min(50, note.cents)) : 0;
     return (
-      <div class={`recorder live${hero ? ' big' : ''}`} role="group" aria-label="Recording">
-        <div class="rec-head"><span class="rec-dot" aria-hidden="true" /><b>Recording</b><span class="rec-time" role="timer" aria-live="off">{fmtTime(seconds, 1)}</span></div>
+      <div class={`recorder live${hero ? ' big' : ''}`} role="group" aria-label={t('Recording')}>
+        <div class="rec-head"><span class="rec-dot" aria-hidden="true" /><b>{t('Recording')}</b><span class="rec-time" role="timer" aria-live="off">{fmtTime(seconds, 1)}</span></div>
         <div class="tuner" aria-live="polite">
-          <small>NOTE YOU ARE PLAYING</small>
+          <small>{t('NOTE YOU ARE PLAYING')}</small>
           <strong class="tuner-note">{note ? note.note : '—'}</strong>
-          <span class="muted">{note ? `${note.hz.toFixed(1)} Hz · ${note.cents === 0 ? 'in tune' : `${Math.abs(note.cents)} cents ${note.cents > 0 ? 'sharp' : 'flat'}`}` : 'Play a single note to see it here'}</span>
+          <span class="muted">{note ? `${note.hz.toFixed(1)} Hz · ${note.cents === 0 ? t('in tune') : note.cents > 0 ? t('{n} cents sharp', { n: Math.abs(note.cents) }) : t('{n} cents flat', { n: Math.abs(note.cents) })}` : t('Play a single note to see it here')}</span>
           <div class="cents" aria-hidden="true"><i class={`needle${note && Math.abs(note.cents) <= 5 ? ' ok' : ''}`} style={{ left: `${50 + needle}%` }} /><span>−50</span><span>0</span><span>+50</span></div>
         </div>
         <canvas ref={canvas} class="rec-level" width={BARS * 4} height={64} aria-hidden="true" />
-        {heard.length > 0 && <p class="muted heard">Heard so far: {heard.join(' · ')}</p>}
+        {heard.length > 0 && <p class="muted heard">{t('Heard so far: {notes}', { notes: heard.join(' · ') })}</p>}
         <div class="rec-controls">
-          <button class="btn" onClick={cancel} disabled={state === 'saving'}>Cancel</button>
-          <button class="rec-stop" onClick={() => void finish()} disabled={state === 'saving'} aria-label="Stop and use this recording"><i aria-hidden="true" /></button>
-          <span class="muted rec-max">{state === 'saving' ? 'Saving…' : `up to ${MAX_RECORD_SECONDS / 60} min`}</span>
+          <button class="btn" onClick={cancel} disabled={state === 'saving'}>{t('Cancel')}</button>
+          <button class="rec-stop" onClick={() => void finish()} disabled={state === 'saving'} aria-label={t('Stop and use this recording')}><i aria-hidden="true" /></button>
+          <span class="muted rec-max">{state === 'saving' ? t('Saving…') : t('up to {n} min', { n: MAX_RECORD_SECONDS / 60 })}</span>
         </div>
       </div>
     );
@@ -108,22 +109,22 @@ export function Recorder({ onRecorded, onError, onStart, disabled, label = 'Reco
     return (
       <div class="rec-hero">
         <button class="rec-big" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'} aria-label={label}><i aria-hidden="true" /></button>
-        <b>{state === 'asking' ? 'Waiting for the microphone…' : 'Tap to record'}</b>
-        <span class="muted">Up to {MAX_RECORD_SECONDS / 60} min · the microphone stays on this device</span>
+        <b>{state === 'asking' ? t('Waiting for the microphone…') : t('Tap to record')}</b>
+        <span class="muted">{t('Up to {n} min · the microphone stays on this device', { n: MAX_RECORD_SECONDS / 60 })}</span>
       </div>
     );
   }
   if (round) {
     return (
-      <button type="button" class="rbtn rec-start" data-tone="red" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'} aria-label={state === 'asking' ? 'Waiting for the microphone' : label}>
+      <button type="button" class="rbtn rec-start" data-tone="red" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'} aria-label={state === 'asking' ? t('Waiting for the microphone') : label}>
         <span class="rb-disc" aria-hidden="true">{Icons.mic}</span>
-        <span class="rb-label" aria-hidden="true">{state === 'asking' ? 'Waiting…' : label}</span>
+        <span class="rb-label" aria-hidden="true">{state === 'asking' ? t('Waiting…') : label}</span>
       </button>
     );
   }
   return (
     <button class="btn rec-start" onClick={() => void begin()} disabled={disabled || state === 'asking'} aria-busy={state === 'asking'}>
-      <i aria-hidden="true" />{state === 'asking' ? 'Waiting for the microphone…' : label}
+      <i aria-hidden="true" />{state === 'asking' ? t('Waiting for the microphone…') : label}
     </button>
   );
 }

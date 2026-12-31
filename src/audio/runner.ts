@@ -1,6 +1,7 @@
 import type { WorkerRequest, WorkerResponse } from '../worker/analysis.worker';
 import type { AnalysisInput, AnalysisResult, Stage } from '@emptytown/mcore/music';
 import type { ChromaFeatures } from '@emptytown/mcore/music';
+import { t } from '../lib/lang';
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -33,8 +34,8 @@ export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fra
       else if (m.type === 'result') { off(); resolve(m.result); }
       else if (m.type === 'error') { off(); reject(new Error(m.message)); }
     };
-    const onError = (e: ErrorEvent) => { off(); discard(); reject(new Error(e.message || 'The analysis worker crashed.')); };
-    const onBroken = () => { off(); discard(); reject(new Error('The analysis worker sent a reply this browser could not read.')); };
+    const onError = (e: ErrorEvent) => { off(); discard(); reject(new Error(e.message || t('The analysis worker crashed.'))); };
+    const onBroken = () => { off(); discard(); reject(new Error(t('The analysis worker sent a reply this browser could not read.'))); };
     const abort = () => { off(); discard(); reject(new Error(CANCELLED)); };
     abortCurrent = abort;
     w.addEventListener('message', onMessage);
@@ -42,7 +43,7 @@ export function runAnalysis(input: AnalysisInput, onProgress: (stage: Stage, fra
     w.addEventListener('messageerror', onBroken);
     const transfer = input.left.buffer === input.right.buffer ? [input.left.buffer] : [input.left.buffer, input.right.buffer];
     const req: WorkerRequest = { id, input };
-    try { w.postMessage(req, transfer); } catch (e) { off(); reject(e instanceof Error ? e : new Error('The analysis could not be started.')); }
+    try { w.postMessage(req, transfer); } catch (e) { off(); reject(e instanceof Error ? e : new Error(t('The analysis could not be started.'))); }
   });
 }
 

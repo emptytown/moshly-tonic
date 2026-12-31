@@ -9,11 +9,13 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
+    "check:lang": "node scripts/check-lang.mjs",
     "test": "vitest run",
     "size": "node scripts/size.mjs"
   },
   "dependencies": {
     "@emptytown/mcore": "file:vendor/emptytown-mcore-1.6.0.tgz",
+    "@emptytown/moshly-lang": "file:vendor/emptytown-moshly-lang-1.0.0.tgz",
     "preact": "^11.2.0"
   },
   "devDependencies": {

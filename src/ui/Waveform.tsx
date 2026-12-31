@@ -4,7 +4,8 @@ import { minMax } from '../audio/decode';
 import { spectrogramPixels, type Spectrogram } from '@emptytown/mcore/music';
 import { LAYERS, loadLayers, saveLayers, type Layers, type Look } from '../state/plan';
 import { MAX_ANALYSIS_SECONDS } from '../analysis/constants';
-import { clampRegion, fmtTime, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
+import { clampRegion, fmtTime, labelText, regionSeconds, shiftRegion, type Region, type Slot } from '../state/slots';
+import { t } from '../lib/lang';
 
 /** Colours of the canvases, from the Neo Brut Tonic skin (skins/tonic.css); re-read when the skin or its mode changes. */
 let palCache: ReturnType<typeof readPalette> | null = null;
@@ -23,7 +24,7 @@ const rgba = (rgb: [number, number, number], a: number) => `rgba(${rgb[0]},${rgb
 /** Slot colours (hex) in slot order. */
 export const slotColor = (i: number) => pal().slots[i % 4];
 const TOP = 30; // lane for region labels
-const LAYER_LABEL: Record<Layers, string> = { spectrum: 'Spectrum', wave: 'Wave', both: 'Both' };
+const LAYER_LABEL: Record<Layers, string> = { spectrum: t('Spectrum'), wave: t('Wave'), both: t('Both') };
 
 export interface View { start: number; end: number }
 interface Props {
@@ -235,18 +236,18 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
       const lx = Math.max(0, x0) + 8;
       g.save(); g.shadowColor = rgba(rgbOf(pal().bg), 0.9); g.shadowBlur = 6; g.fillStyle = pal().ink; g.textBaseline = 'alphabetic';
       g.font = '800 10px "Inter Tight", Inter, system-ui, sans-serif'; if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '1px';
-      g.fillText('VIABILITY', lx, bodyY + 18);
+      g.fillText(t('VIABILITY'), lx, bodyY + 18);
       if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
       g.font = '900 24px "Inter Tight", Inter, system-ui, sans-serif'; g.fillText(`${Math.round(v * 100)}%`, lx, bodyY + 44);
       g.restore();
     };
     for (const [i, s] of slots.entries()) {
       const c = slotColor(i), x0 = x(s.start), x1 = x(s.end);
-      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${s.name}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
+      if (x1 < 0 || x0 > w) { label({ start: view.start, end: view.start }, c, `${x1 < 0 ? '◂' : ''} ${labelText(s.name)}${x0 > w ? ' ▸' : ''}`, pal().on); continue; }
       const vg = g.createLinearGradient(0, bodyY, 0, bodyY + bodyH); vg.addColorStop(0, c + '30'); vg.addColorStop(1, c + '0a');
       g.fillStyle = vg; g.fillRect(x0, bodyY, x1 - x0, bodyH);
       g.strokeStyle = c + 'b0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, bodyY + 0.5, x1 - x0 - 1, bodyH - 1);
-      if (s.id !== editingId) { label(s, c, `${s.name} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on); viab(x0, x1, viability?.slots[i]); }
+      if (s.id !== editingId) { label(s, c, `${labelText(s.name)} · ${fmtTime(s.start)} – ${fmtTime(s.end)}${complex ? ` · ${regionSeconds(s).toFixed(1)} s` : ''}`, pal().on); viab(x0, x1, viability?.slots[i]); }
     }
     if (draft) {
       const c = editingId ? slotColor(slots.findIndex((s) => s.id === editingId)) : pal().draft;
@@ -385,13 +386,13 @@ export function Waveform({ audio, slots, draft, editingId, playhead, view, onVie
   return (
     <div class="wave-wrap">
     {showLayers && (
-      <div class="seg wave-layers" role="group" aria-label="Chart shows" ref={layerBar}>
+      <div class="seg wave-layers" role="group" aria-label={t('Chart shows')} ref={layerBar}>
         {LAYERS.map((l) => <button key={l} type="button" aria-pressed={layers === l} onClick={() => setLayers(l)}>{LAYER_LABEL[l]}</button>)}
       </div>
     )}
     <canvas
       ref={canvas} class="wave" tabIndex={0} role="application"
-      aria-label={`Waveform. Drag to select up to ${MAX_ANALYSIS_SECONDS} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it. Escape clears.`}
+      aria-label={t('Waveform. Drag to select up to {n} seconds. Enter starts a selection at the playhead. Arrow keys move the selection, Alt plus arrows resize it. Ctrl plus scroll or pinch to zoom. Double-tap a selection to play it. Escape clears.', { n: MAX_ANALYSIS_SECONDS })}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={key}
     />
@@ -427,12 +428,12 @@ export function Overview({ min, max, duration, slots, draft, view, onView }: { m
   };
   useEffect(draw);
   useEffect(() => { const ro = new ResizeObserver(draw); ro.observe(ref.current!); return () => ro.disconnect(); }, []);
-  const t = (cx: number) => { const r = ref.current!.getBoundingClientRect(); return ((cx - r.left) / r.width) * duration; };
+  const timeAt = (cx: number) => { const r = ref.current!.getBoundingClientRect(); return ((cx - r.left) / r.width) * duration; };
   const span = view.end - view.start;
-  const moveTo = (cx: number) => { const c = t(cx); onView(clampView({ start: c - span / 2, end: c + span / 2 }, duration)); };
+  const moveTo = (cx: number) => { const c = timeAt(cx); onView(clampView({ start: c - span / 2, end: c + span / 2 }, duration)); };
   return (
-    <canvas ref={ref} class="overview" role="slider" tabIndex={0} aria-label="Overview of the whole file. Drag, or use the arrow keys, to move the visible window."
-      aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={Math.round(Math.max(0, duration - span))} aria-valuenow={Math.round(view.start)} aria-valuetext={`Showing ${view.start.toFixed(1)} to ${view.end.toFixed(1)} seconds`}
+    <canvas ref={ref} class="overview" role="slider" tabIndex={0} aria-label={t('Overview of the whole file. Drag, or use the arrow keys, to move the visible window.')}
+      aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={Math.round(Math.max(0, duration - span))} aria-valuenow={Math.round(view.start)} aria-valuetext={t('Showing {from} to {to} seconds', { from: view.start.toFixed(1), to: view.end.toFixed(1) })}
       onKeyDown={(e) => {
         const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
         if (dir) { e.preventDefault(); const dt = dir * span * (e.shiftKey ? 1 : 0.25); onView(clampView({ start: view.start + dt, end: view.end + dt }, duration)); }

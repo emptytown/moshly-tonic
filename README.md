@@ -36,6 +36,14 @@ The Explorer's moods are **stylistic conventions from common practice** (which s
 `src/music/explorer.ts`. They are not learned from data and not validated against listeners. Chord names and Roman numerals are computed from semitone offsets, never typed, and are unit-tested.
 When the key is ambiguous (A minor / C major), the Explorer lets you choose the home key from the conformal set.
 
+## Language
+
+English, or Portuguese for whoever chose it in Moshly (cookie `moshly_lang`, package `@emptytown/moshly-lang` in `vendor/`). Tonic has no picker of its own.
+
+- Write a text in English where it is used, as `t('Slot {n}', { n })`, and its Portuguese in `src/lib/pt.ts` under the same English. `pnpm check:lang` fails when one is missing.
+- MCore answers in English and its results are saved and exported that way. `engineText()` (`src/lib/engineText.ts`) translates them as they are shown; after an MCore update, add its new texts there. The names of slots and results are also stored in English (`labelText()` in `src/state/slots.ts`).
+- In Portuguese a saved slot is a "seleção". Notes keep their letters (C, F♯), like the chords and Camelot, and the producers' words stay in English (delay, groove, half-time, release).
+
 ## Load and privacy rules
 
 | Rule | How it is met |
@@ -80,6 +88,7 @@ Node 22 and pnpm 10. MCore is installed from the package file in `vendor/` (see 
 pnpm install
 pnpm test          # app unit + integration tests (synthetic audio, no network)
 pnpm build         # type-check + production build into dist/, no warnings
+pnpm check:lang    # every text has its Portuguese
 pnpm size          # bundle budget report
 pnpm preview       # serve dist/ locally on :4173
 ```

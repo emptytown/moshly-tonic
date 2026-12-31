@@ -1,4 +1,5 @@
 import { MAX_ANALYSIS_SECONDS, MAX_SLOTS } from '../analysis/constants';
+import { t } from '../lib/lang';
 
 export interface Region { start: number; end: number }
 export interface Slot extends Region { id: string; name: string }
@@ -24,10 +25,17 @@ export function shiftRegion(r: Region, delta: number, duration: number): Region 
   return { start, end: start + len };
 }
 
+/** A slot's or a result's name as shown. It is stored in English, so scans made in one language read well in the other. */
+export function labelText(label: string): string {
+  const slot = /^Slot (\d+)$/.exec(label);
+  if (slot) return t('Slot {n}', { n: slot[1] });
+  return ({ 'Whole file': t('Whole file'), 'Whole file (first 60 s)': t('Whole file (first 60 s)'), Excluded: t('Excluded') } as Record<string, string>)[label] ?? label;
+}
+
 export const isFull = (slots: Slot[], cap = MAX_SLOTS) => slots.length >= cap;
 
 export function addSlot(slots: Slot[], r: Region, name?: string, cap = MAX_SLOTS): Slot[] {
-  if (isFull(slots, cap)) throw new Error(`All ${cap} slots are in use. Delete one first.`);
+  if (isFull(slots, cap)) throw new Error(t('All {cap} slots are in use. Delete one first.', { cap }));
   // Slots are numbered "Slot 1", "Slot 2"... (the first number not in use). Not letters: A-G read as note names (A = La).
   const used = new Set(slots.map((s) => s.name));
   let n = 1;

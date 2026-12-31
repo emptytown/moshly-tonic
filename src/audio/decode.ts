@@ -1,6 +1,7 @@
 import { ACCEPTED_EXTENSIONS, ANALYSIS_SAMPLE_RATE, MAX_DECODE_SECONDS, MAX_FILE_BYTES } from '../analysis/constants';
 import { oggDuration, sniffHeader, type HeaderInfo } from './header';
 import { parseWav } from './wav';
+import { t } from '../lib/lang';
 
 export interface Decoded {
   name: string;
@@ -12,12 +13,17 @@ export interface Decoded {
   overview: { min: Float32Array; max: Float32Array };
 }
 
+/** A file longer than what is decoded: said as it is, unlike the decoder's own errors. */
+class TooLong extends Error {
+  constructor(seconds: number) { super(t('This file is {n} min long. Decoding is limited to {max} min; trim it first.', { n: (seconds / 60).toFixed(0), max: MAX_DECODE_SECONDS / 60 })); }
+}
+
 /** Returns a human message when the file is not acceptable, otherwise null. */
 export function validateFile(file: { name: string; size: number }): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  if (!(ACCEPTED_EXTENSIONS as readonly string[]).includes(ext)) return `Unsupported format ".${ext}". Use WAV, MP3, FLAC or OGG.`;
-  if (file.size > MAX_FILE_BYTES) return `File is ${(file.size / 1048576).toFixed(1)} MB. The free plan accepts up to 25 MB.`;
-  if (file.size === 0) return 'The file is empty.';
+  if (!(ACCEPTED_EXTENSIONS as readonly string[]).includes(ext)) return t('Unsupported format ".{ext}". Use WAV, MP3, FLAC or OGG.', { ext });
+  if (file.size > MAX_FILE_BYTES) return t('File is {size} MB. The free plan accepts up to 25 MB.', { size: (file.size / 1048576).toFixed(1) });
+  if (file.size === 0) return t('The file is empty.');
   return null;
 }
 
@@ -49,7 +55,7 @@ export function makeContext(Ctor: typeof AudioContext = AudioContext): AudioCont
   try { return new Ctor(); } catch { /* prefixed only */ }
   const W = (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (W) return new W();
-  throw new Error('This browser cannot decode audio.');
+  throw new Error(t('This browser cannot decode audio.'));
 }
 
 /** The analysis runs at one sample rate: resample (with the browser's own resampler) when the decoder gave another one, e.g. 48 kHz after a rejected `sampleRate`. */
@@ -66,7 +72,7 @@ async function decodeWith(ctx: BaseAudioContext, buf: ArrayBuffer, header: Heade
   if (header.format === 'wav') {
     const w = parseWav(buf);
     if (w && w.channels[0].length > 0) {
-      if (w.channels[0].length / w.sampleRate > MAX_DECODE_SECONDS) throw new Error(`This file is ${(w.channels[0].length / w.sampleRate / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+      if (w.channels[0].length / w.sampleRate > MAX_DECODE_SECONDS) throw new TooLong(w.channels[0].length / w.sampleRate);
       try {
         const b = ctx.createBuffer(w.channels.length, w.channels[0].length, w.sampleRate);
         w.channels.forEach((c, i) => b.copyToChannel(c, i));
@@ -87,16 +93,16 @@ export async function decodeBuffer(buf: ArrayBuffer, name: string, size: number)
   }
   // A frame count or a header duration is certain; size over bitrate is a guess (cover art, variable bitrate), so only act on it when it is far over.
   if (header.durationSeconds && header.durationSeconds > MAX_DECODE_SECONDS * (header.durationApproximate ? 2 : 1)) {
-    throw new Error(`This file is ${(header.durationSeconds / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+    throw new TooLong(header.durationSeconds);
   }
   const ctx = makeContext();
   try {
     const audio = await toAnalysisRate(await decodeWith(ctx, buf, header));
-    if (audio.duration > MAX_DECODE_SECONDS) throw new Error(`This file is ${(audio.duration / 60).toFixed(0)} min long. Decoding is limited to ${MAX_DECODE_SECONDS / 60} min; trim it first.`);
+    if (audio.duration > MAX_DECODE_SECONDS) throw new TooLong(audio.duration);
     return { name, size, audio, duration: audio.duration, header, overview: overviewOf(audio.getChannelData(0), 1200) };
   } catch (e) {
-    if (e instanceof Error && /min long/.test(e.message)) throw e;
-    throw new Error('This browser could not decode the file. It may be damaged or use an unsupported codec.');
+    if (e instanceof TooLong) throw e;
+    throw new Error(t('This browser could not decode the file. It may be damaged or use an unsupported codec.'));
   } finally {
     ctx.close().catch(() => {});
   }
