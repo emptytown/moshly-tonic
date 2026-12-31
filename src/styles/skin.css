@@ -15,10 +15,10 @@
 /* Actions: lime fills with dark text, pill/rounded controls, a hard shadow in light mode */
 .skin-brutal :is(.mark, .btn.primary, .play, .chip.note.tonic, .chip.chord.now, .cb.home) { color: var(--nb-on); }
 .skin-brutal .chip.note.tonic small { color: var(--nb-on); }
-.skin-brutal .btn { border-radius: var(--nb-radius-control); border-width: var(--nb-border-width); font-weight: var(--nb-font-weight-strong); }
-.skin-brutal .btn.primary { box-shadow: var(--nb-shadow-sm); }
+.skin-brutal .btn { background: var(--nb-card); color: var(--nb-ink); box-shadow: var(--nb-shadow-sm); border-radius: var(--nb-radius-control); border-width: var(--nb-border-width); font-weight: var(--nb-font-weight-strong); }
+.skin-brutal .btn.primary { background: var(--nb-lime); border-color: var(--nb-line); }
 .skin-brutal .btn.primary:hover:not(:disabled) { box-shadow: var(--nb-shadow-elevate); }
-.skin-brutal .btn.primary:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+.skin-brutal .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
 .skin-brutal .chip { border-width: var(--nb-border-width); }
 @media (pointer: coarse) { .skin-brutal .btn { min-height: var(--nb-size-target-touch); } }
 
@@ -46,6 +46,36 @@
 
 /* Recording */
 .skin-brutal .rec-stop { background: var(--tonic-rec); border-color: var(--tonic-rec); color: var(--nb-on); }
+
+/* Opening screen, all four looks: the kit's title and badge, ink for what matters, muted only for the small print */
+.home { color: var(--nb-ink); }
+.home .hero { justify-items: center; }
+.home .hero h1.m-title { font-size: clamp(30px, 8.6vw, 42px); transform-origin: center; }
+.home .hero p { margin-top: 6px; color: var(--nb-ink); }
+.home .or { color: var(--nb-muted); font-weight: var(--nb-font-weight-strong); }
+/* Neo Brut: the record button is a flat, outlined key with a hard shadow that goes down when pressed. No glow. */
+.skin-brutal .rec-big { background: var(--nb-card); border: var(--nb-border-width) solid var(--nb-line); box-shadow: var(--nb-shadow-lg); transition: transform .08s, box-shadow .08s; }
+.skin-brutal .rec-big i { background: var(--nb-red); border: var(--nb-border-width) solid var(--nb-line); }
+.skin-brutal .rec-big:hover:not(:disabled) { transform: none; }
+.skin-brutal .rec-big:active:not(:disabled) { transform: translate(5px, 5px); box-shadow: 1px 1px 0 0 var(--nb-shadow-color); }
+.skin-brutal .rec-hero { gap: 14px; }
+.skin-brutal .or::before, .skin-brutal .or::after { height: var(--nb-border-width); background: var(--nb-line); }
+.top .m-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+
+/* The live recorder carries .big (large numbers): its small texts keep normal spacing */
+.recorder.live.big { font-size: 15px; font-weight: inherit; letter-spacing: 0; }
+.skin-brutal .rec-controls .rec-stop { border: var(--nb-border-width) solid var(--nb-line); box-shadow: var(--nb-shadow-sm); }
+.skin-brutal .rec-controls .rec-stop i { background: var(--nb-on); }
+.seg.look button { justify-content: center; }
+.skin-brutal .seg.look { border: var(--nb-border-width) solid var(--nb-line); border-radius: calc(var(--nb-radius-control) + 4px); background: var(--nb-card); box-shadow: var(--nb-shadow-sm); }
+.skin-brutal .seg.look button { border-radius: var(--nb-radius-control); }
+.skin-brutal .seg.look button[aria-pressed=true] { background: var(--nb-lime); color: var(--nb-on); }
+
+/* Round actions: outlined discs with a hard shadow, dark icon on colour */
+.skin-brutal .rb-disc { border: var(--nb-border-width) solid var(--nb-line); box-shadow: var(--nb-shadow-sm); }
+.skin-brutal .rbtn:is([data-tone=accent], [data-tone=magenta], [data-tone=red], [data-tone=amber]) { --on: var(--nb-on); }
+.skin-brutal .rbtn[data-tone=magenta] { --disc: var(--nb-purple); }
+.skin-brutal .rbtn[data-tone=amber] { --disc: #FFC24D; }
 
 /* Result tiles (BPM, loudness...) carry no slot colour: plain card */
 .skin-brutal .tiles .tile { background: var(--nb-card); border-color: var(--nb-line); }

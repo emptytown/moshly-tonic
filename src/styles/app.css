@@ -1,5 +1,7 @@
 @import './tokens.css';
-@import './neo-brut/neo-brut.css';
+@import './fonts.css';
+@import './moshly.css';
+@import './moshly-kit.css';
 @import './neo-brut/neo-brut-bridge.css';
 @import './neo-brut/tonic.css';
 

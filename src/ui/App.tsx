@@ -313,7 +313,7 @@ export function App() {
     <div class={`app v2${shell.inShell ? ' framed' : ''}`} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <header class="top">
         <div class="logo"><span class="mark">T</span><b>Tonic</b></div>
-        <div class="right"><span class="pill"><i /> Nothing is uploaded</span></div>
+        <div class="right"><span class="m-badge"><i /> Nothing is uploaded</span></div>
       </header>
 
       <main>
@@ -321,7 +321,7 @@ export function App() {
 
         {!dec && (
           <section class={`home drop ${over ? 'over' : ''}`} aria-busy={decoding}>
-            {!recLive && <div class="hero"><h1>What key is this?</h1><p>Play it, sing it, or drop a song. Tonic hears the key, the notes and the tempo, right here on your device.</p></div>}
+            {!recLive && <div class="hero"><h1 class="m-title">What key is this?</h1><p>Play it, sing it, or drop a song. Tonic hears the key, the notes and the tempo, right here on your device.</p></div>}
             <Recorder hero onLive={setRecLive} onRecorded={loadRecording} onError={setError} onStart={() => setError(null)} disabled={decoding} label="Record with the microphone" />
             {!recLive && <>
               <div class="or" aria-hidden="true"><span>or</span></div>

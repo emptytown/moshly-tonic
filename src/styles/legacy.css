@@ -1,15 +1,26 @@
-/* Legacy Purple (the v2.5 look, default): the data colours and the --nb-* names that the newer parts (sheets, popup,
-   input, history, drag ghost) read, mapped to the Moshly purple tokens. Neo Brut (.skin-brutal) overrides all of this. */
+/* Legacy Purple: Tonic's data colours. Everything else comes from the Moshly tokens (moshly.css), day and night. */
 :root:not(.skin-brutal) {
   --tonic-slot-1: #6B5CFF; --tonic-slot-2: #C026D3; --tonic-slot-3: #00E5FF; --tonic-slot-4: #FBBF24;
   --tonic-on: #0E0F14; --tonic-draft: #E6E7EB; --tonic-wave-bg: #0F1019; --tonic-wave-low: #7C6DFF; --tonic-wave-mid: #C026D3; --tonic-wave-high: #00E5FF;
   --tonic-led-tonic: #00E5FF; --tonic-led-in: #6B5CFF; --tonic-led-hot: #00E5FF; --tonic-level: #4ADE80; --tonic-level-hot: #F87171; --tonic-rec: #F87171;
-  --nb-paper: #0E0F14; --nb-paper-2: #141624; --nb-card: #1B1E2E; --nb-ink: #E6E7EB; --nb-muted: #A4A7B5; --nb-line: #24273A; --nb-line-strong: #2D3048;
-  --nb-lime: #6B5CFF; --nb-lime-hover: #7C6DFF; --nb-purple: #C026D3; --nb-red: #F87171; --nb-on: #FFFFFF; --nb-focus: #7C6DFF;
-  --nb-border-width: 1px; --nb-radius-control: 12px; --nb-radius-block: 20px; --nb-shadow-sm: none; --nb-shadow-md: 0 12px 32px rgba(0, 0, 0, .35); --nb-shadow-elevate: none;
-  --nb-font-family-base: Inter, system-ui, sans-serif; --nb-font-family-display: Inter, system-ui, sans-serif;
-  --nb-font-weight-label: 600; --nb-font-weight-display: 700; --nb-font-weight-strong: 600;
 }
+.skin-legacy { --font-sans: var(--nb-font-family-base); }
+/* Legacy day: the older --color-* names follow the day tokens, and the data colours get dark enough to read on white */
+.skin-legacy.theme-light {
+  --color-bg-primary: var(--nb-paper); --color-bg-secondary: var(--nb-paper-2); --color-bg-surface: var(--nb-card); --color-bg-overlay: color-mix(in srgb, var(--nb-paper) 85%, transparent);
+  --color-text-primary: var(--nb-ink); --color-text-secondary: var(--nb-muted); --color-text-tertiary: #5F6480; --color-text-inverted: #FFFFFF;
+  --color-accent-hover: #5B4DFF; --color-accent-text: #4B3DEB; --color-accent-muted: color-mix(in srgb, var(--nb-lime) 40%, var(--nb-card));
+  --color-border-subtle: var(--nb-line); --color-border-strong: var(--nb-line-strong); --color-cyan: #0E7490;
+  --color-success: #15803D; --color-warning: #A15C00; --color-error: var(--nb-red-ink); --color-info: #1D4ED8;
+  --tonic-slot-1: #5B4DFF; --tonic-slot-2: #A21CAF; --tonic-slot-3: #0E7490; --tonic-slot-4: #B45309;
+  --tonic-on: #FFFFFF; --tonic-draft: #0E0F14; --tonic-wave-bg: #FFFFFF; --tonic-wave-low: #5B4DFF; --tonic-wave-mid: #A21CAF; --tonic-wave-high: #0E7490;
+  --tonic-led-tonic: #0E7490; --tonic-led-in: #6B5CFF; --tonic-led-hot: #0E7490; --tonic-level: #15803D; --tonic-level-hot: #DC2626; --tonic-rec: #DC2626;
+}
+.skin-legacy :is(.mark, .btn.primary, .play, .chip.note.tonic, .chip.note.tonic small, .chip.chord.now, .chip.chord.now b, .tile-note.tonic) { color: var(--nb-on); }
+.skin-legacy .rec-controls .rec-stop i { background: var(--nb-on); }
+.skin-legacy.theme-light .rbtn[data-tone=amber] { --on: #FFFFFF; }
+.skin-legacy.theme-light .rb-disc { box-shadow: var(--nb-shadow-sm); }
+.skin-legacy.theme-light .in-tuner .note.in { color: var(--tonic-level); }
 /* the purple look draws soft, not hard-edged: no ink outlines or offset shadows on the floating controls */
 :root:not(.skin-brutal) :is(.sheet-close, .carry-ghost, .history-row small.kept) { border-color: transparent; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
 :root:not(.skin-brutal) .sheet-close { color: #fff; }

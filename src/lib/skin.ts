@@ -1,17 +1,17 @@
 import { onReturn, sharedFamily, sharedMode, type Family, type Mode } from './moshlySkins';
 
 /**
- * Skins of the Moshly family: Neo Brut (emptytown/moshly-design-tokens, skins/tonic.css:
- * <html class="skin-brutal" data-app="tonic">, plus theme-light) and Legacy Purple (the v2.5 look, dark).
- * Tonic follows the user's choice from the hub and the other apps (MoshlySkins: cookies moshly_skin / moshly_theme
- * on .moshly.io). Without a cookie: ?skin= / ?theme= from the launch URL, then Neo Brut (the family default) in the
- * system appearance. Re-checked when the user comes back to the tab, so a change made in the hub shows up here.
+ * Skins of the Moshly family, as in emptytown/moshly-design-tokens (dist/moshly.css): Neo Brut or Legacy Purple, day or
+ * night = <html class="skin-brutal|skin-legacy [theme-light]" data-app="tonic">.
+ * Tonic follows the user's choice in Moshly (MoshlySkins: cookies moshly_skin / moshly_theme on .moshly.io).
+ * Without a cookie: ?skin= / ?theme= from the launch URL, then Neo Brut night, the same default as Moshly and the other
+ * tools (never the phone's own appearance). Re-checked when the user comes back, so a change made in Moshly shows up here.
  */
-export function pickSkin(search: string, family: Family | null, mode: Mode | null, systemLight: boolean): { skin: Family; light: boolean } {
+export function pickSkin(search: string, family: Family | null, mode: Mode | null): { skin: Family; light: boolean } {
   const q = new URLSearchParams(search);
   const askedSkin = q.get('skin'), askedTheme = q.get('theme');
   const skin: Family = family ?? (askedSkin === 'legacy' ? 'legacy' : 'neo');
-  const light = mode ? mode === 'light' : askedTheme === 'light' || askedTheme === 'dark' ? askedTheme === 'light' : systemLight;
+  const light = mode ? mode === 'light' : askedTheme === 'light';
   return { skin, light };
 }
 
@@ -20,19 +20,18 @@ let watching = false;
 export function applySkin(doc: Document = document, win: Window = window): void {
   const html = doc.documentElement;
   html.dataset.app = 'tonic';
-  const media = win.matchMedia?.('(prefers-color-scheme: light)');
   const set = () => {
-    const { skin, light } = pickSkin(win.location.search, sharedFamily()?.value ?? null, sharedMode()?.value ?? null, !!media?.matches);
+    const { skin, light } = pickSkin(win.location.search, sharedFamily()?.value ?? null, sharedMode()?.value ?? null);
     const neo = skin === 'neo';
     html.classList.toggle('skin-brutal', neo);
-    html.classList.toggle('theme-light', neo && light);
-    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', !neo ? '#0E0F14' : light ? '#FFF3DD' : '#181818');
+    html.classList.toggle('skin-legacy', !neo);
+    html.classList.toggle('theme-light', light);
+    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', neo ? (light ? '#FFF3DD' : '#181818') : light ? '#F5F6FA' : '#0E0F14');
     win.dispatchEvent(new Event('moshly:skin'));
   };
   set();
   if (watching) return;
   watching = true;
-  media?.addEventListener?.('change', set);
   onReturn(set);
 }
 
