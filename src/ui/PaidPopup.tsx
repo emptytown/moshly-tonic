@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { t } from '../lib/lang';
 
 export type PaidFeature = 'input' | 'complex';
 const WHAT: Record<PaidFeature, { name: string; does: string }> = {
-  input: { name: 'Input', does: 'Live peak, tuner and RTA from your microphone.' },
-  complex: { name: 'Complicated', does: 'The spectrum behind the waveform, 4 selections and the Explorer.' },
+  input: { name: t('Input'), does: t('Live peak, tuner and RTA from your microphone.') },
+  complex: { name: t('Complicated'), does: t('The spectrum behind the waveform, 4 selections and the Explorer.') },
 };
 
 /** A paid feature tapped on a plan that does not have it: what it is, and where to get it. */
@@ -21,13 +22,13 @@ export function PaidPopup({ feature, plansUrl, linkTarget, signInUrl, onClose }:
     <div class="paid-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="paid-popup" role="alertdialog" aria-modal="true" aria-labelledby="paid-title" aria-describedby="paid-text">
         <small>{w.name.toUpperCase()}</small>
-        <h3 id="paid-title">A bonus for Moshly members</h3>
-        <p id="paid-text">{w.does} Tonic is free; on any paid Moshly plan it comes with this too, in the same free slot.</p>
+        <h3 id="paid-title">{t('A bonus for Moshly members')}</h3>
+        <p id="paid-text">{w.does} {t('Tonic is free; on any paid Moshly plan it comes with this too, in the same free slot.')}</p>
         <div class="paid-actions">
-          <a class="btn primary" href={plansUrl} target={linkTarget} rel="noopener">See plans</a>
+          <a class="btn primary" href={plansUrl} target={linkTarget} rel="noopener">{t('See plans')}</a>
           <button class="btn" ref={ok} onClick={onClose}>OK</button>
         </div>
-        {signInUrl && <p class="paid-signin">Already on a paid plan? <a href={signInUrl}>Open Tonic in Moshly</a></p>}
+        {signInUrl && <p class="paid-signin">{t('Already on a paid plan?')} <a href={signInUrl}>{t('Open Tonic in Moshly')}</a></p>}
       </div>
     </div>
   );

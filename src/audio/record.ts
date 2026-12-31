@@ -1,3 +1,4 @@
+import { t } from '../lib/lang';
 
 /** Records from the microphone inside the page. The sound never leaves the browser: it is kept as a Blob and decoded like a dropped file. */
 
@@ -22,10 +23,10 @@ export const extensionOf = (mime: string) => (/mp4|aac/.test(mime) ? 'm4a' : /og
 /** Human message for the ways getUserMedia fails. */
 export function micErrorMessage(e: unknown): string {
   const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone access was blocked. Allow it in the browser address bar or settings, then try again.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone was found on this device.';
-  if (name === 'NotReadableError') return 'The microphone is in use by another app.';
-  return 'Recording could not start in this browser.';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return t('Microphone access was blocked. Allow it in the browser address bar or settings, then try again.');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return t('No microphone was found on this device.');
+  if (name === 'NotReadableError') return t('The microphone is in use by another app.');
+  return t('Recording could not start in this browser.');
 }
 
 export interface Recording {
@@ -87,7 +88,7 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
     pitch() { analyser.getFloatTimeDomainData(buf); return livePitch(buf, ctx!.sampleRate); },
     stop: () => new Promise((resolve, reject) => {
       const seconds = (performance.now() - t0) / 1000, type = recorder.mimeType || mime || 'audio/webm';
-      recorder.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error('Nothing was recorded.')); };
+      recorder.onstop = () => { release(); chunks.length ? resolve({ blob: new Blob(chunks, { type }), seconds, mime: type }) : reject(new Error(t('Nothing was recorded.'))); };
       if (recorder.state === 'inactive') recorder.onstop(new Event('stop')); else recorder.stop();
     }),
     cancel() { recorder.onstop = null; if (recorder.state !== 'inactive') recorder.stop(); release(); },

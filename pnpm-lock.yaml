@@ -11,6 +11,9 @@ importers:
       '@emptytown/mcore':
         specifier: file:vendor/emptytown-mcore-1.6.0.tgz
         version: file:vendor/emptytown-mcore-1.6.0.tgz
+      '@emptytown/moshly-lang':
+        specifier: file:vendor/emptytown-moshly-lang-1.0.0.tgz
+        version: file:vendor/emptytown-moshly-lang-1.0.0.tgz
       preact:
         specifier: ^11.2.0
         version: 11.2.0
@@ -135,6 +138,10 @@ packages:
   '@emptytown/mcore@file:vendor/emptytown-mcore-1.6.0.tgz':
     resolution: {integrity: sha512-fmq7de3JJa1xdSknCL/Y/hVaQVN+x+uKdpN76tQwOlcogR83w/2vIHp8+pCBP9GMg/mV81uFtDTSiHSkqBNOtQ==, tarball: file:vendor/emptytown-mcore-1.6.0.tgz}
     version: 1.6.0
+
+  '@emptytown/moshly-lang@file:vendor/emptytown-moshly-lang-1.0.0.tgz':
+    resolution: {integrity: sha512-jBMCWxcC1MQAyOECkuRq9pIqu5zxLtsfRUrsE9DlwApZPksqKb1BGByR5XDyN1zM5PwEk+1NIGQ3qNpW2qW5nA==, tarball: file:vendor/emptytown-moshly-lang-1.0.0.tgz}
+    version: 1.0.0
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1151,6 +1158,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@emptytown/mcore@file:vendor/emptytown-mcore-1.6.0.tgz': {}
+
+  '@emptytown/moshly-lang@file:vendor/emptytown-moshly-lang-1.0.0.tgz': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true

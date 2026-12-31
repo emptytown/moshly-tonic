@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { openLiveInput, type LiveFrame, type LiveInput } from '../audio/live';
 import { micErrorMessage } from '../audio/record';
 import { hex6, rgbOf, skinColor } from '../lib/skin';
+import { t } from '../lib/lang';
 
 const HOLD_MS = 1500;
 const fmtDb = (d: number) => (Number.isFinite(d) && d > -120 ? `${d >= 0 ? '+' : ''}${d.toFixed(1)}` : '—'); // silence reads as a dash, not minus infinity
@@ -69,43 +70,43 @@ export function InputScreen({ onClose }: { onClose(): void }) {
   const p = frame?.pitch ?? null, cents = p ? p.cents : 0, inTune = !!p && Math.abs(cents) <= 5;
   const meter = Math.max(0, Math.min(1, ((frame?.peakDb ?? -Infinity) + 60) / 60));
   return (
-    <div class="report-sheet input-screen" role="dialog" aria-modal="true" aria-label="Input" tabIndex={-1} ref={sheet}>
-      <div class="report-top"><h2>Input</h2></div>
+    <div class="report-sheet input-screen" role="dialog" aria-modal="true" aria-label={t('Input')} tabIndex={-1} ref={sheet}>
+      <div class="report-top"><h2>{t('Input')}</h2></div>
       <div class="report-body">
         {error && <p class="error" role="alert">{error}</p>}
-        <section class="card in-peak" aria-label="Peak">
-          <small>PEAK</small>
-          <div class="row between"><b class="big mono" aria-live="off">{fmtDb(frame?.peakDb ?? -Infinity)}<span> dBFS</span></b><span class="muted mono">hold {fmtDb(hold)}</span></div>
+        <section class="card in-peak" aria-label={t('Peak')}>
+          <small>{t('PEAK')}</small>
+          <div class="row between"><b class="big mono" aria-live="off">{fmtDb(frame?.peakDb ?? -Infinity)}<span> dBFS</span></b><span class="muted mono">{t('hold {level}', { level: fmtDb(hold) })}</span></div>
           <div class={`in-meter ${(frame?.peakDb ?? -99) > -3 ? 'hot' : (frame?.peakDb ?? -99) > -12 ? 'warm' : ''}`}><i style={{ width: `${meter * 100}%` }} /></div>
           <span class="muted">RMS {fmtDb(frame?.rmsDb ?? -Infinity)} dBFS</span>
         </section>
-        <section class="card in-levels" aria-label="Sound level, A-weighted">
-          <div class="row between"><small>LEVEL · dBFS(A)</small><button class="chip btn-chip" onClick={() => liveRef.current?.resetMeter()}>Reset</button></div>
+        <section class="card in-levels" aria-label={t('Sound level, A-weighted')}>
+          <div class="row between"><small>{t('LEVEL · dBFS(A)')}</small><button class="chip btn-chip" onClick={() => liveRef.current?.resetMeter()}>{t('Reset')}</button></div>
           <div class="in-grid mono">
             <div><small>LAF</small><b>{fmtDb(frame?.levels.laf ?? -Infinity)}</b><span class="muted">max {fmtDb(frame?.levels.lafMax ?? -Infinity)}</span></div>
             <div><small>LAS</small><b>{fmtDb(frame?.levels.las ?? -Infinity)}</b><span class="muted">max {fmtDb(frame?.levels.lasMax ?? -Infinity)}</span></div>
             <div><small>LAeq</small><b>{fmtDb(frame?.levels.laeq ?? -Infinity)}</b><span class="muted">{frame ? `${Math.floor(frame.levels.seconds)} s` : ''}</span></div>
-            <div><small>LCpeak</small><b>{fmtDb(frame?.levels.lcpeak ?? -Infinity)}</b><span class="muted">true pk {fmtDb(frame?.levels.truePeak ?? -Infinity)}</span></div>
+            <div><small>LCpeak</small><b>{fmtDb(frame?.levels.lcpeak ?? -Infinity)}</b><span class="muted">{t('true pk {level}', { level: fmtDb(frame?.levels.truePeak ?? -Infinity) })}</span></div>
           </div>
         </section>
-        <section class="card in-tuner" aria-label="Tuner">
-          <small>TUNER</small>
+        <section class="card in-tuner" aria-label={t('Tuner')}>
+          <small>{t('TUNER')}</small>
           <div class="row between">
             <b class={`note ${inTune ? 'in' : ''}`}>{p ? p.note : '—'}</b>
-            <div class="hz"><b class="mono">{p ? p.hz.toFixed(1) : '—'}</b><span> Hz</span><div class="muted mono">{p ? `${cents >= 0 ? '+' : ''}${cents} cents` : 'play a note'}</div></div>
+            <div class="hz"><b class="mono">{p ? p.hz.toFixed(1) : '—'}</b><span> Hz</span><div class="muted mono">{p ? `${cents >= 0 ? '+' : ''}${cents} cents` : t('play a note')}</div></div>
           </div>
-          <div class="in-needle" role="img" aria-label={p ? `${p.note}, ${cents >= 0 ? '+' : ''}${cents} cents${inTune ? ', in tune' : cents < 0 ? ', flat' : ', sharp'}` : 'No note'}>
+          <div class="in-needle" role="img" aria-label={p ? `${p.note}, ${cents >= 0 ? '+' : ''}${cents} cents${inTune ? ', ' + t('in tune') : cents < 0 ? ', ' + t('flat') : ', ' + t('sharp')}` : t('No note')}>
             <span class="window" /><i style={{ left: `${50 + Math.max(-50, Math.min(50, cents))}%`, opacity: p ? 1 : 0.25 }} />
-            <span class="side flat" aria-hidden="true">{p && cents < -5 ? '◀ flat' : ''}</span><span class="side sharp" aria-hidden="true">{p && cents > 5 ? 'sharp ▶' : ''}</span>
+            <span class="side flat" aria-hidden="true">{p && cents < -5 ? `◀ ${t('flat')}` : ''}</span><span class="side sharp" aria-hidden="true">{p && cents > 5 ? `${t('sharp')} ▶` : ''}</span>
           </div>
         </section>
-        <section class="card in-rta" aria-label="RTA, third-octave levels">
-          <small>RTA · 1/3 OCTAVE</small>
+        <section class="card in-rta" aria-label={t('RTA, third-octave levels')}>
+          <small>{t('RTA · 1/3 OCTAVE')}</small>
           <canvas ref={rta} class="rta" />
         </section>
-        <p class="muted">dBFS from your microphone, not a calibrated SPL meter (phone microphones also roll off the lows). Nothing is recorded or sent.</p>
+        <p class="muted">{t('dBFS from your microphone, not a calibrated SPL meter (phone microphones also roll off the lows). Nothing is recorded or sent.')}</p>
       </div>
-      <SheetClose onClose={onClose} label="Close the input" />
+      <SheetClose onClose={onClose} label={t('Close the input')} />
     </div>
   );
 }

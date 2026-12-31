@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AnalysisResult } from '@emptytown/mcore/music';
 import { NOTE_NAMES, type KeyId, type Mode } from '@emptytown/mcore/music';
 import { MOODS, explore, relatedKeys, scaleSet, type MoodId } from '../music/explorer';
+import { engineText } from '../lib/engineText';
+import { t } from '../lib/lang';
 import { playProgression, stopAudition } from './audition';
 import { GrooveCard } from './GrooveCard';
 
@@ -52,44 +54,44 @@ export function Explorer({ r }: { r: AnalysisResult }) {
   };
 
   return (
-    <section class="card explorer" aria-label="Explorer">
+    <section class="card explorer" aria-label={t('Explorer')}>
       <div class="row between wrap gap">
-        <div><h3>EXPLORER</h3><p class="muted">Pick a mood and get notes, chords, progressions and tempo ideas for your key. Conventions, not rules.</p></div>
+        <div><h3>{t('EXPLORER')}</h3><p class="muted">{t('Pick a mood and get notes, chords, progressions and tempo ideas for your key. Conventions, not rules.')}</p></div>
         <div class="row gap center wrap">
-          {keys.length > 1 && <div class="seg" role="group" aria-label="Home key">{keys.map((k, i) => <button key={k.name} aria-pressed={i === keyIdx} onClick={() => { stopAudition(); setKeyIdx(i); }}>{k.name}</button>)}</div>}
+          {keys.length > 1 && <div class="seg" role="group" aria-label={t('Home key')}>{keys.map((k, i) => <button key={k.name} aria-pressed={i === keyIdx} onClick={() => { stopAudition(); setKeyIdx(i); }}>{engineText(k.name)}</button>)}</div>}
           <label class="bpm">BPM <input type="number" min={30} max={240} value={typed ?? bpm} onInput={(e) => typeBpm(e.currentTarget.value)} onBlur={endTyping} /></label>
           {detected && <><button class="chip btn-chip" onClick={() => { setTyped(null); setBpm(Math.max(30, Math.round(bpm / 2))); }}>½×</button><button class="chip btn-chip" onClick={() => { setTyped(null); setBpm(Math.min(240, bpm * 2)); }}>2×</button></>}
         </div>
       </div>
 
-      <div class="piano" role="img" aria-label={`Notes of ${ex.scaleLabel} against the notes heard in your audio`}>
+      <div class="piano" role="img" aria-label={t('Notes of {scale} against the notes heard in your audio', { scale: ex.scaleLabel })}>
         {NOTE_NAMES.map((n, pc) => (
-          <div key={n} class={`pc ${inScale.has(pc) ? 'in' : 'out'} ${role[pc] ?? ''}`} title={inScale.has(pc) ? `${n}: in ${ex.scaleLabel}` : `${n}: outside ${ex.scaleLabel}`}>
+          <div key={n} class={`pc ${inScale.has(pc) ? 'in' : 'out'} ${role[pc] ?? ''}`} title={inScale.has(pc) ? t('{note}: in {scale}', { note: n, scale: ex.scaleLabel }) : t('{note}: outside {scale}', { note: n, scale: ex.scaleLabel })}>
             <i style={{ height: `${Math.max(3, (r.chroma[pc] / maxChroma) * 100)}%` }} /><b>{n}</b>
           </div>
         ))}
       </div>
-      <p class="muted piano-note">Bars: how much of each note your audio contains. Lit keys: the notes of {ex.scaleLabel}.</p>
+      <p class="muted piano-note">{t('Bars: how much of each note your audio contains. Lit keys: the notes of {scale}.', { scale: ex.scaleLabel })}</p>
 
-      <div class="moods" role="group" aria-label="Mood">
+      <div class="moods" role="group" aria-label={t('Mood')}>
         {MOODS.map((m) => <button key={m.id} class={m.id === moodId ? 'on' : ''} aria-pressed={m.id === moodId} onClick={() => { stopAudition(); setMoodId(m.id); }}>{m.label}</button>)}
       </div>
       <p class="muted">{ex.mood.blurb}</p>
 
       <div class="card inner scale-card">
-        <h3>SCALE · {ex.scaleLabel.toUpperCase()}</h3>
-        <p class="muted">{ex.why} Tap a note or a chord to hear it.</p>
+        <h3>{t('SCALE · {scale}', { scale: ex.scaleLabel.toUpperCase() })}</h3>
+        <p class="muted">{ex.why} {t('Tap a note or a chord to hear it.')}</p>
 
         <div class="sub-head">
-          <span>Notes</span>
-          <span class="legend"><span><i class="sw tonic" />home</span><span><i class="sw colour" />colour</span><span><i class="sw stable" />chord tone</span></span>
+          <span>{t('Notes')}</span>
+          <span class="legend"><span><i class="sw tonic" />{t('home')}</span><span><i class="sw colour" />{t('colour')}</span><span><i class="sw stable" />{t('chord tone')}</span></span>
         </div>
         <div class="tiles" style={{ '--n': ex.notes.length + 1 }}>
           {[...ex.notes, { ...ex.notes[0], degree: '8', octave: true }].map((n) => {
             const id = `n${n.pc}${'octave' in n ? 'o' : ''}`;
             return (
               <button key={id} class={`tile-note ${n.role}${hearing === id ? ' now' : ''}`} onClick={() => hear(id, ['octave' in n ? n.pc + 12 : n.pc], 1)}
-                title={n.role === 'tonic' ? 'Home note' : n.role === 'stable' ? 'Stable chord tone: safe to land on' : n.role === 'colour' ? 'The note that gives this mode its colour' : 'Passing note'} aria-label={`Play ${n.name}, degree ${n.degree}`}>
+                title={n.role === 'tonic' ? t('Home note') : n.role === 'stable' ? t('Stable chord tone: safe to land on') : n.role === 'colour' ? t('The note that gives this mode its colour') : t('Passing note')} aria-label={t('Play {note}, degree {degree}', { note: n.name, degree: n.degree })}>
                 <small>{n.degree}</small><b>{n.name}</b>
               </button>
             );
@@ -97,21 +99,21 @@ export function Explorer({ r }: { r: AnalysisResult }) {
         </div>
 
         {ex.chords.length > 0 && <>
-          <div class="sub-head"><span>Chords</span></div>
+          <div class="sub-head"><span>{t('Chords')}</span></div>
           <div class="tiles" style={{ '--n': ex.chords.length + 1 }}>
             {ex.chords.map((c, ci) => (
-              <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` || (hearing === 'all' && allAt === ci) ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={`Play ${c.name}, ${c.numeral}`}>
+              <button key={c.numeral} class={`tile-chord${hearing === `c${c.numeral}` || (hearing === 'all' && allAt === ci) ? ' now' : ''}`} onClick={() => hear(`c${c.numeral}`, c.pcs, 1.8)} aria-label={t('Play {name}, {numeral}', { name: c.name, numeral: c.numeral })}>
                 <small>{c.numeral}</small><b>{c.name}</b>
               </button>
             ))}
-            <button class={`tile-chord all${hearing === 'all' ? ' now' : ''}`} onClick={hearAll} aria-label={hearing === 'all' ? 'Stop' : 'Play every chord of the scale'}>
-              <small>{hearing === 'all' ? 'stop' : 'all'}</small><b>{hearing === 'all' ? '■' : '▶'}</b>
+            <button class={`tile-chord all${hearing === 'all' ? ' now' : ''}`} onClick={hearAll} aria-label={hearing === 'all' ? t('Stop') : t('Play every chord of the scale')}>
+              <small>{hearing === 'all' ? t('stop') : t('all')}</small><b>{hearing === 'all' ? '■' : '▶'}</b>
             </button>
           </div>
         </>}
 
         {ex.alsoTry.length > 0 && <>
-          <div class="sub-head"><span>Also try</span></div>
+          <div class="sub-head"><span>{t('Also try')}</span></div>
           <div class="also">{ex.alsoTry.map((a) => <span key={a.label} class="also-item">{a.label}</span>)}</div>
         </>}
       </div>
@@ -119,11 +121,11 @@ export function Explorer({ r }: { r: AnalysisResult }) {
       <GrooveCard r={r} />
 
       <details class="collapse" open>
-      <summary><h3>PROGRESSIONS TO TRY</h3><span class="muted">tap to hear</span></summary>
+      <summary><h3>{t('PROGRESSIONS TO TRY')}</h3><span class="muted">{t('tap to hear')}</span></summary>
       <div class="progs">
         {ex.progressions.map((p, pi) => (
           <div key={p.name} class={`prog ${playing?.prog === pi ? 'playing' : ''}`}>
-            <div class="row between"><b>{p.name}</b><button class="btn sm" onClick={() => play(pi)} aria-label={`${playing?.prog === pi ? 'Stop' : 'Play'} ${p.name}`}>{playing?.prog === pi ? '■ Stop' : '▶ Play'}</button></div>
+            <div class="row between"><b>{p.name}</b><button class="btn sm" onClick={() => play(pi)} aria-label={`${playing?.prog === pi ? t('Stop') : t('Play')} ${p.name}`}>{playing?.prog === pi ? t('■ Stop') : t('▶ Play')}</button></div>
             <div class="chips">{p.chords.map((c, ci) => <span key={ci} class={`chip chord ${playing?.prog === pi && playing.chord === ci ? 'now' : ''}`}>{c.name}</span>)}</div>
             <div class="muted mono">{p.numerals}</div>
             <p class="muted">{p.why}</p>
@@ -134,10 +136,10 @@ export function Explorer({ r }: { r: AnalysisResult }) {
       </details>
 
       <details class="collapse" open>
-      <summary><h3>RELATED KEYS</h3><span class="muted">Camelot {rel.camelot}</span></summary>
+      <summary><h3>{t('RELATED KEYS')}</h3><span class="muted">Camelot {rel.camelot}</span></summary>
       <div class="list">
         <div><b>Camelot</b><span class="chip accent">{rel.camelot}</span>{rel.compatible.map((c) => <span class="chip" key={c.code} title={c.why}>{c.code} · {c.name}</span>)}</div>
-        <div><b>Related keys</b><span class="chip">relative {rel.relative}</span><span class="chip">parallel {rel.parallel}</span></div>
+        <div><b>{t('Related keys')}</b><span class="chip">{t('relative {key}', { key: rel.relative })}</span><span class="chip">{t('parallel {key}', { key: rel.parallel })}</span></div>
       </div>
       </details>
     </section>

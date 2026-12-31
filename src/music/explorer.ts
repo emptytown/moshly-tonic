@@ -5,6 +5,8 @@
  * computed from semitone offsets, never typed by hand, so they cannot drift apart.
  */
 import { NOTE_NAMES, camelotCode, camelotCompatible, keyName, parallelOf, relativeOf, scaleById, scalePitchClasses, type KeyId, type Mode } from '@emptytown/mcore/music';
+import { engineText } from '../lib/engineText';
+import { t } from '../lib/lang';
 
 export type Quality = 'maj' | 'min' | 'dim' | 'aug' | 'dom7' | 'maj7' | 'min7' | 'sus4';
 export interface ChordSpec { offset: number; quality: Quality }
@@ -65,30 +67,30 @@ const c = (offset: number, quality: Quality): ChordSpec => ({ offset, quality })
 const P = (name: string, why: string, ...chords: ChordSpec[]): Progression => ({ name, why, chords });
 
 export const MOODS: Mood[] = [
-  { id: 'uplifting', label: 'Uplifting', blurb: 'Open, bright, forward-leaning.', bpm: { min: 110, max: 130, note: 'Pop, house and indie live here.' },
-    major: { scaleId: 'major', alsoTry: ['lydian', 'major-pentatonic'], why: 'The plain major scale is the default sound of happy.', progressions: [P('The pop four', 'Tonic, dominant, relative minor, subdominant: the most used loop in pop.', c(0, 'maj'), c(7, 'maj'), c(9, 'min'), c(5, 'maj')), P('Rise and land', 'Starts from the relative minor and resolves up to the tonic.', c(9, 'min'), c(5, 'maj'), c(0, 'maj'), c(7, 'maj')), P('Plain cadence', 'The oldest resolution there is.', c(0, 'maj'), c(5, 'maj'), c(7, 'maj'), c(0, 'maj'))] },
-    minor: { scaleId: 'dorian', alsoTry: ['natural-minor', 'minor-pentatonic'], why: 'Dorian keeps the minor colour but its major 6th lifts it.', progressions: [P('Dorian lift', 'The major IV is the dorian signature.', c(0, 'min'), c(5, 'maj'), c(0, 'min'), c(5, 'maj')), P('Minor to major shine', 'Borrowing the bVII brightens a minor tonic.', c(0, 'min'), c(10, 'maj'), c(5, 'maj'), c(0, 'min'))] } },
-  { id: 'dark', label: 'Dark', blurb: 'Heavy, shadowed, a little menacing.', bpm: { min: 60, max: 100, note: 'Slow and heavy, or half-time over a fast pulse.' },
-    major: { scaleId: 'natural-minor', alsoTry: ['phrygian'], why: 'Borrowing the parallel minor darkens a major tonic.', progressions: [P('Borrowed shade', 'bVI and bVII come from the parallel minor.', c(0, 'maj'), c(8, 'maj'), c(10, 'maj'), c(0, 'maj')), P('Shadow subdominant', 'A minor IV under a major tonic is a classic cloud.', c(0, 'maj'), c(5, 'min'), c(0, 'maj'))] },
-    minor: { scaleId: 'phrygian', alsoTry: ['natural-minor', 'locrian'], why: 'The flat 2nd sits a semitone over the tonic and adds weight.', progressions: [P('Phrygian pull', 'The bII chord leans on the tonic.', c(0, 'min'), c(1, 'maj'), c(0, 'min'), c(10, 'maj')), P('Descending weight', 'bVI, bVII and back: slow and heavy.', c(0, 'min'), c(8, 'maj'), c(10, 'maj'), c(0, 'min')), P('Minor plagal', 'iv under i keeps it dark.', c(0, 'min'), c(5, 'min'), c(10, 'maj'), c(8, 'maj'))] } },
-  { id: 'melancholic', label: 'Melancholic', blurb: 'Wistful, nostalgic, a smile with tears.', bpm: { min: 60, max: 90, note: 'Ballad territory.' },
-    major: { scaleId: 'major', alsoTry: ['natural-minor'], why: 'Major with a borrowed minor IV is the sound of bittersweet.', progressions: [P('Bittersweet', 'The minor iv at the end turns the mood.', c(0, 'maj'), c(7, 'maj'), c(9, 'min'), c(5, 'min')), P('Relative minor home', 'Resting on vi instead of I.', c(9, 'min'), c(5, 'maj'), c(0, 'maj'), c(7, 'maj'))] },
-    minor: { scaleId: 'natural-minor', alsoTry: ['dorian', 'melodic-minor'], why: 'Natural minor is the reference sound of sad.', progressions: [P('The minor four', 'i, bVI, bIII, bVII: a long exhale.', c(0, 'min'), c(8, 'maj'), c(3, 'maj'), c(10, 'maj')), P('Dominant ache', 'A major V makes the return to i hurt.', c(0, 'min'), c(8, 'maj'), c(5, 'min'), c(7, 'maj')), P('Andalusian', 'Descending tetrachord, centuries old.', c(0, 'min'), c(10, 'maj'), c(8, 'maj'), c(7, 'maj'))] } },
-  { id: 'dreamy', label: 'Dreamy', blurb: 'Floating, hazy, suspended.', bpm: { min: 70, max: 110, note: 'Relaxed and wide.' },
-    major: { scaleId: 'lydian', alsoTry: ['major-pentatonic', 'major'], why: 'The raised 4th gives a bright, floating colour.', progressions: [P('Lydian float', 'The II chord carries the sharp 4th.', c(0, 'maj7'), c(2, 'maj'), c(0, 'maj7'), c(7, 'maj')), P('Soft sevenths', 'Maj7 and m7 chords blur the edges.', c(0, 'maj7'), c(9, 'min7'), c(5, 'maj7'), c(7, 'maj'))] },
-    minor: { scaleId: 'dorian', alsoTry: ['minor-pentatonic'], why: 'Dorian is minor without the gloom.', progressions: [P('Dorian haze', 'Seventh chords and the major IV.', c(0, 'min7'), c(5, 'dom7'), c(0, 'min7'), c(10, 'maj7')), P('Slow drift', 'Two chords, plenty of air.', c(0, 'min7'), c(5, 'maj7'))] } },
-  { id: 'tense', label: 'Tense', blurb: 'Unsettled, pulling forward, unresolved.', bpm: { min: 100, max: 140, note: 'Driving or ticking.' },
-    major: { scaleId: 'phrygian-dominant', alsoTry: ['harmonic-minor'], why: 'A flat 2nd over a major tonic chord is unstable and dramatic.', progressions: [P('Descending tension', 'Flat chords walking down to the dominant.', c(0, 'maj'), c(10, 'maj'), c(8, 'maj'), c(7, 'dom7')), P('Dark turn', 'A minor iv and bVI strain a major tonic.', c(0, 'maj'), c(5, 'min'), c(8, 'maj'), c(7, 'maj'))] },
-    minor: { scaleId: 'harmonic-minor', alsoTry: ['phrygian-dominant', 'locrian'], why: 'The raised 7th pulls hard towards the tonic.', progressions: [P('Classical pull', 'Minor i, diminished ii and a dominant seventh.', c(0, 'min'), c(2, 'dim'), c(7, 'dom7'), c(0, 'min')), P('Unanswered', 'Ends on the dominant and never resolves.', c(0, 'min'), c(5, 'min'), c(7, 'maj')), P('Minor with a major V', 'The raised 7th of the dominant is the tension.', c(0, 'min'), c(8, 'maj'), c(7, 'maj'), c(0, 'min'))] } },
-  { id: 'epic', label: 'Epic', blurb: 'Big, cinematic, heroic.', bpm: { min: 70, max: 110, note: 'Broad and slow, or 120-150 with heavy percussion.' },
-    major: { scaleId: 'mixolydian', alsoTry: ['major', 'lydian'], why: 'The flat 7th gives a rock, anthemic edge.', progressions: [P('Anthem', 'bVII and IV around the tonic.', c(0, 'maj'), c(10, 'maj'), c(5, 'maj'), c(0, 'maj')), P('Heroic climb', 'V and bVII lead the lift.', c(0, 'maj'), c(7, 'maj'), c(10, 'maj'), c(5, 'maj'))] },
-    minor: { scaleId: 'natural-minor', alsoTry: ['harmonic-minor', 'dorian'], why: 'Natural minor with bVI and bVII is the sound of film trailers.', progressions: [P('Trailer', 'bVI, bVII, back to i: wide and heavy.', c(0, 'min'), c(8, 'maj'), c(10, 'maj'), c(0, 'min')), P('Rising', 'bIII and bVII before the bVI.', c(0, 'min'), c(3, 'maj'), c(10, 'maj'), c(8, 'maj'))] } },
-  { id: 'groovy', label: 'Groovy', blurb: 'Rhythmic, loose, funky.', bpm: { min: 90, max: 120, note: 'Funk, neo-soul and disco pocket.' },
-    major: { scaleId: 'mixolydian', alsoTry: ['major-pentatonic', 'blues'], why: 'Dominant sevenths on I and IV are the funk home.', progressions: [P('Dominant vamp', 'I7 and IV7: pure groove.', c(0, 'dom7'), c(5, 'dom7')), P('Mixolydian walk', 'bVII gives the lift.', c(0, 'dom7'), c(10, 'maj'), c(5, 'maj'), c(0, 'dom7'))] },
-    minor: { scaleId: 'dorian', alsoTry: ['minor-pentatonic', 'blues'], why: 'Dorian and the minor pentatonic are the grammar of groove.', progressions: [P('Minor vamp', 'i7 and IV7: the classic two-chord groove.', c(0, 'min7'), c(5, 'dom7')), P('Funk walk', 'bVII7 under the minor tonic.', c(0, 'min7'), c(10, 'dom7'), c(0, 'min7'), c(5, 'dom7'))] } },
-  { id: 'calm', label: 'Calm', blurb: 'Soft, spacious, nothing to prove.', bpm: { min: 60, max: 90, note: 'Slow and unhurried.' },
-    major: { scaleId: 'major-pentatonic', alsoTry: ['major', 'lydian'], why: 'Five notes, no tension: very hard to play a wrong one.', progressions: [P('Two gentle chords', 'Major sevenths on I and IV.', c(0, 'maj7'), c(5, 'maj7')), P('Slow walk', 'I, iii, IV, V without a hard resolution.', c(0, 'maj'), c(4, 'min'), c(5, 'maj'), c(7, 'maj'))] },
-    minor: { scaleId: 'minor-pentatonic', alsoTry: ['natural-minor', 'dorian'], why: 'The minor pentatonic is calm without the sadness of the 6th and 2nd.', progressions: [P('Quiet minor', 'i7 and iv7: soft and wide.', c(0, 'min7'), c(5, 'min7')), P('Falling gently', 'bVII and bVI under the tonic.', c(0, 'min'), c(10, 'maj'), c(8, 'maj'))] } },
+  { id: 'uplifting', label: t('Uplifting'), blurb: t('Open, bright, forward-leaning.'), bpm: { min: 110, max: 130, note: t('Pop, house and indie live here.') },
+    major: { scaleId: 'major', alsoTry: ['lydian', 'major-pentatonic'], why: t('The plain major scale is the default sound of happy.'), progressions: [P(t('The pop four'), t('Tonic, dominant, relative minor, subdominant: the most used loop in pop.'), c(0, 'maj'), c(7, 'maj'), c(9, 'min'), c(5, 'maj')), P(t('Rise and land'), t('Starts from the relative minor and resolves up to the tonic.'), c(9, 'min'), c(5, 'maj'), c(0, 'maj'), c(7, 'maj')), P(t('Plain cadence'), t('The oldest resolution there is.'), c(0, 'maj'), c(5, 'maj'), c(7, 'maj'), c(0, 'maj'))] },
+    minor: { scaleId: 'dorian', alsoTry: ['natural-minor', 'minor-pentatonic'], why: t('Dorian keeps the minor colour but its major 6th lifts it.'), progressions: [P(t('Dorian lift'), t('The major IV is the dorian signature.'), c(0, 'min'), c(5, 'maj'), c(0, 'min'), c(5, 'maj')), P(t('Minor to major shine'), t('Borrowing the bVII brightens a minor tonic.'), c(0, 'min'), c(10, 'maj'), c(5, 'maj'), c(0, 'min'))] } },
+  { id: 'dark', label: t('Dark'), blurb: t('Heavy, shadowed, a little menacing.'), bpm: { min: 60, max: 100, note: t('Slow and heavy, or half-time over a fast pulse.') },
+    major: { scaleId: 'natural-minor', alsoTry: ['phrygian'], why: t('Borrowing the parallel minor darkens a major tonic.'), progressions: [P(t('Borrowed shade'), t('bVI and bVII come from the parallel minor.'), c(0, 'maj'), c(8, 'maj'), c(10, 'maj'), c(0, 'maj')), P(t('Shadow subdominant'), t('A minor IV under a major tonic is a classic cloud.'), c(0, 'maj'), c(5, 'min'), c(0, 'maj'))] },
+    minor: { scaleId: 'phrygian', alsoTry: ['natural-minor', 'locrian'], why: t('The flat 2nd sits a semitone over the tonic and adds weight.'), progressions: [P(t('Phrygian pull'), t('The bII chord leans on the tonic.'), c(0, 'min'), c(1, 'maj'), c(0, 'min'), c(10, 'maj')), P(t('Descending weight'), t('bVI, bVII and back: slow and heavy.'), c(0, 'min'), c(8, 'maj'), c(10, 'maj'), c(0, 'min')), P(t('Minor plagal'), t('iv under i keeps it dark.'), c(0, 'min'), c(5, 'min'), c(10, 'maj'), c(8, 'maj'))] } },
+  { id: 'melancholic', label: t('Melancholic'), blurb: t('Wistful, nostalgic, a smile with tears.'), bpm: { min: 60, max: 90, note: t('Ballad territory.') },
+    major: { scaleId: 'major', alsoTry: ['natural-minor'], why: t('Major with a borrowed minor IV is the sound of bittersweet.'), progressions: [P(t('Bittersweet'), t('The minor iv at the end turns the mood.'), c(0, 'maj'), c(7, 'maj'), c(9, 'min'), c(5, 'min')), P(t('Relative minor home'), t('Resting on vi instead of I.'), c(9, 'min'), c(5, 'maj'), c(0, 'maj'), c(7, 'maj'))] },
+    minor: { scaleId: 'natural-minor', alsoTry: ['dorian', 'melodic-minor'], why: t('Natural minor is the reference sound of sad.'), progressions: [P(t('The minor four'), t('i, bVI, bIII, bVII: a long exhale.'), c(0, 'min'), c(8, 'maj'), c(3, 'maj'), c(10, 'maj')), P(t('Dominant ache'), t('A major V makes the return to i hurt.'), c(0, 'min'), c(8, 'maj'), c(5, 'min'), c(7, 'maj')), P(t('Andalusian'), t('Descending tetrachord, centuries old.'), c(0, 'min'), c(10, 'maj'), c(8, 'maj'), c(7, 'maj'))] } },
+  { id: 'dreamy', label: t('Dreamy'), blurb: t('Floating, hazy, suspended.'), bpm: { min: 70, max: 110, note: t('Relaxed and wide.') },
+    major: { scaleId: 'lydian', alsoTry: ['major-pentatonic', 'major'], why: t('The raised 4th gives a bright, floating colour.'), progressions: [P(t('Lydian float'), t('The II chord carries the sharp 4th.'), c(0, 'maj7'), c(2, 'maj'), c(0, 'maj7'), c(7, 'maj')), P(t('Soft sevenths'), t('Maj7 and m7 chords blur the edges.'), c(0, 'maj7'), c(9, 'min7'), c(5, 'maj7'), c(7, 'maj'))] },
+    minor: { scaleId: 'dorian', alsoTry: ['minor-pentatonic'], why: t('Dorian is minor without the gloom.'), progressions: [P(t('Dorian haze'), t('Seventh chords and the major IV.'), c(0, 'min7'), c(5, 'dom7'), c(0, 'min7'), c(10, 'maj7')), P(t('Slow drift'), t('Two chords, plenty of air.'), c(0, 'min7'), c(5, 'maj7'))] } },
+  { id: 'tense', label: t('Tense'), blurb: t('Unsettled, pulling forward, unresolved.'), bpm: { min: 100, max: 140, note: t('Driving or ticking.') },
+    major: { scaleId: 'phrygian-dominant', alsoTry: ['harmonic-minor'], why: t('A flat 2nd over a major tonic chord is unstable and dramatic.'), progressions: [P(t('Descending tension'), t('Flat chords walking down to the dominant.'), c(0, 'maj'), c(10, 'maj'), c(8, 'maj'), c(7, 'dom7')), P(t('Dark turn'), t('A minor iv and bVI strain a major tonic.'), c(0, 'maj'), c(5, 'min'), c(8, 'maj'), c(7, 'maj'))] },
+    minor: { scaleId: 'harmonic-minor', alsoTry: ['phrygian-dominant', 'locrian'], why: t('The raised 7th pulls hard towards the tonic.'), progressions: [P(t('Classical pull'), t('Minor i, diminished ii and a dominant seventh.'), c(0, 'min'), c(2, 'dim'), c(7, 'dom7'), c(0, 'min')), P(t('Unanswered'), t('Ends on the dominant and never resolves.'), c(0, 'min'), c(5, 'min'), c(7, 'maj')), P(t('Minor with a major V'), t('The raised 7th of the dominant is the tension.'), c(0, 'min'), c(8, 'maj'), c(7, 'maj'), c(0, 'min'))] } },
+  { id: 'epic', label: t('Epic'), blurb: t('Big, cinematic, heroic.'), bpm: { min: 70, max: 110, note: t('Broad and slow, or 120-150 with heavy percussion.') },
+    major: { scaleId: 'mixolydian', alsoTry: ['major', 'lydian'], why: t('The flat 7th gives a rock, anthemic edge.'), progressions: [P(t('Anthem'), t('bVII and IV around the tonic.'), c(0, 'maj'), c(10, 'maj'), c(5, 'maj'), c(0, 'maj')), P(t('Heroic climb'), t('V and bVII lead the lift.'), c(0, 'maj'), c(7, 'maj'), c(10, 'maj'), c(5, 'maj'))] },
+    minor: { scaleId: 'natural-minor', alsoTry: ['harmonic-minor', 'dorian'], why: t('Natural minor with bVI and bVII is the sound of film trailers.'), progressions: [P(t('Trailer'), t('bVI, bVII, back to i: wide and heavy.'), c(0, 'min'), c(8, 'maj'), c(10, 'maj'), c(0, 'min')), P(t('Rising'), t('bIII and bVII before the bVI.'), c(0, 'min'), c(3, 'maj'), c(10, 'maj'), c(8, 'maj'))] } },
+  { id: 'groovy', label: t('Groovy'), blurb: t('Rhythmic, loose, funky.'), bpm: { min: 90, max: 120, note: t('Funk, neo-soul and disco pocket.') },
+    major: { scaleId: 'mixolydian', alsoTry: ['major-pentatonic', 'blues'], why: t('Dominant sevenths on I and IV are the funk home.'), progressions: [P(t('Dominant vamp'), t('I7 and IV7: pure groove.'), c(0, 'dom7'), c(5, 'dom7')), P(t('Mixolydian walk'), t('bVII gives the lift.'), c(0, 'dom7'), c(10, 'maj'), c(5, 'maj'), c(0, 'dom7'))] },
+    minor: { scaleId: 'dorian', alsoTry: ['minor-pentatonic', 'blues'], why: t('Dorian and the minor pentatonic are the grammar of groove.'), progressions: [P(t('Minor vamp'), t('i7 and IV7: the classic two-chord groove.'), c(0, 'min7'), c(5, 'dom7')), P(t('Funk walk'), t('bVII7 under the minor tonic.'), c(0, 'min7'), c(10, 'dom7'), c(0, 'min7'), c(5, 'dom7'))] } },
+  { id: 'calm', label: t('Calm'), blurb: t('Soft, spacious, nothing to prove.'), bpm: { min: 60, max: 90, note: t('Slow and unhurried.') },
+    major: { scaleId: 'major-pentatonic', alsoTry: ['major', 'lydian'], why: t('Five notes, no tension: very hard to play a wrong one.'), progressions: [P(t('Two gentle chords'), t('Major sevenths on I and IV.'), c(0, 'maj7'), c(5, 'maj7')), P(t('Slow walk'), t('I, iii, IV, V without a hard resolution.'), c(0, 'maj'), c(4, 'min'), c(5, 'maj'), c(7, 'maj'))] },
+    minor: { scaleId: 'minor-pentatonic', alsoTry: ['natural-minor', 'dorian'], why: t('The minor pentatonic is calm without the sadness of the 6th and 2nd.'), progressions: [P(t('Quiet minor'), t('i7 and iv7: soft and wide.'), c(0, 'min7'), c(5, 'min7')), P(t('Falling gently'), t('bVII and bVI under the tonic.'), c(0, 'min'), c(10, 'maj'), c(8, 'maj'))] } },
 ];
 
 export interface Exploration {
@@ -98,7 +100,7 @@ export interface Exploration {
   bpm: { min: number; max: number; note: string; detected: number | null; verdict: string | null };
 }
 
-const scaleLabel = (tonic: number, id: string) => `${NOTE_NAMES[tonic]} ${scaleById(id).name}`;
+const scaleLabel = (tonic: number, id: string) => engineText(`${NOTE_NAMES[tonic]} ${scaleById(id).name}`);
 
 export function explore(key: KeyId, moodId: MoodId, detectedBpm: number | null = null): Exploration {
   const mood = MOODS.find((m) => m.id === moodId)!;
@@ -106,10 +108,10 @@ export function explore(key: KeyId, moodId: MoodId, detectedBpm: number | null =
   let verdict: string | null = null;
   if (detectedBpm) {
     const inRange = (b: number) => b >= mood.bpm.min && b <= mood.bpm.max;
-    if (inRange(detectedBpm)) verdict = `${detectedBpm.toFixed(0)} BPM is inside the usual range for this mood.`;
-    else if (inRange(detectedBpm / 2)) verdict = `At ${detectedBpm.toFixed(0)} BPM, half time (${(detectedBpm / 2).toFixed(0)}) fits this mood.`;
-    else if (inRange(detectedBpm * 2)) verdict = `At ${detectedBpm.toFixed(0)} BPM, double time (${(detectedBpm * 2).toFixed(0)}) fits this mood.`;
-    else verdict = `${detectedBpm.toFixed(0)} BPM is outside the usual ${mood.bpm.min}-${mood.bpm.max} for this mood; that can still work.`;
+    if (inRange(detectedBpm)) verdict = t('{bpm} BPM is inside the usual range for this mood.', { bpm: detectedBpm.toFixed(0) });
+    else if (inRange(detectedBpm / 2)) verdict = t('At {bpm} BPM, half time ({half}) fits this mood.', { bpm: detectedBpm.toFixed(0), half: (detectedBpm / 2).toFixed(0) });
+    else if (inRange(detectedBpm * 2)) verdict = t('At {bpm} BPM, double time ({double}) fits this mood.', { bpm: detectedBpm.toFixed(0), double: (detectedBpm * 2).toFixed(0) });
+    else verdict = t('{bpm} BPM is outside the usual {min}-{max} for this mood; that can still work.', { bpm: detectedBpm.toFixed(0), min: mood.bpm.min, max: mood.bpm.max });
   }
   return {
     mood, scaleId: advice.scaleId, scaleLabel: scaleLabel(key.tonic, advice.scaleId), why: advice.why,
@@ -129,7 +131,7 @@ export function tempoToolbox(bpm: number) {
   return {
     beatMs: ms(1), barSeconds: beat * 4,
     loops: [1, 2, 4, 8].map((bars) => ({ bars, seconds: beat * 4 * bars })),
-    delays: [{ label: '1/4', ms: ms(1) }, { label: '1/8', ms: ms(0.5) }, { label: '1/8 dotted', ms: ms(0.75) }, { label: '1/8 triplet', ms: ms(1 / 3) }, { label: '1/16', ms: ms(0.25) }],
+    delays: [{ label: '1/4', ms: ms(1) }, { label: '1/8', ms: ms(0.5) }, { label: t('1/8 dotted'), ms: ms(0.75) }, { label: t('1/8 triplet'), ms: ms(1 / 3) }, { label: '1/16', ms: ms(0.25) }],
     half: bpm / 2, double: bpm * 2,
   };
 }
@@ -137,8 +139,8 @@ export function tempoToolbox(bpm: number) {
 export function relatedKeys(key: KeyId) {
   return {
     camelot: camelotCode(key),
-    relative: keyName(relativeOf(key)), parallel: keyName(parallelOf(key)),
-    compatible: camelotCompatible(key).map((k) => ({ code: k.code, name: keyName(k.key), why: k.why })),
+    relative: engineText(keyName(relativeOf(key))), parallel: engineText(keyName(parallelOf(key))),
+    compatible: camelotCompatible(key).map((k) => ({ code: k.code, name: engineText(keyName(k.key)), why: engineText(k.why) })),
   };
 }
 
